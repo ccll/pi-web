@@ -436,22 +436,18 @@ test("the running accent belongs to the spinner, not the context label", () => {
   assert.doesNotMatch(cssRule(".session-tree-project"), /\bcolor:/);
 });
 
-test("hover and focus hide the context but a running row keeps it beside ⋯", () => {
+test("hover and focus hide the context while the status stays at the far right", () => {
   assert.match(css, /\.session-tree-session:hover \.session-tree-meta \{\s*display: none;/);
   assert.match(css, /\.session-tree-session:has\(:focus-visible\) \.session-tree-meta \{\s*display: none;/);
-  // A running row offers no archive quick action, so its project/time stays beside ⋯.
-  assert.match(css, /\.session-tree-session\.is-running:hover \.session-tree-meta \{\s*display: flex;/);
-  assert.match(css, /\.session-tree-session\.is-running:has\(:focus-visible\) \.session-tree-meta \{\s*display: flex;/);
-  assert.match(css, /\.session-tree-session\.is-running:focus-within \.session-tree-meta \{\s*display: flex;/);
+  assert.doesNotMatch(css, /\.session-tree-session\.is-running:hover \.session-tree-meta/);
+  assert.doesNotMatch(css, /\.session-tree-session\.is-running:has\(:focus-visible\) \.session-tree-meta/);
+  assert.doesNotMatch(css, /\.session-tree-session\.is-running:focus-within \.session-tree-meta/);
   assert.doesNotMatch(css, /\.session-tree-status[^}]*display: none/);
   assert.doesNotMatch(css, /\.session-tree-session:hover \.session-tree-status/);
   assert.match(css, /\.session-tree\.is-mobile \.session-tree-session:hover \.session-tree-meta \{\s*display: flex;/);
   assert.match(css, /\.session-tree\.is-mobile \.session-tree-session:has\(:focus-visible\) \.session-tree-meta \{\s*display: flex;/);
   assert.match(css, /\.session-tree-session:focus-within \.session-tree-meta,\s*\.session-tree-group:focus-within \.session-tree-summary \{\s*display: none;/);
-  assert.match(css, /\.session-tree\.is-mobile \.session-tree-session:focus-within \.session-tree-meta,\s*\.session-tree-session\.is-running:focus-within \.session-tree-meta \{\s*display: flex;/);
-  const running = rowMarkup(render({ rows: [sessionRow(session("run"), { status: { running: true } })] }), "session:group:run");
-  assert.doesNotMatch(running, /aria-label="Archive"/, "no archive button replaces the context");
-  assert.match(running, /aria-label="More actions"/);
+  assert.match(css, /\.session-tree\.is-mobile \.session-tree-session:focus-within \.session-tree-meta \{\s*display: flex;/);
 });
 
 test("a date section's header is the pinned header with its day's label", () => {

@@ -561,12 +561,6 @@ a.session-tree-main {
   display: none;
 }
 
-/* A running row offers no archive quick action, so nothing replaces its
-   context: the project or time stays visible beside ⋯. */
-.session-tree-session.is-running:hover .session-tree-meta {
-  display: flex;
-}
-
 /*
  * Keyboard focus shows them too. Only :focus-visible: Chrome focuses a
  * clicked button, and :focus-within would keep a clicked row's actions up
@@ -580,10 +574,6 @@ a.session-tree-main {
 
 .session-tree-session:has(:focus-visible) .session-tree-meta {
   display: none;
-}
-
-.session-tree-session.is-running:has(:focus-visible) .session-tree-meta {
-  display: flex;
 }
 
 /* A row's name field: a session's rename, a file's rename or new folder,
@@ -859,8 +849,7 @@ a.session-tree-main {
     display: none;
   }
 
-  .session-tree.is-mobile .session-tree-session:focus-within .session-tree-meta,
-  .session-tree-session.is-running:focus-within .session-tree-meta {
+  .session-tree.is-mobile .session-tree-session:focus-within .session-tree-meta {
     display: flex;
   }
 

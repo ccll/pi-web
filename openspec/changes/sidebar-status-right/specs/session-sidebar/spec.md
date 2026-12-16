@@ -53,10 +53,10 @@
 - **THEN** 只渲染优先级最高的一个状态标识；空闲行不渲染状态槽与 `sr-only` 标签
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "one status mark follows the context: awaiting over running over unread" components/SessionTree.test.mjs`
 
-#### Scenario: SCN-SIDEBAR-008 hover/focus 隐藏归属但运行行保留归属，状态保留在最右端
+#### Scenario: SCN-SIDEBAR-008 hover/focus 隐藏归属但状态保留在最右端
 - **WHEN** 指针悬停或键盘聚焦在会话行上
-- **THEN** 普通行隐藏右列归属并显示操作；运行行没有归档快捷按钮，保留归属文字在 ⋯ 旁；状态标识不被任何 hover/focus 规则隐藏；移动端规则不变
-- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "hover and focus hide the context but a running row keeps it beside ⋯" components/SessionTree.test.mjs`
+- **THEN** 普通行隐藏右列归属并显示操作；状态标识不被任何 hover/focus 规则隐藏；移动端规则不变
+- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "hover and focus hide the context while the status stays at the far right" components/SessionTree.test.mjs`
 
 #### Scenario: SCN-SIDEBAR-009 accent 只属于运行 spinner
 - **WHEN** 运行行同时显示项目名与 spinner

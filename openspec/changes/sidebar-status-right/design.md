@@ -41,7 +41,7 @@ DOM 顺序为 `main → actions → status`，因此选中行显示 `项目名 �
 
 ### 3. Hover/focus 与新结构
 
-普通行在 hover 与 `:has(:focus-visible)` 隐藏 `.session-tree-meta`，把右列让给归档快捷按钮；运行行没有归档快捷按钮（运行中的 family 不能归档），因此保留 `.is-running:hover / :has(:focus-visible) / :focus-within .session-tree-meta { display: flex }` 例外，悬停/聚焦时项目名或时间仍显示在 ⋯ 旁。状态槽不受任何 hover/focus 规则影响，始终保持在操作右侧最右端。移动端保留 `:hover / :has(:focus-visible) / :focus-within` 显示归属的规则。可见状态节点 `aria-hidden="true"` 避免重复朗读；链接/按钮内的 `sr-only` 标签提供状态的可访问名称。reduced-motion 继续停掉 spinner 与圆点呼吸动画。
+`.session-tree-meta` 在 hover 与 `:has(:focus-visible)` 隐藏，只让出归属；状态槽不受影响，保持在操作右侧。移除上一版为运行行保留右列的三条例外（`.is-running:hover / :has(:focus-visible) / :focus-within .session-tree-meta`）；移动端保留 `:hover / :has(:focus-visible) / :focus-within` 显示归属的规则。可见状态节点 `aria-hidden="true"` 避免重复朗读；链接/按钮内的 `sr-only` 标签提供状态的可访问名称。reduced-motion 继续停掉 spinner 与圆点呼吸动画。
 
 ### 4. 文档与测试
 
