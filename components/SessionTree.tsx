@@ -625,28 +625,35 @@ const SessionRowView = memo(function SessionRowView({
   const tooltip = `${title}\n${projectPart}${details} · ${formatRelativeTime(root.modified, locale, nowDate)}${branch ? ` · ⑂ ${branch}` : ""}`;
 
   // The right column names where the row lives: its project outside its
-  // group, its time under it. A status mark sits at the far right of that
-  // column, after the context, and never takes its place: awaiting input wins
+  // group, its time under it. The status mark is the row's last item, at the
+  // far right after the actions when they show (a selected or hovered row
+  // keeps it right of ⋯), and never replaces the context: awaiting input wins
   // over running, which wins over unread. The run parked on a dialog only the
-  // user can answer keeps the unread dot's shape in warning amber.
+  // user can answer keeps the unread dot's shape in warning amber. The visible
+  // mark is aria-hidden; the sr-only label inside the link names it for screen
+  // readers.
   // An archived row shows its family's time like every row, never the archive
   // time: an old session archived today read as "just now" (#1351).
   // Nothing sits before the title, so it gets the room.
   let statusNode: ReactNode = null;
   let statusState = "";
   let statusTitle: string | undefined;
+  let statusLabel: string | undefined;
   if (status.awaiting) {
     statusNode = <span className="session-tree-awaiting" role="img" aria-label={t("sidebar.agentAwaitingInput")} />;
     statusState = "is-awaiting";
     statusTitle = t("sidebar.agentAwaitingInput");
+    statusLabel = t("sidebar.agentAwaitingInput");
   } else if (status.running) {
     statusNode = <SpinnerIcon size={12} label={t("sidebar.agentRunning")} />;
     statusState = "is-running";
     statusTitle = t("sidebar.agentRunning");
+    statusLabel = t("sidebar.agentRunning");
   } else if (status.unread) {
     statusNode = <span className="session-tree-unread" role="img" aria-label={t("sidebar.newSessionActivity")} />;
     statusState = "is-unread";
     statusTitle = t("sidebar.newActivity");
+    statusLabel = t("sidebar.newSessionActivity");
   }
   const contextNode = context === "pinned" || context === "recent"
     ? <span className="session-tree-project">{row.project.name}</span>
@@ -673,12 +680,8 @@ const SessionRowView = memo(function SessionRowView({
           {branch}
         </span>
       )}
-      <span className="session-tree-meta">
-        {contextNode}
-        {statusNode !== null && (
-          <span className={`session-tree-status ${statusState}`} title={statusTitle}>{statusNode}</span>
-        )}
-      </span>
+      <span className="session-tree-meta">{contextNode}</span>
+      {statusNode !== null && <span className="sr-only" role="img" aria-label={statusLabel} />}
     </>
   );
 
@@ -767,6 +770,15 @@ const SessionRowView = memo(function SessionRowView({
           >
             <MoreIcon size={14} />
           </button>
+        </span>
+      )}
+      {statusNode !== null && (
+        <span
+          className={`session-tree-status ${statusState}`}
+          title={statusTitle}
+          aria-hidden="true"
+        >
+          {statusNode}
         </span>
       )}
     </div>

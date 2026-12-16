@@ -2,15 +2,16 @@
 
 ## Context
 
-动机见 `proposal.md`，行为契约见 `specs/session-sidebar/spec.md`。会话行标题前没有任何状态槽（`padding-left: 20px`）；右列 `.session-tree-meta` 是 `flex: none; justify-content: flex-end; min-width: 26px` 的窄槽。状态形状与优先级沿用最早版本：等待输入琥珀呼吸点、运行 accent spinner、未读蓝色呼吸点；上一版的循环高光被移除。
+动机见 `proposal.md`，行为契约见 `specs/session-sidebar/spec.md`。会话行标题前没有状态槽（`padding-left: 20px`）；右列 `.session-tree-meta` 是窄槽。行的子元素依次是链接/按钮 `.session-tree-main`、操作 `.session-tree-actions`、以及本次新增的行末状态槽 `.session-tree-status`。选中行始终显示 ⋯，悬停/聚焦显示操作；若状态留在右列或链接内，它会出现在 ⋯ 左侧，无法贴住行最右端。
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- 项目名或时间始终显示在右列，状态标识追加在其右侧最右端。
+- 项目名/时间始终显示在右列；状态标识作为行最后一个元素，位于操作按钮之后、贴住行最右端。
 - 运行 spinner、未读蓝点、等待输入琥珀点保持原有形象和优先级（等待输入 > 运行 > 未读）。
-- 标题对齐仍为 20px，hover/focus 规则沿用（运行行保留右列状态在 ⋯ 旁），accent 只染 spinner。
+- 可见标记 `aria-hidden="true"`，链接/按钮内保留 `sr-only` 状态标签。
+- hover/focus 只隐藏右列归属给操作让位，状态始终保留；标题 20px 对齐；accent 只染 spinner。
 
 **Non-Goals:**
 
@@ -19,49 +20,35 @@
 
 ## Decisions
 
-### 1. 右列结构：归属节点 + 可选状态槽
+### 1. 状态槽移出链接/右列，作为行最后一项
 
-`SessionTree.tsx` 先按优先级算出 `statusNode`/`statusState`/`statusTitle`（awaiting → SpinnerIcon → unread），再单独算 `contextNode`（pinned/recent 为项目名，其余为短时间）。`meta` 渲染为：
+`SessionTree.tsx` 仍按优先级算出 `statusNode`/`statusState`/`statusTitle`/`statusLabel`，以及 `contextNode`（pinned/recent 项目名，其余短时间）。`mainContent` 只包含标题、分支、`.session-tree-meta` 归属和 `sr-only` 状态标签；`.session-tree-status` 移到行 JSX 末尾：
 
 ```tsx
-<span className="session-tree-meta">
-  {contextNode}
-  {statusNode !== null && (
-    <span className={`session-tree-status ${statusState}`} title={statusTitle}>{statusNode}</span>
-  )}
-</span>
+{!status.transient && <span className="session-tree-actions">…</span>}
+{statusNode !== null && (
+  <span className={`session-tree-status ${statusState}`} title={statusTitle} aria-hidden="true">
+    {statusNode}
+  </span>
+)}
 ```
 
-归属节点永远存在，不再被状态替换；状态槽只在有状态时渲染，位于最后。旧版 `sr-only` 运行标签和 light wash 一并移除，spinner 恢复可见并带 `aria-label`。
+DOM 顺序为 `main → actions → status`，因此选中行显示 `项目名 ⋯ spinner`，悬停显示 `操作 状态`；操作区始终位于状态槽左侧。点击状态图标冒泡到行选择逻辑，与点击行内空白一致。
 
-### 2. CSS：右列最右端对齐
+### 2. CSS：右列只放归属，状态槽行末贴右
 
-`.session-tree-meta` 增加 `gap: 5px`，保持 `display: flex; align-items: center; justify-content: flex-end; min-width: 26px; color: var(--text-dim); font-size: 11px; ...`。`.session-tree-status` 为 12×12 槽：
+`.session-tree-meta` 恢复纯归属（移除 `gap: 5px`，保留 `display:flex; flex:none; align-items:center; justify-content:flex-end; min-width:26px; color: var(--text-dim)` 等）。`.session-tree-status` 为 12×12 槽并增加 `margin-left: 5px`，保持 `justify-content: flex-end` 与 `.is-running { color: var(--accent); }`。`margin-left` 提供与归属或操作按钮之间的间隔（最后一个操作按钮自带 `margin-right:-2px`，净间距 3px）；状态槽无负外边距，右边缘即行的 4px 内边距处。
 
-```css
-.session-tree-status {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: flex-end;
-  width: 12px;
-  height: 12px;
-}
-.session-tree-status.is-running { color: var(--accent); }
-```
+### 3. Hover/focus 与新结构
 
-状态槽右对齐，spinner 占满 12px，6px 圆点贴齐右列边缘；所有状态与归属之间留 5px。
-
-### 3. Hover/focus 与 reduced-motion
-
-沿用既有规则：普通行 hover/focus 隐藏 `.session-tree-meta` 让位于行内操作；运行行（含等待输入）通过 `.is-running:hover` / `:has(:focus-visible)` / `:focus-within` 保留右列，spinner 位于 ⋯ 旁。删除上一版高光关键帧、行级 `::after` 与 reduced-motion 静态底；reduced-motion 下仍由既有规则停掉 spinner 与圆点呼吸动画。
+`.session-tree-meta` 在 hover 与 `:has(:focus-visible)` 隐藏，只让出归属；状态槽不受影响，保持在操作右侧。移除上一版为运行行保留右列的三条例外（`.is-running:hover / :has(:focus-visible) / :focus-within .session-tree-meta`）；移动端保留 `:hover / :has(:focus-visible) / :focus-within` 显示归属的规则。可见状态节点 `aria-hidden="true"` 避免重复朗读；链接/按钮内的 `sr-only` 标签提供状态的可访问名称。reduced-motion 继续停掉 spinner 与圆点呼吸动画。
 
 ### 4. 文档与测试
 
-`docs/agents/session-sidebar.md` 更新 recent 行说明、accent 归属与 right column 描述（归属 + 最右状态、hover 例外、右列以状态或时间贴齐 4px 内边）。`SessionTree.test.mjs` 断言右列包含归属后接状态槽、几何/右对齐 CSS、优先级、hover/focus、accent 归属与改名/删除确认无状态。
+`docs/agents/session-sidebar.md` 更新 recent 行说明、右列归属与状态槽（操作之后、行最右端、sr-only 标签、hover 只隐藏归属）及行最右项贴 4px 内边距。`SessionTree.test.mjs` 覆盖状态槽在操作之后的 DOM 顺序（含选中行）、CSS 对齐/间距、优先级、hover/focus 不隐藏状态、accent 归属与改名/删除确认无状态。
 
 ## Risks / Trade-offs
 
-- [右列加宽 17px（12px 槽 + 5px gap），状态行标题相应缩短] → 这是用户明确要求的“状态放最右、不替换项目名”；项目名/时间仍保留，状态不改变归属。
-- [未读/等待输入行 hover 时仍隐藏右列（含圆点）] → 沿用最早版本的既有 hover 规则；运行行保持状态可见，若需要所有状态在 hover 时保留可再调整。
-- [旧 OpenSpec change 的 VERIFY 指向旧测试] → 本工作区把 change 更新为 `sidebar-status-right` 并重跑 10 条场景的 witness。
+- [状态槽成为行独立子元素，点击它不再触发链接默认行为] → 行级 `onClick` 仍选中该会话；状态槽无交互控件。
+- [新增 `sr-only` 标签与可见节点重复] → 可见槽 `aria-hidden="true"`，屏幕阅读器只读链接内的标签。
+- [选中/悬停时操作按钮左移以给状态让位] → 状态槽始终最右是用户明确要求，操作紧邻其左，项目名/时间保留在右列。
