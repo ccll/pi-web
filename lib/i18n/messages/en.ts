@@ -1909,7 +1909,6 @@ export const enMessages = {
     "gitHistory.noPatch": "Git shows no patch for this file.",
     "gitHistory.patchFailed": "Git could not produce this file's patch.",
     "gitHistory.binaryFile": "Binary file: no patch.",
-    "gitHistory.openAtHead": "Open at HEAD",
     "gitHistory.renamedFrom": "from {path}",
     "gitHistory.resizePreview": "Resize the commit message",
     "gitHistory.resizePatch": "Resize the patch",

@@ -1,5 +1,5 @@
 /* The git history panel (components/GitGraphPanel.tsx): rows with a lane graph,
-   one commit's message, its changed files and a file's patch. */
+   one commit's message, its changed files and a file's patch or preview. */
 
 /* The lane hues label lanes rather than theme a surface, so they are the one set of
    colors outside the theme tokens: eight mid tones that read on every light and dark
@@ -223,7 +223,7 @@
 }
 
 .git-history-retry,
-.git-history-open-file {
+.git-history-preview-toggle {
   padding: 4px 10px;
   border: 1px solid var(--border);
   border-radius: 5px;
@@ -234,11 +234,16 @@
 }
 
 .git-history-retry:hover,
-.git-history-open-file:hover {
+.git-history-preview-toggle:hover {
   background: var(--bg-hover);
 }
 
-/* The diff's layout key, left of "Open at HEAD": an icon of the layout it shows, and a
+.git-history-preview-toggle[aria-pressed="true"] {
+  background: var(--bg-selected);
+  color: var(--text);
+}
+
+/* The diff's layout key, left of the preview toggle: an icon of the layout it shows, and a
    title that names the one a press switches to. Never derived from the pane's width. */
 .git-history-diff-toggle {
   display: flex;

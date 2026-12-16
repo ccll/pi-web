@@ -1909,7 +1909,6 @@ export const zhCNLocale: LocalePlugin = {
     "gitHistory.noPatch": "Git 未提供此文件的补丁。",
     "gitHistory.patchFailed": "Git 无法生成此文件的补丁。",
     "gitHistory.binaryFile": "二进制文件：没有补丁。",
-    "gitHistory.openAtHead": "在 HEAD 打开",
     "gitHistory.renamedFrom": "由 {path} 重命名",
     "gitHistory.resizePreview": "调整提交信息高度",
     "gitHistory.resizePatch": "调整补丁高度",

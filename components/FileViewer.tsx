@@ -89,6 +89,8 @@ interface Props {
   initialState?: FileViewerState;
   onStateChange?: (state: FileViewerState) => void;
   watchEnabled?: boolean;
+  /** Rendered inside another panel (git history): no header bars, no editing, no watch. */
+  embedded?: boolean;
 }
 
 interface FileData {
@@ -776,7 +778,7 @@ export function SplitDiffView({
 // SOURCE_HIGHLIGHT_MAX_LINES lines again.
 const MemoizedDiffView = memo(DiffView);
 
-function ImageViewer({ filePath, cwd, sourceSessionId, watchEnabled = true }: Props) {
+function ImageViewer({ filePath, cwd, sourceSessionId, watchEnabled = true, embedded = false }: Props) {
   const { t } = useI18n();
   const [naturalSize, setNaturalSize] = useState<{ w: number; h: number } | null>(null);
   const ext = getFileName(filePath).toLowerCase().split(".").pop() ?? "";
@@ -793,7 +795,7 @@ function ImageViewer({ filePath, cwd, sourceSessionId, watchEnabled = true }: Pr
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
-      <div
+      {!embedded && <div
         style={{
           display: "flex",
           alignItems: "center",
@@ -829,7 +831,7 @@ function ImageViewer({ filePath, cwd, sourceSessionId, watchEnabled = true }: Pr
           {watching ? "live" : "static"}
         </span>
         <DownloadLink filePath={filePath} sourceSessionId={sourceSessionId} />
-      </div>
+      </div>}
       <div
         style={{
           flex: 1,
@@ -878,7 +880,7 @@ function formatDuration(seconds: number): string {
   return `${mins}:${String(secs).padStart(2, "0")}`;
 }
 
-function AudioViewer({ filePath, cwd, sourceSessionId, watchEnabled = true }: Props) {
+function AudioViewer({ filePath, cwd, sourceSessionId, watchEnabled = true, embedded = false }: Props) {
   const { t } = useI18n();
   const [duration, setDuration] = useState<number | null>(null);
   const ext = getFileName(filePath).toLowerCase().split(".").pop() ?? "";
@@ -893,7 +895,7 @@ function AudioViewer({ filePath, cwd, sourceSessionId, watchEnabled = true }: Pr
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
-      <div
+      {!embedded && <div
         style={{
           display: "flex",
           alignItems: "center",
@@ -929,7 +931,7 @@ function AudioViewer({ filePath, cwd, sourceSessionId, watchEnabled = true }: Pr
           {watching ? "live" : "static"}
         </span>
         <DownloadLink filePath={filePath} sourceSessionId={sourceSessionId} />
-      </div>
+      </div>}
       <div
         style={{
           flex: 1,
@@ -961,7 +963,7 @@ function AudioViewer({ filePath, cwd, sourceSessionId, watchEnabled = true }: Pr
   );
 }
 
-function VideoViewer({ filePath, cwd, sourceSessionId, watchEnabled = true }: Props) {
+function VideoViewer({ filePath, cwd, sourceSessionId, watchEnabled = true, embedded = false }: Props) {
   const { t } = useI18n();
   const [duration, setDuration] = useState<number | null>(null);
   const ext = getFileName(filePath).toLowerCase().split(".").pop() ?? "";
@@ -976,7 +978,7 @@ function VideoViewer({ filePath, cwd, sourceSessionId, watchEnabled = true }: Pr
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
-      <div
+      {!embedded && <div
         style={{
           display: "flex",
           alignItems: "center",
@@ -1012,7 +1014,7 @@ function VideoViewer({ filePath, cwd, sourceSessionId, watchEnabled = true }: Pr
           {watching ? "live" : "static"}
         </span>
         <DownloadLink filePath={filePath} sourceSessionId={sourceSessionId} />
-      </div>
+      </div>}
       <div
         style={{
           flex: 1,
@@ -1046,7 +1048,7 @@ function VideoViewer({ filePath, cwd, sourceSessionId, watchEnabled = true }: Pr
   );
 }
 
-function DocumentViewer({ filePath, cwd, sourceSessionId, initialPage, watchEnabled = true }: Props) {
+function DocumentViewer({ filePath, cwd, sourceSessionId, initialPage, watchEnabled = true, embedded = false }: Props) {
   const { t } = useI18n();
   const ext = getFileExt(filePath);
   const isPdf = ext === "pdf";
@@ -1063,7 +1065,7 @@ function DocumentViewer({ filePath, cwd, sourceSessionId, initialPage, watchEnab
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
-      <div
+      {!embedded && <div
         style={{
           display: "flex",
           alignItems: "center",
@@ -1098,7 +1100,7 @@ function DocumentViewer({ filePath, cwd, sourceSessionId, initialPage, watchEnab
           />
           {watching ? "live" : "static"}
         </span>
-      </div>
+      </div>}
       <div style={{ flex: 1, minHeight: 0, background: "var(--bg-panel)" }}>
         {error ? (
           <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, color: "var(--danger)", fontSize: 13, textAlign: "center" }}>
@@ -1132,23 +1134,24 @@ export function FileViewer({
   initialLines,
   onStateChange,
   watchEnabled: watchRequested = true,
+  embedded = false,
 }: Props) {
   // A page hidden past the grace lets go of its file watch (#1283: one browser
   // connection each); the watch's `connected` on return re-reads the file if it
   // changed meanwhile.
   const pageHidden = usePageHiddenFor(HIDDEN_PAGE_GRACE_MS);
-  const watchEnabled = watchRequested && !pageHidden;
+  const watchEnabled = watchRequested && !pageHidden && !embedded;
   if (isImagePath(filePath)) {
-    return <ImageViewer filePath={filePath} cwd={cwd} sourceSessionId={sourceSessionId} watchEnabled={watchEnabled} />;
+    return <ImageViewer filePath={filePath} cwd={cwd} sourceSessionId={sourceSessionId} watchEnabled={watchEnabled} embedded={embedded} />;
   }
   if (isAudioPath(filePath)) {
-    return <AudioViewer filePath={filePath} cwd={cwd} sourceSessionId={sourceSessionId} watchEnabled={watchEnabled} />;
+    return <AudioViewer filePath={filePath} cwd={cwd} sourceSessionId={sourceSessionId} watchEnabled={watchEnabled} embedded={embedded} />;
   }
   if (isVideoPath(filePath)) {
-    return <VideoViewer filePath={filePath} cwd={cwd} sourceSessionId={sourceSessionId} watchEnabled={watchEnabled} />;
+    return <VideoViewer filePath={filePath} cwd={cwd} sourceSessionId={sourceSessionId} watchEnabled={watchEnabled} embedded={embedded} />;
   }
   if (isDocumentPreviewPath(filePath)) {
-    return <DocumentViewer filePath={filePath} cwd={cwd} sourceSessionId={sourceSessionId} initialPage={initialPage} watchEnabled={watchEnabled} />;
+    return <DocumentViewer filePath={filePath} cwd={cwd} sourceSessionId={sourceSessionId} initialPage={initialPage} watchEnabled={watchEnabled} embedded={embedded} />;
   }
   return (
     <TextFileViewer
@@ -1164,6 +1167,7 @@ export function FileViewer({
       initialLines={initialLines}
       onStateChange={onStateChange}
       watchEnabled={watchEnabled}
+      embedded={embedded}
     />
   );
 }
@@ -1181,6 +1185,7 @@ function TextFileViewer({
   initialLines,
   onStateChange,
   watchEnabled = true,
+  embedded = false,
 }: Props) {
   const { isDark } = useTheme();
   const { t } = useI18n();
@@ -1329,7 +1334,7 @@ function TextFileViewer({
   // In-place editing (ADR 0009). The draft lives in a page-wide store, so a
   // remount (an evicted tab, a workspace switched back) finds it again.
   const draft = useFileDraft(filePath);
-  const editing = draft !== undefined;
+  const editing = !embedded && draft !== undefined;
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -1850,7 +1855,7 @@ function TextFileViewer({
 
   return (
     <div className="file-viewer-shell" style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden", position: "relative" }}>
-      <div
+      {!embedded && <div
         className="file-viewer-toolbar"
         style={{
           display: "flex",
@@ -2004,7 +2009,7 @@ function TextFileViewer({
 
           {!isDeletedDiff && <DownloadLink filePath={filePath} sourceSessionId={sourceSessionId} />}
         </div>
-      </div>
+      </div>}
 
       {showLoadMore && data?.truncated && (
         <div

@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { DiffView, type DiffLayout } from "./FileViewer";
+import { DiffView, FileViewer, type DiffLayout } from "./FileViewer";
 import { MarkdownBody } from "./MarkdownBody";
 import { getFileApiUrl } from "@/hooks/useFileWatch";
 import { useI18n } from "@/hooks/useI18n";
@@ -123,6 +123,7 @@ export function GitGraphPanel({ cwd, refreshKey = 0, onOpenFile }: Props) {
   const [detailMissing, setDetailMissing] = useState(false);
   const [detailKey, setDetailKey] = useState(0);
   const [selectedFile, setSelectedFile] = useState<GitCommitFile | null>(null);
+  const [previewPath, setPreviewPath] = useState<string | null>(null);
   const [patch, setPatch] = useState<PatchState>({ status: "idle" });
   const [filePresent, setFilePresent] = useState(false);
   const [hashCopied, setHashCopied] = useState(false);
@@ -321,9 +322,17 @@ export function GitGraphPanel({ cwd, refreshKey = 0, onOpenFile }: Props) {
     return () => controller.abort();
   }, [cwd, selectedFile, view]);
 
-  // A file the work tree still has can open in the files panel; one it no longer has
-  // (deleted since, or in a commit whose folder moved) offers nothing to open.
+  // A file the work tree still has can preview here; one it no longer has
+  // (deleted since, or in a commit whose folder moved) leaves only the patch.
   const selectedPath = selectedFile ? joinFilePath(cwd, selectedFile.path) : null;
+  const showPreview = previewPath !== null && previewPath === selectedPath && filePresent;
+
+  // The preview belongs to the selection it was turned on for: picking another
+  // file (or coming back to one) starts at its diff again.
+  useEffect(() => {
+    setPreviewPath(null);
+  }, [selectedPath]);
+
   useEffect(() => {
     if (!selectedPath) {
       setFilePresent(false);
@@ -347,11 +356,15 @@ export function GitGraphPanel({ cwd, refreshKey = 0, onOpenFile }: Props) {
   }, [hashCopied]);
 
   const openCommit = useCallback((hash: string) => {
+    setPreviewPath(null);
     setView({ view: "commit", hash });
     setPatch({ status: "idle" });
   }, []);
 
-  const backToList = useCallback(() => setView({ view: "list" }), []);
+  const backToList = useCallback(() => {
+    setPreviewPath(null);
+    setView({ view: "list" });
+  }, []);
 
   const copyHash = useCallback((hash: string) => {
     void navigator.clipboard?.writeText(hash).then(() => setHashCopied(true), () => setHashCopied(false));
@@ -689,7 +702,7 @@ export function GitGraphPanel({ cwd, refreshKey = 0, onOpenFile }: Props) {
                   <div ref={patchSizer.panelRef} id="git-history-patch" className="git-history-patch">
                     <div className="git-history-patch-head">
                       <span className="git-history-file-path" dir="auto">{selectedFile.path}</span>
-                      {patch.status === "ready" && (
+                      {patch.status === "ready" && !showPreview && (
                         <button
                           type="button"
                           className="git-history-diff-toggle"
@@ -700,32 +713,45 @@ export function GitGraphPanel({ cwd, refreshKey = 0, onOpenFile }: Props) {
                           <DiffLayoutIcon layout={diffLayout} />
                         </button>
                       )}
-                      {filePresent && (
+                      {filePresent && selectedPath && (
                         <button
                           type="button"
-                          className="git-history-open-file"
-                          title={selectedPath ?? undefined}
-                          onClick={() => { if (selectedPath) onOpenFile(selectedPath); }}
+                          className="git-history-preview-toggle"
+                          title={selectedPath}
+                          aria-pressed={showPreview}
+                          onClick={() => setPreviewPath(showPreview ? null : selectedPath)}
                         >
-                          {t("gitHistory.openAtHead")}
+                          {showPreview ? t("i18n.diff") : t("i18n.preview")}
                         </button>
                       )}
                     </div>
                     <div ref={patchScrollRef} className="git-history-patch-diff scrollbar-subtle">
-                      {patch.status === "ready" && (
-                        <MemoizedDiffView
-                          patch={patch.patch}
-                          wrapLines
-                          language={language}
-                          prismReady={prismReady}
-                          isDark={isDark}
-                          layout={diffLayout}
+                      {showPreview && selectedPath ? (
+                        <FileViewer
+                          key={selectedPath}
+                          filePath={selectedPath}
+                          cwd={cwd}
+                          embedded
+                          onOpenFile={onOpenFile}
                         />
+                      ) : (
+                        <>
+                          {patch.status === "ready" && (
+                            <MemoizedDiffView
+                              patch={patch.patch}
+                              wrapLines
+                              language={language}
+                              prismReady={prismReady}
+                              isDark={isDark}
+                              layout={diffLayout}
+                            />
+                          )}
+                          {patch.status === "loading" && <p className="git-history-notice">{t("i18n.loading")}</p>}
+                          {patch.status === "binary" && <p className="git-history-notice">{t("gitHistory.binaryFile")}</p>}
+                          {patch.status === "none" && <p className="git-history-notice">{t("gitHistory.noPatch")}</p>}
+                          {patch.status === "failed" && <p className="git-history-notice">{t("gitHistory.patchFailed")}</p>}
+                        </>
                       )}
-                      {patch.status === "loading" && <p className="git-history-notice">{t("i18n.loading")}</p>}
-                      {patch.status === "binary" && <p className="git-history-notice">{t("gitHistory.binaryFile")}</p>}
-                      {patch.status === "none" && <p className="git-history-notice">{t("gitHistory.noPatch")}</p>}
-                      {patch.status === "failed" && <p className="git-history-notice">{t("gitHistory.patchFailed")}</p>}
                     </div>
                   </div>
                 </>

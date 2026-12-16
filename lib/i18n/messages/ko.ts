@@ -1909,7 +1909,6 @@ export const koLocale: LocalePlugin = {
     "gitHistory.noPatch": "Git이 이 파일의 패치를 제공하지 않습니다.",
     "gitHistory.patchFailed": "Git이 이 파일의 패치를 만들 수 없습니다.",
     "gitHistory.binaryFile": "바이너리 파일: 패치 없음.",
-    "gitHistory.openAtHead": "HEAD에서 열기",
     "gitHistory.renamedFrom": "{path}에서 이름 변경",
     "gitHistory.resizePreview": "커밋 메시지 높이 조절",
     "gitHistory.resizePatch": "패치 높이 조절",

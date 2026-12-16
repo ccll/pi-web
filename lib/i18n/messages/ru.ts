@@ -1909,7 +1909,6 @@ export const ruLocale: LocalePlugin = {
     "gitHistory.noPatch": "Git не показывает патч для этого файла.",
     "gitHistory.patchFailed": "Git не смог построить патч для этого файла.",
     "gitHistory.binaryFile": "Двоичный файл: патча нет.",
-    "gitHistory.openAtHead": "Открыть на HEAD",
     "gitHistory.renamedFrom": "из {path}",
     "gitHistory.resizePreview": "Изменить размер сообщения коммита",
     "gitHistory.resizePatch": "Изменить размер патча",
