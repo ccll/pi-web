@@ -180,17 +180,16 @@
   background: #d97706;
 }
 
-/* Session row: status, title, branch, time; actions take the time's place on
+/* Session row: title, branch, time; actions take the time's place on
    hover. Hover and selection are a rounded box inset from the sidebar's
    edges, never a full-width band. The title starts in the text column,
-   under its group's name: 5px of the row's padding, the 12px status slot
-   and its 3px gap; the time ends 4px inside the box, on a folded group's
-   summary's edge (no gap before the actions while they are hidden: each
-   shown action brings its own). */
+   under its group's name; the time ends 4px inside the box, on a folded
+   group's summary's edge (no gap before the actions while they are hidden:
+   each shown action brings its own). */
 .session-tree-session {
   right: var(--session-tree-inset-right);
   left: var(--session-tree-inset-left);
-  padding: 0 4px 0 5px;
+  padding: 0 4px 0 20px;
   border-radius: 7px;
   cursor: pointer;
   overflow: hidden;
@@ -375,25 +374,40 @@ a.session-tree-main {
   vertical-align: -1px;
 }
 
-/* The status column, in the chevron column: the spinner or the state's dot,
-   an empty 12px slot when there is none. The 3px gap to the title (the
-   main's 6px gap less 3px) keeps the title on the text column at 20px. */
-.session-tree-status {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 12px;
-  height: 12px;
-  margin-right: -3px;
+/* A running row: a soft accent light sweeps left to right across the row, on
+   a loop (the session info popover's opening wash). It marks the run without
+   taking a column, so the title keeps its room and the right column still
+   names the row's project or time. The row is its own containing block and
+   clips the band at its rounded corners; rename and delete-confirm rows draw
+   no status. */
+@keyframes session-tree-running-wash {
+  0% {
+    opacity: 0;
+    transform: translateX(-110%) skewX(-16deg);
+  }
+  24% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(115%) skewX(-16deg);
+  }
 }
 
-.session-tree-status.is-running {
-  color: var(--accent);
+.session-tree-session.is-running:not(.is-confirming):not(.is-renaming)::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 44%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 40%, transparent), transparent);
+  animation: session-tree-running-wash 2.2s ease-out infinite;
 }
 
-/* The right column: where the row lives, its project or its time, never the
-   status. */
+/* The right column: awaiting/unread dot, else where the row lives (its project
+   or its time). */
 .session-tree-meta {
   display: flex;
   flex: none;
@@ -1010,6 +1024,14 @@ a.session-tree-main {
 
   .session-tree-awaiting::after {
     animation: none;
+  }
+
+  .session-tree-session.is-running:not(.is-confirming):not(.is-renaming)::after {
+    animation: none;
+    width: 100%;
+    opacity: 1;
+    transform: none;
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
   }
 
   .session-tree-chevron {

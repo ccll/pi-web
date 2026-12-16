@@ -1,6 +1,0 @@
-{
-  "check": "node --experimental-strip-types --test --test-name-pattern \"a status sits in the chevron column and the title keeps the text column\" components/SessionTree.test.mjs",
-  "tree": "dbc9e26afae03d9bc8c0f4ccd7dd35737f645ece",
-  "mutation": "把 session 行左内边距从 5px 改成 12px，标题离开文本列",
-  "red": "✖ a status sits in the chevron column and the title keeps the text column (37.443434ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 225.073287\n\n✖ failing tests:\n\ntest at components/SessionTree.test.mjs:382:1\n✖ a status sits in the chevron column and the title keeps the text column (37.443434ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  12 !== 5\n  \n      at TestContext.<anonymous> (file:///home/cailei/proj/pi-web-fork-worktrees/fix-sidebar-status-column/components/SessionTree.test.mjs:395:10)\n      at Test.runInAsyncScope (node:async_hooks:227:14)\n      at Test.run (node:internal/test_runner/test:1306:25)\n      at Test.start (node:internal/test_runner/test:1177:17)\n      at startSubtestAfterBootstrap (node:internal/test_runner/harness:385:17) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 12,\n    expected: 5,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
-}
