@@ -71,4 +71,44 @@ file so upstream's edits to the topic notes above never conflict with them.
 
 - [context-panel.md](docs/agents/context-panel.md): the native context insight panel (fork-only): the cards embedded in pi-web's session panel (top-bar stats popover), the payload route over the active branch, lifted limits, its own copy table for five locales. Files: `lib/context-panel/**`, `app/api/sessions/[id]/context-panel/route.ts`, `components/ContextPanel.tsx`, `components/context-panel/**`, `app/context-panel.css`, and the `session-info-context` block in `components/AppShell.tsx`.
 
+### Branch and worktree discipline (fork-only)
+
+`cailei-dev` is the integration branch and the discussion checkout. Exploration, design discussion, and review run in the checkout that has `cailei-dev` checked out, and that checkout is read-only for agents: never edit, stage, or commit files there.
+
+Every change to tracked files, whether a feature, a bug fix, or docs, starts from `cailei-dev` in its own branch and worktree:
+
+```bash
+base="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")-worktrees"
+git worktree add -b <type>/<slug> "$base/<type>-<slug>" cailei-dev
+```
+
+`<type>` matches the work (`feat`, `fix`, `docs`, `refactor`, `chore`). The folder is the one pi-web's own "New worktree…" writes to (`resolveWorktreeBaseDir()` and `addWorktree()` in `lib/worktree.ts`): `<repo root>-worktrees/<sanitized branch>`, the main checkout's `-worktrees` sibling, the suffix being `PI_WEB_WORKTREE_BASE_SUFFIX` (`-worktrees` by default). `/` and whitespace in the branch become `-` (branch `feat/x` → folder `feat-x`), and the sidebar groups worktrees under their repository by that suffix. Work, commit, and verify only in that worktree; this file applies there too. A new worktree has no `node_modules`, so install them before running checks.
+
+Verify before merging: `node_modules/.bin/tsc --noEmit`, `npm run lint`, `npm test`, `fork/verify-scenarios.sh <change>` when the task has an OpenSpec change, and the real UI when the change is visible. If verification fails or the work pauses, keep the branch and worktree and do not merge.
+
+Before merging, clean the task branch history in its worktree so every commit that lands on `cailei-dev` is a complete implementation, never a temporary or fix-up commit. Rebase onto `cailei-dev`, then squash the task into its single final commit:
+
+```bash
+git rebase cailei-dev
+git reset --soft cailei-dev
+git commit -m "<type>(<scope>): <subject>"
+```
+
+Keep several commits only when the task divides into independent units that each pass verification on its own. Re-verify after a rebase and before the merge.
+
+Merge back only by fast-forward, so no commit is ever authored on `cailei-dev`. Run from the `cailei-dev` checkout with a clean tree:
+
+```bash
+git merge --ff-only <type>/<slug>
+```
+
+After the merge, remove the worktree and delete the branch:
+
+```bash
+base="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")-worktrees"
+git worktree remove "$base/<type>-<slug>"
+git branch -d <type>/<slug>
+```
+
+An uncommitted change on the `cailei-dev` checkout is a violation, not a shortcut: move it to a task worktree before continuing. Never work on `main`.
 <!-- END:fork-notes -->

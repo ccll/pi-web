@@ -1,0 +1,73 @@
+schema: spec-driven
+
+context: |
+  Language: zh-CN
+  All artifacts must be written in zh-CN.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
+
+# >>> openspec-checks (managed block; 重跑 init 会整段覆盖)
+rules:
+  specs:
+    - "每个 `#### Scenario:` 标题以 SCN-* id 开头，例如 `SCN-AUTH-003 replay of used token`。"
+    - '每个场景至少一行 `- **VERIFY** `<精确到单个测试点的命令>``；禁止整套 suite。'
+    - "不可执行判定的场景写 `- **JUDGMENT** <理由>`，它是显式残余风险，不是通过。"
+  tasks:
+    - "任务里写 VERIFY 命令对应的测试名；测试名要能被单点执行（按场景 id 命名）。"
+
+operations:
+  apply:
+    guidance:
+      - "改动前先跑 openspec-checks 技能的 scripts/ledger.py --change <name>，把三态表贴进回复。"
+      - "实现改动后只把状态推向 proven：用 `witness` 子命令写见证物（自动填 tree），其余检查必须仍绿。"
+      - "收尾前跑 `--judgments`，把没有判定器的场景连同理由一并汇报；不要用 JUDGMENT 凑绿。"
+  archive:
+    guidance:
+      - "archive 前 ledger.py --change <name> --check 必须绿；judgment 只在用户明确接受时用 --allow-judgment 放行。"
+      - "汇报里给三态表的 totals 与 --judgments 清单，不要只说“都完成了”。"
+
+lifecycle:
+  actions:
+    ledger-check:
+      title: "SCN ledger check"
+      description: "解析 change 的 SCN-* 与 VERIFY 并输出三态账本（不跑测试；第 3 步 --fix 会改写无编号场景的标题行）"
+      instructions: |
+        1. 定位脚本：优先用本技能 skill_dir；技能未加载时用
+           `find ~/.agents/skills -name ledger.py -path '*openspec-checks*'`
+        2. 找不到就跳过，并在回复里写明“openspec-checks 未安装/未加载”——不要静默跳过
+        3. 找到就先跑 `python3 <path> --change <name> --fix`：给无编号的场景标题补 SCN-*
+           （幂等，只改标题行）；编号不是让人写的
+        4. 再跑 `python3 <path> --change <name>`，把三态表贴进回复
+        5. 有 unbound / bound-unproven 时按 stderr 的提示补：缺 VERIFY 就在场景里写
+           `- **VERIFY** `<cmd>``；缺见证物用
+           `python3 <path> witness --change <name> --scenario <id> --check <cmd> --mutation <desc> --red <file>`
+           写（自动填 tree），再重跑第 4 步
+  triggers:
+    - on: change.apply.before
+      action: ledger-check
+      mode: auto
+    - on: change.archive.before
+      action: ledger-check
+      mode: suggest
+# <<< openspec-checks
