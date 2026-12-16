@@ -47,3 +47,4 @@
 - [x] 7.6 分类配色对齐 dsh-context 的 Tailwind-v4 调色板（`CAT_COLOR` 九色；Token Stats 的 Tool Calls/Answers/Reasoning 与 Timing 的 model/tool/other 也按 dsh 卡内配色），加配色回归测试
 - [x] 7.7 Browser 的「估算」改为整窗估算（live 用 `current.total`，钉住步用 `step.cats` 和），不再只加已列出的行；窗口行上限 400→1000（该会话 516 项全部列出）；`truncated` 文案写清 `{n} of {total}`
 - [x] 7.8 时间线首次打开默认选中概览（fit 视图），按钮 `aria-pressed="true"`；测试断言默认渲染 fit 图与压缩标记、不渲染滚动柱与刻度
+- [x] 7.9 时间线覆盖活跃分支的全部步：去掉 500 步截断、`droppedSteps` 字段与「更早的 N 步未在图上」五语种文案；SCN-CONTEXT-PANEL-006 的回归测试用 600 步会话断言首尾步都在载荷里

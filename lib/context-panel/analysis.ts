@@ -158,7 +158,6 @@ export interface PanelProps {
   };
   timing: { modelMs: number; toolMs: number; otherMs: number; modelCalls: number; toolRuns: number };
   steps: Step[];
-  droppedSteps: number;
   events: PanelEvent[];
   files: FileOp[];
   commands: CommandRun[];
@@ -197,9 +196,9 @@ export interface PanelInput {
 //
 // The extension shipped `PanelProps` over `pi-web/v1`'s 64 KiB message, so it kept 64 steps and
 // an 8 KB browser on purpose. A native route answers a plain HTTP response (gzip when large),
-// so the caps exist only to keep one response reasonable, not to fit a message.
+// so the caps exist only to keep one response reasonable, not to fit a message. Steps carry no
+// cap: the timeline draws every request on the active branch.
 
-const MAX_STEPS = 500;
 const MAX_EVENTS = 200;
 const MAX_FILES = 200;
 const MAX_COMMANDS = 200;
@@ -921,9 +920,6 @@ export function buildPanel(input: PanelInput): PanelProps {
   const buckets: Bucket[] = CATEGORIES.map((cat, index) => ({ key: cat, tokens: liveSums.cats[index] })).filter((bucket) => bucket.tokens > 0);
   const total = buckets.reduce((sum, bucket) => sum + bucket.tokens, 0);
 
-  const shown = steps.slice(-MAX_STEPS);
-  const droppedSteps = Math.max(0, steps.length - shown.length);
-
   // The browser shows the picked request, or the live window.
   const selected = input.selected ?? null;
   const snapshot = selected === null ? live : windows.get(selected) ?? live;
@@ -1077,8 +1073,7 @@ export function buildPanel(input: PanelInput): PanelProps {
       elapsedMs,
     },
     timing,
-    steps: shown,
-    droppedSteps,
+    steps,
     events: eventsOut,
     files: fileRows,
     commands: commands.slice(-MAX_COMMANDS),

@@ -208,7 +208,6 @@ export function TimelineCard({ props, selected, onSelectStep, onJump }: Props) {
     );
     const response = [step.reply ?? "", step.tools.length > 0 ? `→ ${step.tools.join(", ")}` : ""].filter(Boolean).join(" ");
     const estimate = step.cats.reduce((sum, value) => sum + value, 0);
-    const totalSteps = props.steps.length + props.droppedSteps;
     const cachePct = step.prompt > 0 ? (step.cache / step.prompt) * 100 : null;
     const throughput = step.spanMs !== null && step.spanMs > 0 ? Math.round(step.output / (step.spanMs / 1000)) : null;
     const catRows = CATS.map((cat, at) => ({ cat, tokens: step.cats[at] ?? 0 })).filter((entry) => entry.tokens > 0);
@@ -217,7 +216,7 @@ export function TimelineCard({ props, selected, onSelectStep, onJump }: Props) {
     return (
       <div className="ci-brief" data-ci="brief" data-step={String(step.i)}>
         <div className="ci-brief-head">
-          <b>{text("turnStep", { turn: step.turn + 1, step: step.i + 1, total: totalSteps })}</b>
+          <b>{text("turnStep", { turn: step.turn + 1, step: step.i + 1, total: props.steps.length })}</b>
           <span className="ci-brief-time">{clock(step.ts)}</span>
         </div>
         <div className="ci-brief-metrics">
@@ -616,10 +615,6 @@ export function TimelineCard({ props, selected, onSelectStep, onJump }: Props) {
                 </div>
               ))}
             </div>
-          ) : null}
-
-          {props.droppedSteps > 0 ? (
-            <p className="ci-note">{text("dropped", { n: props.droppedSteps })}</p>
           ) : null}
 
           {brief(selectedColumn === null ? newest.step : selectedColumn.step, selectedColumn !== null)}

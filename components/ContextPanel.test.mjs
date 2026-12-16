@@ -77,7 +77,6 @@ function fixture(overrides = {}) {
     },
     timing: { modelMs: 3_000, toolMs: 1_000, otherMs: 500, modelCalls: 2, toolRuns: 1 },
     steps,
-    droppedSteps: 0,
     events: [
       { step: 1, kind: "compaction", ts: 1_700_000_001_000, value: "compaction", tokensBefore: 9_000, delta: 1_200 },
       { step: 2, kind: "model", ts: 1_700_000_002_500, value: "p/m2", tokensBefore: null, delta: null },
@@ -389,7 +388,6 @@ test("every locale copy table has the same keys and an interpolating text helper
     assert.deepEqual(Object.keys(table).sort(), Object.keys(base).sort(), `copy keys for ${locale}`);
   }
   const zh = contextText(contextCopy("zh-CN"));
-  assert.equal(zh("dropped", { n: 3 }), "更早的 3 步未在图上");
   assert.equal(zh("waiting"), "等待会话数据…");
   const ru = contextText(contextCopy("ru"));
   assert.equal(ru("openStep", { n: 2 }), "Шаг 2");

@@ -17,8 +17,8 @@
 把面板作为 fork 的原生功能收进 pi-web（和 git history 面板同一个去处，上游 `CONTRIBUTING.md`
 明确把 commit history 这类功能列为 out of scope）：
 
-- 数据层 `lib/context-panel/analysis.ts` 原样搬入，按原生场景放宽限流：500 步、200 事件 / 文件 /
-  命令、64 KB 浏览器预算、正文 4000 字符。
+- 数据层 `lib/context-panel/analysis.ts` 原样搬入，按原生场景放宽限流：步数不截断（时间线画活跃
+  分支的全部步）、200 事件 / 文件 / 命令、512 KB 浏览器预算、正文 4000 字符。
 - 新路由 `GET /api/sessions/[id]/context-panel`：活会话用 wrapper 的 `getContextUsage` 与活动工具，
   只读会话读文件、model runtime 和会话 system 消息里 pi 写下的 `toolsAdded`。
 - 原生 React 面板 `components/ContextPanel.tsx` + `components/context-panel/*`，保留卡片的

@@ -27,7 +27,7 @@
 
 ### Requirement: 活跃分支的回放
 
-面板的数据层 SHALL 一次回放活跃分支，产出当前窗口各分类的 token、每次请求的实测用量，以及原生上限（500 步）内的全部步骤；压缩 SHALL 把摘要与保留的条目留在窗口里，并让早先的请求保持它们自己的快照。
+面板的数据层 SHALL 一次回放活跃分支，产出当前窗口各分类的 token、每次请求的实测用量，以及活跃分支上的全部步骤（不设步数上限）；压缩 SHALL 把摘要与保留的条目留在窗口里，并让早先的请求保持它们自己的快照。
 
 #### Scenario: SCN-CONTEXT-PANEL-004 the live window splits the prompt into categories
 - **WHEN** 分支里有系统提示、技能、工具声明与工具结果
@@ -39,10 +39,10 @@
 - **THEN** 摘要计入窗口，压缩后的请求只保留新的用户输入，压缩前的请求仍带自己的快照
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "a compaction keeps the summary and the kept entries, and leaves earlier steps alone" lib/context-panel/analysis.test.mjs`
 
-#### Scenario: SCN-CONTEXT-PANEL-006 every step below the native cap rides along
-- **WHEN** 会话的请求数多于旧扩展的 64 步上限、仍在原生上限内
-- **THEN** 每一步都在载荷里，未被截断的步数为 0
-- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "every step below the native cap rides along" lib/context-panel/analysis.test.mjs`
+#### Scenario: SCN-CONTEXT-PANEL-006 every step of a long session rides along
+- **WHEN** 会话的请求数多于初版的 500 步上限
+- **THEN** 活跃分支上的每一步都在载荷的 steps 里，第一步到最新一步无一被截掉
+- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "every step of a long session rides along" lib/context-panel/analysis.test.mjs`
 
 ### Requirement: 面板的原生渲染
 

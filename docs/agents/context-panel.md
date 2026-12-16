@@ -15,8 +15,8 @@ as out of scope, so the panel lives on the fork's `main` line like the git histo
 - `lib/context-panel/analysis.ts`: the data layer, ported whole from `pi-web-context/src/analysis.ts`.
   One replay of the active branch produces the stats, steps, timeline, composition, events, files
   and commands. Measured = provider usage; estimated = chars/4 and 4800 chars per image, always
-  marked ≈. Limits were lifted for the native payload (500 steps, 200 events/files/commands,
-  64 KB browser budget) since nothing crosses a 64 KiB message boundary any more.
+  marked ≈. Limits were lifted for the native payload (no step cap, 200 events/files/commands,
+  512 KB browser budget) since nothing crosses a 64 KiB message boundary any more.
 - `lib/context-panel/copy.ts`: the panel's own strings for the five pi-web locales. The panel follows
   pi-web's locale; the card's in-panel `中文/EN` toggle is gone.
 - `lib/context-panel/format.ts`: number/duration/money formatting shared by the cards.
