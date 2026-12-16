@@ -110,14 +110,16 @@ git worktree remove "$base/<type>-<slug>"
 git branch -d <type>/<slug>
 ```
 
-Bring upstream into the fork by rebasing onto it, so upstream commits stay below and the fork's own commits stay on top. This rewrites the fork's `main`, so the push is forced:
+Bring upstream into the fork by merging `upstream/main` into `main`. The fork's commits keep their hashes, the push stays a fast-forward, and each sync resolves its conflicts once in a merge commit:
 
 ```bash
 git fetch upstream
 git switch main
-git rebase upstream/main
-git push --force-with-lease origin main
+git merge upstream/main
+git push origin main
 ```
+
+Never rebase or force-push `main`; its history is append-only.
 
 An uncommitted change on the `main` checkout is a violation, not a shortcut: move it to a task worktree before continuing. Never commit on `main`.
 <!-- END:fork-notes -->
