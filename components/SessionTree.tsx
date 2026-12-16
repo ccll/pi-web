@@ -619,40 +619,35 @@ const SessionRowView = memo(function SessionRowView({
   // the suffix that tells it from its source, never the suffix.
   const forkTitle = root.name && root.relation?.kind === "fork" ? splitForkSuffix(root.name) : null;
   const details = root.detailsPending ? "…" : t("sidebar.messagesCount", { count: root.messageCount });
-  // Rows outside their project's group name it: the status dots take the
-  // place of the name in the right column, so the tooltip says it too.
+  // Rows outside their project's group name it: the hover's actions hide the
+  // right column, so the tooltip says it too.
   const projectPart = context === "pinned" || context === "recent" ? `${row.project.name} · ` : "";
   const tooltip = `${title}\n${projectPart}${details} · ${formatRelativeTime(root.modified, locale, nowDate)}${branch ? ` · ⑂ ${branch}` : ""}`;
 
-  // The right column says the one thing worth knowing: awaiting input, else
-  // running, else unread, else when (a pinned or recent row names its project
-  // instead).
-  // An archived row shows its family's time like every row, never the archive
-  // time: an old session archived today read as "just now" (#1351).
-  // Nothing sits before the title, so it gets the room.
-  let meta: ReactNode;
-  let metaState = "";
-  let metaTitle: string | undefined;
+  // The status slot, in the chevron column before the title: awaiting input
+  // wins over running, which wins over unread. The run parked on a dialog only
+  // the user can answer keeps the unread dot's shape in warning amber; the
+  // row's actions stay its running actions.
+  let statusNode: ReactNode = null;
+  let statusState = "";
   if (status.awaiting) {
-    // The run is parked on a dialog only the user can answer: the same slot as
-    // the spinner, in the unread dot's shape, in warning amber. The tooltip says
-    // which of the two it is, since the row keeps its running actions.
-    meta = <span className="session-tree-awaiting" role="img" aria-label={t("sidebar.agentAwaitingInput")} />;
-    metaState = " is-awaiting";
-    metaTitle = t("sidebar.agentAwaitingInput");
+    statusNode = <span className="session-tree-awaiting" role="img" aria-label={t("sidebar.agentAwaitingInput")} />;
+    statusState = " is-awaiting";
   } else if (status.running) {
-    meta = <SpinnerIcon size={12} label={t("sidebar.agentRunning")} />;
-    metaState = " is-running";
-    metaTitle = t("sidebar.agentRunning");
+    statusNode = <SpinnerIcon size={12} label={t("sidebar.agentRunning")} />;
+    statusState = " is-running";
   } else if (status.unread) {
-    meta = <span className="session-tree-unread" role="img" aria-label={t("sidebar.newSessionActivity")} />;
-    metaState = " is-unread";
-    metaTitle = t("sidebar.newActivity");
-  } else if (context === "pinned" || context === "recent") {
-    meta = <span className="session-tree-project">{row.project.name}</span>;
-  } else {
-    meta = formatShortRelativeTime(family.latestModified, locale, nowDate);
+    statusNode = <span className="session-tree-unread" role="img" aria-label={t("sidebar.newSessionActivity")} />;
+    statusState = " is-unread";
   }
+
+  // The right column names where the row lives: its project outside its
+  // group, its time under it. An archived row shows its family's time like
+  // every row, never the archive time: an old session archived today read as
+  // "just now" (#1351).
+  const meta = context === "pinned" || context === "recent"
+    ? <span className="session-tree-project">{row.project.name}</span>
+    : formatShortRelativeTime(family.latestModified, locale, nowDate);
 
   // Archive (or restore) one click away: desktop only, never for a running
   // family, which would come straight back.
@@ -660,6 +655,8 @@ const SessionRowView = memo(function SessionRowView({
 
   const mainContent = (
     <>
+      {/* Always rendered, so the title keeps the text column with or without a status. */}
+      <span className={`session-tree-status${statusState}`}>{statusNode}</span>
       {forkTitle ? (
         <span className="session-tree-title has-fork-suffix">
           {/* dir on the base, not the flex row: an RTL title must not move the suffix. */}
@@ -675,7 +672,7 @@ const SessionRowView = memo(function SessionRowView({
           {branch}
         </span>
       )}
-      <span className={`session-tree-meta${metaState}`} title={metaTitle}>{meta}</span>
+      <span className="session-tree-meta">{meta}</span>
     </>
   );
 

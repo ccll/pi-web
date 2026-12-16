@@ -180,16 +180,17 @@
   background: #d97706;
 }
 
-/* Session row: title, branch, time; actions take the time's place on
+/* Session row: status, title, branch, time; actions take the time's place on
    hover. Hover and selection are a rounded box inset from the sidebar's
    edges, never a full-width band. The title starts in the text column,
-   under its group's name; the time ends 4px inside the box, on a folded
-   group's summary's edge (no gap before the actions while they are hidden:
-   each shown action brings its own). */
+   under its group's name: 5px of the row's padding, the 12px status slot
+   and its 3px gap; the time ends 4px inside the box, on a folded group's
+   summary's edge (no gap before the actions while they are hidden: each
+   shown action brings its own). */
 .session-tree-session {
   right: var(--session-tree-inset-right);
   left: var(--session-tree-inset-left);
-  padding: 0 4px 0 20px;
+  padding: 0 4px 0 5px;
   border-radius: 7px;
   cursor: pointer;
   overflow: hidden;
@@ -374,7 +375,25 @@ a.session-tree-main {
   vertical-align: -1px;
 }
 
-/* The right column: the time, or the running spinner / unread dot in its place. */
+/* The status column, in the chevron column: the spinner or the state's dot,
+   an empty 12px slot when there is none. The 3px gap to the title (the
+   main's 6px gap less 3px) keeps the title on the text column at 20px. */
+.session-tree-status {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+  margin-right: -3px;
+}
+
+.session-tree-status.is-running {
+  color: var(--accent);
+}
+
+/* The right column: where the row lives, its project or its time, never the
+   status. */
 .session-tree-meta {
   display: flex;
   flex: none;
@@ -388,7 +407,7 @@ a.session-tree-main {
   white-space: nowrap;
 }
 
-/* A pinned row's project: meta, in the time's type (.session-tree-meta). */
+/* A pinned or recent row's project: meta, in the time's type (.session-tree-meta). */
 .session-tree-project {
   display: inline-block;
   max-width: 70px;
@@ -539,17 +558,8 @@ a.session-tree-main {
   display: flex;
 }
 
-.session-tree-meta.is-running {
-  color: var(--accent);
-}
-
 .session-tree-session:hover .session-tree-meta {
   display: none;
-}
-
-/* A running row has no archive button: its spinner stays beside ⋯. */
-.session-tree-session.is-running:hover .session-tree-meta {
-  display: flex;
 }
 
 /*
@@ -565,10 +575,6 @@ a.session-tree-main {
 
 .session-tree-session:has(:focus-visible) .session-tree-meta {
   display: none;
-}
-
-.session-tree-session.is-running:has(:focus-visible) .session-tree-meta {
-  display: flex;
 }
 
 /* A row's name field: a session's rename, a file's rename or new folder,
@@ -844,8 +850,7 @@ a.session-tree-main {
     display: none;
   }
 
-  .session-tree.is-mobile .session-tree-session:focus-within .session-tree-meta,
-  .session-tree-session.is-running:focus-within .session-tree-meta {
+  .session-tree.is-mobile .session-tree-session:focus-within .session-tree-meta {
     display: flex;
   }
 
