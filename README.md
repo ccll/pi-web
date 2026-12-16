@@ -24,13 +24,13 @@ This fork tracks [agegr/pi-web](https://github.com/agegr/pi-web) and adds featur
 
 ### Session context insight panel
 
-A native dashboard inside the top-bar **Session info** popover that answers what a session's context window is made of right now, how it grew request by request, and what changed it — compactions, model switches, thinking levels, and context edits.
+A native port, fully adapted from **dsh-context**'s Context tab: the dashboard cards, layout, colour language, and per-request replay all come from dsh-context. It lives inside the top-bar **Session info** popover and answers what a session's context window is made of right now, how it grew request by request, and what changed it — compactions, model switches, thinking levels, and context edits.
 
 ![Context insight panel inside the Session info popover](docs/screenshots/context-panel.png)
 
-Below the overview, the dashboard adds the events, file activity, and command executions behind those numbers:
+The context timeline charts the window request by request with compaction markers, beside the browser for the selected request and the events, file activity, and command executions behind them:
 
-![Context insight cards: context events, file activity, and command executions](docs/screenshots/context-panel-cards.png)
+![Context timeline with compaction markers, the context browser, events, file activity, and command executions](docs/screenshots/context-panel-timeline.png)
 
 ### Git commit history panel
 
