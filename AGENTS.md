@@ -73,30 +73,30 @@ file so upstream's edits to the topic notes above never conflict with them.
 
 ### Branch and worktree discipline (fork-only)
 
-`cailei-dev` is the integration branch and the discussion checkout. Exploration, design discussion, and review run in the checkout that has `cailei-dev` checked out, and that checkout is read-only for agents: never edit, stage, or commit files there.
+The fork's `main` is the integration branch: local `main` tracks `origin/main` (remote `origin`, the fork), while `upstream/main` (remote `upstream`) is the pristine upstream line. The checkout that has `main` checked out is the discussion checkout: exploration, design discussion, and review run there, and that checkout is read-only for agents. Never edit, stage, or commit files there.
 
-Every change to tracked files, whether a feature, a bug fix, or docs, starts from `cailei-dev` in its own branch and worktree:
+Every change to tracked files, whether a feature, a bug fix, or docs, starts from `main` in its own branch and worktree:
 
 ```bash
 base="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")-worktrees"
-git worktree add -b <type>/<slug> "$base/<type>-<slug>" cailei-dev
+git worktree add -b <type>/<slug> "$base/<type>-<slug>" main
 ```
 
 `<type>` matches the work (`feat`, `fix`, `docs`, `refactor`, `chore`). The folder is the one pi-web's own "New worktree…" writes to (`resolveWorktreeBaseDir()` and `addWorktree()` in `lib/worktree.ts`): `<repo root>-worktrees/<sanitized branch>`, the main checkout's `-worktrees` sibling, the suffix being `PI_WEB_WORKTREE_BASE_SUFFIX` (`-worktrees` by default). `/` and whitespace in the branch become `-` (branch `feat/x` → folder `feat-x`), and the sidebar groups worktrees under their repository by that suffix. Work, commit, and verify only in that worktree; this file applies there too. A new worktree has no `node_modules`, so install them before running checks.
 
 Verify before merging: `node_modules/.bin/tsc --noEmit`, `npm run lint`, `npm test`, `fork/verify-scenarios.sh <change>` when the task has an OpenSpec change, and the real UI when the change is visible. If verification fails or the work pauses, keep the branch and worktree and do not merge.
 
-Before merging, clean the task branch history in its worktree so every commit that lands on `cailei-dev` is a complete implementation, never a temporary or fix-up commit. Rebase onto `cailei-dev`, then squash the task into its single final commit:
+Before merging, clean the task branch history in its worktree so every commit that lands on `main` is a complete implementation, never a temporary or fix-up commit. Rebase onto `main`, then squash the task into its single final commit:
 
 ```bash
-git rebase cailei-dev
-git reset --soft cailei-dev
+git rebase main
+git reset --soft main
 git commit -m "<type>(<scope>): <subject>"
 ```
 
 Keep several commits only when the task divides into independent units that each pass verification on its own. Re-verify after a rebase and before the merge.
 
-Merge back only by fast-forward, so no commit is ever authored on `cailei-dev`. Run from the `cailei-dev` checkout with a clean tree:
+Merge back only by fast-forward, so no commit is ever authored on `main`. Run from the `main` checkout with a clean tree:
 
 ```bash
 git merge --ff-only <type>/<slug>
@@ -110,5 +110,14 @@ git worktree remove "$base/<type>-<slug>"
 git branch -d <type>/<slug>
 ```
 
-An uncommitted change on the `cailei-dev` checkout is a violation, not a shortcut: move it to a task worktree before continuing. Never work on `main`.
+Bring upstream into the fork by rebasing onto it, so upstream commits stay below and the fork's own commits stay on top. This rewrites the fork's `main`, so the push is forced:
+
+```bash
+git fetch upstream
+git switch main
+git rebase upstream/main
+git push --force-with-lease origin main
+```
+
+An uncommitted change on the `main` checkout is a violation, not a shortcut: move it to a task worktree before continuing. Never commit on `main`.
 <!-- END:fork-notes -->

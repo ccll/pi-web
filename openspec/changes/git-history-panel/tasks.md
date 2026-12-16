@@ -28,7 +28,7 @@
 
 - [x] 3.1 `ledger.py --change git-history-panel --check` 退出 0（13/13 proven）
 - [x] 3.2 `--judgments` 没有残余风险条目
-- [x] 3.3 提交 openspec 产物到 `cailei-dev`
+- [x] 3.3 提交 openspec 产物到 fork 的 `main`
 
 ## 4. 接进同步循环
 

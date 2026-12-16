@@ -34,7 +34,7 @@
 ## 6. 部署验证
 
 - [x] 6.1 部署副本重建后，手机视口探针：顶栏统计 popover 里九张卡渲染真实数据
-- [x] 6.2 提交到 `feat/context-panel`，再合并回 `cailei-dev`（ff 合并至 `e31d88ad`）
+- [x] 6.2 提交到 `feat/context-panel`，再合并回 fork 的 `main`（ff 合并至 `e31d88ad`）
 
 ## 7. 对齐 dsh-context 的仪表盘（含移动端）
 

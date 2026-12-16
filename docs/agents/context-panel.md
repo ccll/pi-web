@@ -8,7 +8,7 @@ message cap), could not read pi-web's locale or theme tokens, and had to re-send
 on every redraw.
 
 Upstream will not take it: `CONTRIBUTING.md` lists "IDE or Git client features" and new subsystems
-as out of scope, so the panel lives on the fork's `cailei-dev` line like the git history panel.
+as out of scope, so the panel lives on the fork's `main` line like the git history panel.
 
 ## Files
 
