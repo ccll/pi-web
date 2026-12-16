@@ -374,45 +374,30 @@ a.session-tree-main {
   vertical-align: -1px;
 }
 
-/* A running row: a soft accent light sweeps left to right across the row, on
-   a loop (the session info popover's opening wash). It marks the run without
-   taking a column, so the title keeps its room and the right column still
-   names the row's project or time. The row is its own containing block and
-   clips the band at its rounded corners; rename and delete-confirm rows draw
-   no status. */
-@keyframes session-tree-running-wash {
-  0% {
-    opacity: 0;
-    transform: translateX(-110%) skewX(-16deg);
-  }
-  24% {
-    opacity: 0.6;
-  }
-  100% {
-    opacity: 0;
-    transform: translateX(115%) skewX(-16deg);
-  }
+/* A row's status mark, at the far right of the right column after the project
+   or time: the running spinner or the awaiting/unread dot, flush with the
+   row's right edge. */
+.session-tree-status {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  width: 12px;
+  height: 12px;
 }
 
-.session-tree-session.is-running:not(.is-confirming):not(.is-renaming)::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 44%;
-  pointer-events: none;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 40%, transparent), transparent);
-  animation: session-tree-running-wash 2.2s ease-out infinite;
+.session-tree-status.is-running {
+  color: var(--accent);
 }
 
-/* The right column: awaiting/unread dot, else where the row lives (its project
-   or its time). */
+/* The right column: where the row lives (its project or its time), then its
+   status mark at the far right when it has one. */
 .session-tree-meta {
   display: flex;
   flex: none;
   align-items: center;
   justify-content: flex-end;
+  gap: 5px;
   min-width: 26px;
   color: var(--text-dim);
   font-size: 11px;
@@ -576,6 +561,11 @@ a.session-tree-main {
   display: none;
 }
 
+/* A running row keeps its status beside ⋯ on hover. */
+.session-tree-session.is-running:hover .session-tree-meta {
+  display: flex;
+}
+
 /*
  * Keyboard focus shows them too. Only :focus-visible: Chrome focuses a
  * clicked button, and :focus-within would keep a clicked row's actions up
@@ -589,6 +579,10 @@ a.session-tree-main {
 
 .session-tree-session:has(:focus-visible) .session-tree-meta {
   display: none;
+}
+
+.session-tree-session.is-running:has(:focus-visible) .session-tree-meta {
+  display: flex;
 }
 
 /* A row's name field: a session's rename, a file's rename or new folder,
@@ -864,7 +858,8 @@ a.session-tree-main {
     display: none;
   }
 
-  .session-tree.is-mobile .session-tree-session:focus-within .session-tree-meta {
+  .session-tree.is-mobile .session-tree-session:focus-within .session-tree-meta,
+  .session-tree-session.is-running:focus-within .session-tree-meta {
     display: flex;
   }
 
@@ -1024,14 +1019,6 @@ a.session-tree-main {
 
   .session-tree-awaiting::after {
     animation: none;
-  }
-
-  .session-tree-session.is-running:not(.is-confirming):not(.is-renaming)::after {
-    animation: none;
-    width: 100%;
-    opacity: 1;
-    transform: none;
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
   }
 
   .session-tree-chevron {

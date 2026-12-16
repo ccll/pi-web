@@ -228,32 +228,30 @@ test("a fork's row keeps its name's suffix in view; other titles stay one span",
   }
 });
 
-test("a running row sweeps a light and cannot be archived from the row", () => {
+test("a running group row keeps its time beside the spinner", () => {
   const html = rowMarkup(render({ rows: [sessionRow(session("run"), { status: { running: true, unread: true } })] }), "session:group:run");
-  // A running row is marked by its light wash, not a column or icon: the time stays at the right.
+  // The spinner sits at the far right of the right column, after the time.
   assert.match(html, /class="session-tree-row session-tree-session is-running"/);
-  assert.match(html, /<span class="session-tree-title" dir="auto">first run<\/span><span class="session-tree-meta">5m<\/span>/);
-  assert.match(html, /<span class="sr-only" role="img" aria-label="Agent running…"><\/span><\/a>/);
-  assert.doesNotMatch(html, /sidebar-spin/);
-  assert.doesNotMatch(html, /session-tree-status/);
+  assert.match(html, /<span class="session-tree-title" dir="auto">first run<\/span><span class="session-tree-meta">5m<span class="session-tree-status is-running" title="Agent running…"><svg[^>]*class="sidebar-spin" role="img" aria-label="Agent running…"[\s\S]*?<\/svg><\/span><\/span>/);
+  assert.doesNotMatch(html, /sr-only/);
   assert.doesNotMatch(html, /session-tree-unread/);
   assert.doesNotMatch(html, /aria-label="Archive"/);
   assert.match(html, /aria-label="More actions"/);
 });
 
-test("an unread row shows the labelled unread dot", () => {
+test("an unread row keeps its time and shows the unread dot at the far right", () => {
   const html = rowMarkup(render({ rows: [sessionRow(session("new"), { status: { unread: true } })] }), "session:group:new");
-  assert.match(html, /<span class="session-tree-title" dir="auto">first new<\/span><span class="session-tree-meta is-unread" title="New activity"><span class="session-tree-unread" role="img" aria-label="New session activity"><\/span><\/span>/);
+  assert.match(html, /<span class="session-tree-title" dir="auto">first new<\/span><span class="session-tree-meta">5m<span class="session-tree-status is-unread" title="New activity"><span class="session-tree-unread" role="img" aria-label="New session activity"><\/span><\/span><\/span>/);
 });
 
-test("an awaiting row shows the amber dot in the right column", () => {
+test("an awaiting row keeps its time and shows the amber dot at the far right", () => {
   const html = rowMarkup(render({
     rows: [sessionRow(session("ask"), { status: { running: true, awaiting: true, unread: true } })],
   }), "session:group:ask");
-  // Awaiting wins the right column (it is the one thing worth knowing), and the
-  // row is still the running row it is: same class, same actions, no archive button.
+  // Awaiting wins the status mark, and the row is still the running row it is:
+  // same class, same actions, no archive button.
   assert.match(html, /class="session-tree-row session-tree-session is-running"/);
-  assert.match(html, /<span class="session-tree-title" dir="auto">first ask<\/span><span class="session-tree-meta is-awaiting" title="Agent waiting for your input"><span class="session-tree-awaiting" role="img" aria-label="Agent waiting for your input"><\/span><\/span>/);
+  assert.match(html, /<span class="session-tree-title" dir="auto">first ask<\/span><span class="session-tree-meta">5m<span class="session-tree-status is-awaiting" title="Agent waiting for your input"><span class="session-tree-awaiting" role="img" aria-label="Agent waiting for your input"><\/span><\/span><\/span>/);
   assert.doesNotMatch(html, /sidebar-spin/);
   assert.doesNotMatch(html, /sr-only/);
   assert.doesNotMatch(html, /session-tree-unread/);
@@ -261,24 +259,26 @@ test("an awaiting row shows the amber dot in the right column", () => {
   assert.match(html, /aria-label="More actions"/);
 });
 
-test("awaiting and unread own the right column, a running row keeps its context", () => {
+test("one status mark follows the context: awaiting over running over unread", () => {
   const runUnread = rowMarkup(render({ rows: [sessionRow(session("a"), { status: { running: true, unread: true } })] }), "session:group:a");
-  assert.match(runUnread, /<span class="session-tree-meta">5m<\/span>/);
+  assert.match(runUnread, /<span class="session-tree-meta">5m<span class="session-tree-status is-running"/);
   assert.doesNotMatch(runUnread, /session-tree-unread/);
-  assert.match(runUnread, /aria-label="Agent running…"/);
   const all = rowMarkup(render({ rows: [sessionRow(session("b"), { status: { running: true, awaiting: true, unread: true } })] }), "session:group:b");
-  assert.match(all, /session-tree-meta is-awaiting/);
-  assert.doesNotMatch(all, /session-tree-unread|sr-only|sidebar-spin/);
+  assert.match(all, /<span class="session-tree-meta">5m<span class="session-tree-status is-awaiting"/);
+  assert.doesNotMatch(all, /session-tree-unread|sidebar-spin/);
   const unread = rowMarkup(render({ rows: [sessionRow(session("c"), { status: { unread: true } })] }), "session:group:c");
-  assert.match(unread, /session-tree-meta is-unread/);
-  assert.doesNotMatch(unread, /sr-only|sidebar-spin/);
+  assert.match(unread, /<span class="session-tree-meta">5m<span class="session-tree-status is-unread"/);
+  assert.doesNotMatch(unread, /sidebar-spin/);
+  const idle = rowMarkup(render({ rows: [sessionRow(session("d"))] }), "session:group:d");
+  assert.match(idle, /<span class="session-tree-meta">5m<\/span>/);
+  assert.doesNotMatch(idle, /session-tree-status/);
 });
 
 test("rename and delete-confirm rows show no status indicator", () => {
   const running = sessionRow(session("r"), { status: { running: true, unread: true } });
   for (const props of [{ renamingRootId: "r" }, { confirmDeleteRootId: "r" }]) {
     const html = render({ rows: [running], ...props });
-    assert.doesNotMatch(html, /sr-only|session-tree-unread|session-tree-meta|sidebar-spin/);
+    assert.doesNotMatch(html, /sr-only|session-tree-status|session-tree-unread|session-tree-awaiting|sidebar-spin|session-tree-meta/);
   }
 });
 
@@ -349,7 +349,7 @@ test("pinned rows name their project and archived rows offer restore with the fa
   assert.doesNotMatch(archived, /aria-label="Archive"/);
 });
 
-test("recent rows are pinned rows: a running row keeps its project name, awaiting/unread take the right column, and the tooltip names it", () => {
+test("recent rows keep their project name and put the status mark at the far right", () => {
   const recent = rowMarkup(render({ rows: [sessionRow(session("r"), { context: "recent" })] }), "session:recent:r");
   assert.match(recent, /<span class="session-tree-title" dir="auto">first r<\/span>/);
   assert.match(recent, /<span class="session-tree-meta"><span class="session-tree-project">app<\/span><\/span>/);
@@ -358,77 +358,68 @@ test("recent rows are pinned rows: a running row keeps its project name, awaitin
   const running = rowMarkup(render({ rows: [sessionRow(session("s"), { context: "recent", status: { running: true } })] }), "session:recent:s");
   assert.match(running, /class="session-tree-row session-tree-session is-running"/);
   assert.match(running, /<span class="session-tree-title" dir="auto">first s<\/span>/);
-  assert.match(running, /<span class="session-tree-meta"><span class="session-tree-project">app<\/span><\/span>/, "a running row keeps its project");
-  assert.match(running, /aria-label="Agent running…"/);
-  assert.doesNotMatch(running, /sidebar-spin|session-tree-status/);
+  assert.match(running, /<span class="session-tree-meta"><span class="session-tree-project">app<\/span><span class="session-tree-status is-running" title="Agent running…"><svg[^>]*class="sidebar-spin"/, "the spinner follows the project name");
   assert.match(running, /title="first s\napp · /, "the tooltip still names it");
-  for (const [status, mark] of [[{ unread: true }, /session-tree-unread/], [{ running: true, awaiting: true }, /session-tree-awaiting/]]) {
+  for (const [status, mark] of [[{ unread: true }, /session-tree-status is-unread" title="New activity"><span class="session-tree-unread"/], [{ running: true, awaiting: true }, /session-tree-status is-awaiting" title="Agent waiting for your input"><span class="session-tree-awaiting"/]]) {
     const row = rowMarkup(render({ rows: [sessionRow(session("t"), { context: "recent", status })] }), "session:recent:t");
+    assert.match(row, /<span class="session-tree-meta"><span class="session-tree-project">app<\/span><span class="session-tree-status /, "the status mark follows the project");
     assert.match(row, mark);
-    assert.doesNotMatch(row, /session-tree-project/, "awaiting/unread take the right column");
     assert.match(row, /title="first t\napp · /, "the tooltip still names it");
   }
   // A group's row needs no project: it is under its project's header.
   assert.doesNotMatch(rowMarkup(render({ rows: [sessionRow(session("g"))] }), "session:group:g"), /title="first g\napp/);
 });
 
-test("a pinned running row keeps its project name", () => {
+test("a pinned running row keeps its project name beside the spinner", () => {
   for (const status of [{}, { running: true }]) {
     const row = rowMarkup(render({ rows: [sessionRow(session("p"), { context: "pinned", status })] }), "session:pinned:p");
-    assert.match(row, /<span class="session-tree-meta"><span class="session-tree-project">app<\/span><\/span>/);
+    if (status.running) assert.match(row, /<span class="session-tree-meta"><span class="session-tree-project">app<\/span><span class="session-tree-status is-running"/);
+    else assert.match(row, /<span class="session-tree-meta"><span class="session-tree-project">app<\/span><\/span>/);
   }
 });
 
-test("a group running row keeps its time", () => {
-  const row = rowMarkup(render({ rows: [sessionRow(session("run"), { status: { running: true } })] }), "session:group:run");
-  assert.match(row, /class="session-tree-row session-tree-session is-running"/);
-  assert.match(row, /<span class="session-tree-title" dir="auto">first run<\/span><span class="session-tree-meta">5m<\/span>/);
-  assert.match(row, /aria-label="Agent running…"/);
+test("the status mark sits at the far right of the right column", () => {
+  const meta = cssRule(".session-tree-meta");
+  assert.match(meta, /display: flex;/);
+  assert.match(meta, /align-items: center;/);
+  assert.match(meta, /justify-content: flex-end;/);
+  assert.match(meta, /gap: 5px;/);
+  const status = cssRule(".session-tree-status");
+  assert.match(status, /display: flex;/);
+  assert.match(status, /flex: none;/);
+  assert.match(status, /align-items: center;/);
+  assert.match(status, /justify-content: flex-end;/);
+  assert.match(status, /width: 12px;/);
+  assert.match(status, /height: 12px;/);
+  // Context comes first in the markup, the status mark last.
+  const recent = rowMarkup(render({ rows: [sessionRow(session("s"), { context: "recent", status: { running: true } })] }), "session:recent:s");
+  const metaHtml = recent.match(/<span class="session-tree-meta">([\s\S]*?)<\/span><\/span>/)[0];
+  assert.ok(metaHtml.indexOf("session-tree-project") < metaHtml.indexOf("session-tree-status"));
+  // The old light wash is gone.
+  assert.doesNotMatch(css, /session-tree-running-wash/);
+  assert.doesNotMatch(css, /\.session-tree-session\.is-running[^}]*::after/);
 });
 
-test("a running row's light wash sweeps left to right on a loop", () => {
-  const keyframes = css.match(/@keyframes session-tree-running-wash \{([\s\S]*?)\n\}/);
-  assert.ok(keyframes, "running wash keyframes");
-  assert.match(keyframes[1], /opacity: 0;\s*transform: translateX\(-110%\) skewX\(-16deg\);/);
-  assert.match(keyframes[1], /transform: translateX\(115%\) skewX\(-16deg\);/);
-  const wash = css.match(/\.session-tree-session\.is-running:not\(\.is-confirming\):not\(\.is-renaming\)::after \{([^}]*)\}/);
-  assert.ok(wash, "running wash rule");
-  assert.match(wash[1], /position: absolute;/);
-  assert.match(wash[1], /pointer-events: none;/);
-  assert.match(wash[1], /width: 44%;/);
-  assert.match(wash[1], /background: linear-gradient\(90deg, transparent, color-mix\(in srgb, var\(--accent\) 40%, transparent\), transparent\);/);
-  assert.match(wash[1], /animation: session-tree-running-wash [^;]*infinite;/);
-  assert.doesNotMatch(css, /\.session-tree-session\.is-running::after/, "rename and delete-confirm rows draw no wash");
-  const reduced = css.match(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/);
-  assert.ok(reduced, "reduced motion block");
-  assert.match(reduced[1], /\.session-tree-session\.is-running:not\(\.is-confirming\):not\(\.is-renaming\)::after \{[^}]*animation: none;/);
-  assert.match(reduced[1], /color-mix\(in srgb, var\(--accent\) 14%, transparent\)/);
-});
-
-test("the running accent belongs to the wash, not the context label", () => {
+test("the running accent belongs to the spinner, not the context label", () => {
   const recent = rowMarkup(render({ rows: [sessionRow(session("run"), { context: "recent", status: { running: true } })] }), "session:recent:run");
-  assert.match(recent, /<span class="session-tree-meta"><span class="session-tree-project">app<\/span><\/span>/);
+  assert.match(recent, /<span class="session-tree-meta"><span class="session-tree-project">app<\/span><span class="session-tree-status is-running"/);
   assert.doesNotMatch(recent, /class="session-tree-meta[^"]*is-running/);
-  assert.doesNotMatch(recent, /sidebar-spin|session-tree-status/);
-  assert.match(css, /@keyframes session-tree-running-wash/);
-  assert.match(css, /color-mix\(in srgb, var\(--accent\) 40%, transparent\)/);
+  assert.match(css, /\.session-tree-status\.is-running \{\s*color: var\(--accent\);/);
   assert.doesNotMatch(css, /\.session-tree-meta\.is-running/);
   assert.match(cssRule(".session-tree-meta"), /color: var\(--text-dim\);/);
   assert.doesNotMatch(cssRule(".session-tree-project"), /\bcolor:/);
 });
 
-test("hover and focus hide the right column and keep the running wash", () => {
+test("hover and focus hide the right column while a running row keeps its status", () => {
   assert.match(css, /\.session-tree-session:hover \.session-tree-meta \{\s*display: none;/);
   assert.match(css, /\.session-tree-session:has\(:focus-visible\) \.session-tree-meta \{\s*display: none;/);
-  assert.doesNotMatch(css, /\.session-tree-session\.is-running:hover \.session-tree-meta/);
-  assert.doesNotMatch(css, /\.session-tree-session\.is-running:has\(:focus-visible\) \.session-tree-meta/);
-  assert.doesNotMatch(css, /\.session-tree-session\.is-running:focus-within \.session-tree-meta/);
-  const wash = css.match(/\.session-tree-session\.is-running:not\(\.is-confirming\):not\(\.is-renaming\)::after \{([^}]*)\}/)[1];
-  assert.doesNotMatch(wash, /display: none/);
+  assert.match(css, /\.session-tree-session\.is-running:hover \.session-tree-meta \{\s*display: flex;/);
+  assert.match(css, /\.session-tree-session\.is-running:has\(:focus-visible\) \.session-tree-meta \{\s*display: flex;/);
+  assert.match(css, /\.session-tree-session\.is-running:focus-within \.session-tree-meta \{\s*display: flex;/);
   assert.match(css, /\.session-tree\.is-mobile \.session-tree-session:hover \.session-tree-meta \{\s*display: flex;/);
   assert.match(css, /\.session-tree\.is-mobile \.session-tree-session:has\(:focus-visible\) \.session-tree-meta \{\s*display: flex;/);
   assert.match(css, /\.session-tree-session:focus-within \.session-tree-meta,\s*\.session-tree-group:focus-within \.session-tree-summary \{\s*display: none;/);
-  assert.match(css, /\.session-tree\.is-mobile \.session-tree-session:focus-within \.session-tree-meta \{\s*display: flex;/);
+  assert.match(css, /\.session-tree\.is-mobile \.session-tree-session:focus-within \.session-tree-meta,\s*\.session-tree-session\.is-running:focus-within \.session-tree-meta \{\s*display: flex;/);
 });
 
 test("a date section's header is the pinned header with its day's label", () => {
