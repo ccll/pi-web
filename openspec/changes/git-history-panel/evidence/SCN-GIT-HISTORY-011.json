@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern \"a commit's diff reads that commit's trees, not the work tree\" lib/git-changes.test.mjs",
+  "tree": "ff96466f5fc4500bc1f5536adf226c6386ebae46",
+  "mutation": "提交的 diff 不再走 getCommitFileDiff，改读工作区；同时红的 a commit's rename is diffed from the name it had 与 a rev asks for the file as that commit changed it",
+  "red": "✖ a commit's diff reads that commit's trees, not the work tree (1179.907354ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1313.260405\n\n✖ failing tests:\n\ntest at lib/git-changes.test.mjs:419:1\n✖ a commit's diff reads that commit's trees, not the work tree (1179.907354ms)\n  AssertionError [ERR_ASSERTION]: diff --git a/app.txt b/app.txt\n  index 4c7442b..e974158 100644\n  --- a/app.txt\n  +++ b/app.txt\n  @@ -1,2 +1 @@\n  -one\n  -three\n  +later\n  \n      at TestContext.<anonymous> (file:///home/cailei/chat/pi-web-patch-resize/lib/git-changes.test.mjs:438:12)\n      at async Test.run (node:internal/test_runner/test:1313:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: false,\n    expected: true,\n    operator: '==',\n    diff: 'simple'\n  }\n"
+}

@@ -144,7 +144,7 @@ test("only Shift skips the session deletion confirmation", () => {
 test("on a desktop the files sit below the sessions by default, both in view", () => {
   // The server renders the default placement on a desktop (useFilesPlacement
   // and useIsMobile's server snapshots): the stacked layout.
-  const html = render({ selectedCwd: "/work/alpha", onOpenTerminal: noop });
+  const html = render({ selectedCwd: "/work/alpha", onOpenTerminal: noop, onOpenGitHistory: noop });
   assert.match(html, /^<div class="session-sidebar is-files-below" style="--sidebar-files-height:320px">/);
   // No tabs: the brand (its name says the versions a click shows), then New
   // and the sessions' search. No view options.
@@ -234,14 +234,14 @@ function filesInsetRight(scrollbar) {
 }
 
 test("below the sessions the section's header row holds the files' keys in the files tab's order, the search last", () => {
-  const html = render({ selectedCwd: "/work/alpha", onOpenTerminal: noop });
+  const html = render({ selectedCwd: "/work/alpha", onOpenTerminal: noop, onOpenGitHistory: noop });
   const keys = sectionKeys(html);
   // A group of their own (the picker's names only the project and
   // worktree), in the files tab's order: the folder's actions, then the
   // tree's two views (what it lists, its changes), then the file search,
   // which the files tab leaves to the toolbar row. The search is the
   // files' (the toolbar row's is the sessions'), an expandable control,
-  // not a toggle. Seven keys always there, so none ever moves.
+  // not a toggle. Eight keys always there, so none ever moves.
   assert.match(keys, /^<div class="sidebar-files-keys" role="group" aria-label="File actions">/);
   assert.deepEqual(keyLabels(keys), [
     "Open workspace terminal",
@@ -250,13 +250,14 @@ test("below the sessions the section's header row holds the files' keys in the f
     "Refresh file list",
     "Show ignored files pressed=false",
     "0 changed files (disabled) pressed=false",
+    "History",
     "Search files expanded=false",
   ]);
-  assert.equal((keys.match(/<button /g) ?? []).length, 7);
+  assert.equal((keys.match(/<button /g) ?? []).length, 8);
   // Their icons are 13px, a size under the files tab's 14px, in the sidebar
   // icons' one stroke (the files tab's keys keep 14px:
   // SessionSidebar.tabs.test.mjs).
-  assert.deepEqual([...keys.matchAll(/<svg width="(\d+)" height="(\d+)"[^>]*stroke-width="(\d+)"/g)].map((match) => match.slice(1).join(",")), Array(7).fill("13,13,2"));
+  assert.deepEqual([...keys.matchAll(/<svg width="(\d+)" height="(\d+)"[^>]*stroke-width="(\d+)"/g)].map((match) => match.slice(1).join(",")), Array(8).fill("13,13,2"));
   // The head under the row is the picker alone: no second row of keys, no
   // search in the toolbar row's place.
   const head = html.slice(html.indexOf('<div class="sidebar-files-head">'), html.indexOf('<div class="sidebar-files-scroll'));
@@ -270,6 +271,7 @@ test("below the sessions the section's header row holds the files' keys in the f
     "Refresh file list (disabled)",
     "Show ignored files (disabled) pressed=false",
     "0 changed files (disabled) pressed=false",
+    "History (disabled)",
     "Search files (disabled) expanded=false",
   ]);
   assert.deepEqual(keyLabels(sectionKeys(render({ selectedCwd: "/work/alpha" }))).slice(0, 2), [
@@ -277,11 +279,11 @@ test("below the sessions the section's header row holds the files' keys in the f
     "Upload to project root expanded=false menu",
   ]);
 
-  // The keys share their group's width alike, 18 to 26px each. The group
-  // never shrinks under its seven keys' minimum nor grows past their
+  // The keys share their group's width alike, 17 to 24px each. The group
+  // never shrinks under its eight keys' minimum nor grows past their
   // maximum, and its grow factor, far above the toggle's (1), gives it the
   // room the toggle's content leaves before the toggle takes any.
-  const KEY_COUNT = 7;
+  const KEY_COUNT = 8;
   const keyRule = sidebarRule(".sidebar-files-keys .sidebar-tool-button");
   assert.match(keyRule, /(?:^|\s)flex: 1 1 0;/);
   const [keyMin] = px(keyRule, "min-width");
@@ -313,14 +315,14 @@ test("below the sessions the section's header row holds the files' keys in the f
     const key = Math.min(keyMax, Math.max(keyMin, (room - toggleContent) / KEY_COUNT));
     return { key, toggle: room - KEY_COUNT * key };
   };
-  // At the default 260px the toggle keeps all of its content, the keys
-  // wider than at their minimum: about 21px beside "Files · 123", 24px
-  // beside "文件 · 2".
+  // At the default 260px the toggle keeps all of its content and the keys
+  // stay wider than their minimum: 18.6px beside "Files · 123", 21.4px
+  // beside "文件 · 2" (the eighth key took the room that made them square).
   const filesCount = fit(SIDEBAR_DEFAULT_WIDTH, content(34, 26));
   assert.ok(filesCount.key > keyMin && filesCount.toggle >= content(34, 26), `"Files · 123" leaves ${filesCount.key}px keys`);
-  assert.ok(fit(SIDEBAR_DEFAULT_WIDTH, content(24, 14)).key >= 24);
-  // From 300px they are square, at their widest, whatever the label and count.
-  assert.equal(fit(300, content(34, 26)).key, keyMax);
+  assert.ok(fit(SIDEBAR_DEFAULT_WIDTH, content(24, 14)).key > 21);
+  // From 310px they are square, at their widest, whatever the label and count.
+  assert.equal(fit(310, content(34, 26)).key, keyMax);
   // At the sidebar's 180px minimum they are at their narrowest and nothing
   // overflows: the toggle keeps more than its chevron (what does not fit
   // in it wraps out of view, whole).

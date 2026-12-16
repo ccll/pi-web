@@ -254,6 +254,17 @@ export function RefreshIcon(props: SidebarIconProps) {
   );
 }
 
+/** The repository's history: a clock whose hand goes round again. */
+export function HistoryIcon(props: SidebarIconProps) {
+  return (
+    <SidebarIcon {...props}>
+      <path d="M3 12a9 9 0 1 0 3-6.7" />
+      <path d="M3 4.5V9h4.5" />
+      <path d="M12 8v4.4l3 1.8" />
+    </SidebarIcon>
+  );
+}
+
 /** Git changes: a commit on a line. */
 export function ChangesIcon(props: SidebarIconProps) {
   return (

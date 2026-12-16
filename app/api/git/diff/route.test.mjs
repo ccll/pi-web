@@ -520,3 +520,70 @@ test("a tracked file turned into a link is not shown as its target's diff", asyn
 
   assert.deepEqual(await diffOf(root, path.join(root, "turned.txt")), { supported: false });
 });
+
+async function commitRequest(cwd, filePath, rev, originalPath) {
+  const url = new URL("http://localhost/api/git/diff");
+  url.searchParams.set("cwd", cwd);
+  url.searchParams.set("path", filePath);
+  url.searchParams.set("rev", rev);
+  if (originalPath) url.searchParams.set("originalPath", originalPath);
+  return GET(new NextRequest(url));
+}
+
+test("a rev asks for the file as that commit changed it", async () => {
+  const root = fixture();
+  const filePath = path.join(root, "app.txt");
+  fs.writeFileSync(filePath, "one\ntwo\n");
+  git(root, "add", ".");
+  commit(root, "seed");
+  fs.writeFileSync(filePath, "one\nthree\n");
+  git(root, "add", ".");
+  commit(root, "change");
+  const rev = git(root, "rev-parse", "HEAD").trim();
+  fs.writeFileSync(filePath, "later\n");
+
+  const response = await commitRequest(root, filePath, rev);
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.supported, true);
+  assert.ok(result.patch.includes("+three"), result.patch);
+  assert.ok(!result.patch.includes("later"), result.patch);
+});
+
+test("a rev's rename is diffed from the name it had", async () => {
+  const root = fixture();
+  const oldPath = path.join(root, "old name.txt");
+  const newPath = path.join(root, "new name.txt");
+  fs.writeFileSync(oldPath, "one\ntwo\nthree\nfour\nfive\n");
+  git(root, "add", ".");
+  commit(root, "seed");
+  git(root, "mv", "old name.txt", "new name.txt");
+  fs.writeFileSync(newPath, "one\ntwo\nTHREE\nfour\nfive\n");
+  git(root, "add", "-A");
+  commit(root, "rename and edit");
+  const rev = git(root, "rev-parse", "HEAD").trim();
+
+  const result = await (await commitRequest(root, newPath, rev, oldPath)).json();
+  assert.equal(result.supported, true);
+  assert.ok(result.patch.includes("rename from old name.txt"), result.patch);
+  assert.ok(result.patch.includes("+THREE"), result.patch);
+});
+
+test("a rev that is not a hex hash, or a path outside the roots, is refused", async () => {
+  const root = fixture();
+  const filePath = path.join(root, "app.txt");
+  fs.writeFileSync(filePath, "one\n");
+  git(root, "add", ".");
+  commit(root, "seed");
+  const rev = git(root, "rev-parse", "HEAD").trim();
+  for (const bad of ["HEAD", "--all", "main~1", "0123;rm"]) {
+    assert.equal((await commitRequest(root, filePath, bad)).status, 400, `rev ${bad}`);
+  }
+  const outside = fs.mkdtempSync(path.join(base, "outside-commit-"));
+  try {
+    fs.writeFileSync(path.join(outside, "old.txt"), "outside\n");
+    assert.equal((await commitRequest(root, filePath, rev, path.join(outside, "old.txt"))).status, 403);
+  } finally {
+    fs.rmSync(outside, { recursive: true, force: true });
+  }
+});

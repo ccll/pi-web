@@ -3,6 +3,7 @@ import { lstatSync } from "fs";
 import path from "path";
 import { getAllowedFileRoots, isExistingFilePathAllowed, isFilePathAllowed, isWindowsAbsolutePath } from "@/lib/file-access";
 import { getGitFileDiff } from "@/lib/git-changes";
+import { isCommitHash } from "@/lib/git-log";
 import { hasParentDirectorySegment } from "@/lib/path-security";
 import { errorMessage } from "@/lib/errors";
 
@@ -29,24 +30,44 @@ export async function GET(request: NextRequest) {
   try {
     const cwd = request.nextUrl.searchParams.get("cwd") ?? "";
     const filePath = request.nextUrl.searchParams.get("path") ?? "";
+    // A commit's file, as that commit changed it; `originalPath` is a rename's source.
+    const rev = request.nextUrl.searchParams.get("rev") ?? "";
+    const originalPath = request.nextUrl.searchParams.get("originalPath") ?? "";
     if (!cwd || (!cwd.startsWith("/") && !isWindowsAbsolutePath(cwd))) {
       return NextResponse.json({ error: "cwd must be an absolute path" }, { status: 400 });
     }
     if (!filePath || (!filePath.startsWith("/") && !isWindowsAbsolutePath(filePath))) {
       return NextResponse.json({ error: "path must be an absolute path" }, { status: 400 });
     }
+    if (rev && !isCommitHash(rev)) {
+      return NextResponse.json({ error: "rev must be a commit hash" }, { status: 400 });
+    }
+    if (originalPath && (!originalPath.startsWith("/") && !isWindowsAbsolutePath(originalPath))) {
+      return NextResponse.json({ error: "originalPath must be an absolute path" }, { status: 400 });
+    }
 
     const allowedRoots = await getAllowedFileRoots();
-    if (!isFilePathAllowed(cwd, allowedRoots) || !isFilePathAllowed(filePath, allowedRoots)) {
+    if (
+      !isFilePathAllowed(cwd, allowedRoots)
+      || !isFilePathAllowed(filePath, allowedRoots)
+      || (originalPath && !isFilePathAllowed(originalPath, allowedRoots))
+    ) {
       return NextResponse.json({ error: "Access denied" }, { status: 403 });
     }
     // Check the target as well as cwd: a directory junction inside a repository
     // can otherwise expose an outside file through an apparently local path.
-    if (!isExistingFilePathAllowed(cwd, allowedRoots) || !isDiffPathAllowed(filePath, allowedRoots)) {
+    if (
+      !isExistingFilePathAllowed(cwd, allowedRoots)
+      || !isDiffPathAllowed(filePath, allowedRoots)
+      || (originalPath && !isDiffPathAllowed(originalPath, allowedRoots))
+    ) {
       return NextResponse.json({ error: "Access denied" }, { status: 403 });
     }
 
-    return NextResponse.json(await getGitFileDiff(cwd, filePath));
+    return NextResponse.json(await getGitFileDiff(cwd, filePath, {
+      rev: rev || undefined,
+      originalPath: originalPath || undefined,
+    }));
   } catch (error) {
     return NextResponse.json({ error: errorMessage(error) }, { status: 500 });
   }

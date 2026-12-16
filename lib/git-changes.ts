@@ -48,7 +48,8 @@ async function git(
   return stdout;
 }
 
-async function findRepositoryRoot(cwd: string, signal?: AbortSignal): Promise<string | null> {
+/** The repository's top-level for a folder inside it, or null outside everything git knows. */
+export async function findRepositoryRoot(cwd: string, signal?: AbortSignal): Promise<string | null> {
   try {
     return (await git(cwd, ["rev-parse", "--show-toplevel"], { signal })).replace(/\r?\n$/, "") || null;
   } catch {
@@ -340,8 +341,46 @@ async function findFileRepositoryRoot(cwd: string, filePath: string): Promise<st
   return (await findRepositoryRoot(directory)) ?? (await findRepositoryRoot(cwd));
 }
 
-/** Whether HEAD holds a blob at this path; a missing path or a failed git command holds none. */
-async function hasHeadBlob(
+/**
+ * One commit's change to one file, as the two trees record it. A rename needs both of
+ * its names: git pairs the sides only when it sees them together, so the new name alone
+ * would read as a whole added file.
+ */
+async function getCommitFileDiff(
+  realRoot: string,
+  realFilePath: string,
+  rev: string,
+  originalPath?: string,
+): Promise<GitFileDiffResponse> {
+  const paths = [toGitPath(path.relative(realRoot, realFilePath))];
+  if (originalPath !== undefined) {
+    const realOriginal = resolveExistingPath(originalPath);
+    if (!isWithinPath(realRoot, realOriginal)) return { supported: false };
+    paths.unshift(toGitPath(path.relative(realRoot, realOriginal)));
+  }
+  try {
+    const patch = await git(realRoot, [
+      // A file named `file[1].txt` is itself, not a pattern.
+      "--literal-pathspecs",
+      "show",
+      "--no-color",
+      "--no-ext-diff",
+      "--unified=3",
+      "--format=",
+      "-M",
+      "--first-parent",
+      rev,
+      "--",
+      ...paths,
+    ], { maxBuffer: GIT_DIFF_MAX_BYTES });
+    if (!patch.includes("\n@@ ")) return { supported: false };
+    return { supported: true, patch };
+  } catch {
+    return { supported: false };
+  }
+}
+
+/** Whether HEAD holds a blob at this path; a missing path or a failed git command holds none. */async function hasHeadBlob(
   repositoryRoot: string,
   gitPath: string,
   gitConfig: readonly string[],
@@ -354,7 +393,19 @@ async function hasHeadBlob(
   }
 }
 
-export async function getGitFileDiff(cwd: string, filePath: string): Promise<GitFileDiffResponse> {
+/** What a file's diff is asked about besides the work tree: one commit, not HEAD. */
+export interface GitFileDiffOptions {
+  /** The commit whose own change to that file is asked for. */
+  rev?: string;
+  /** That commit's name for the file before a rename, as its file list gives it. */
+  originalPath?: string;
+}
+
+export async function getGitFileDiff(
+  cwd: string,
+  filePath: string,
+  { rev, originalPath }: GitFileDiffOptions = {},
+): Promise<GitFileDiffResponse> {
   const repositoryRoot = await findFileRepositoryRoot(cwd, filePath);
   if (!repositoryRoot) return { supported: false };
   // Git names the repository by its real path, while the file and the cwd may be named
@@ -363,6 +414,9 @@ export async function getGitFileDiff(cwd: string, filePath: string): Promise<Git
   const realRoot = resolveExistingPath(repositoryRoot);
   const realFilePath = resolveExistingPath(filePath);
   if (!isWithinPath(realRoot, realFilePath)) return { supported: false };
+  // A commit's change to a file is what the two trees hold, never the work tree's copy:
+  // the file may have changed or gone since, and its status there says nothing about it.
+  if (rev !== undefined) return getCommitFileDiff(realRoot, realFilePath, rev, originalPath);
   // Reading the index runs a repository-configured fsmonitor hook. Opening a
   // file in another checkout (one nested in the cwd, say) must not run its hook,
   // as expanding that folder in the file tree does not (lib/file-tree-visibility.ts);
@@ -377,8 +431,8 @@ export async function getGitFileDiff(cwd: string, filePath: string): Promise<Git
   let entry = entries.find((candidate) => candidate.path === relativePath);
   if (!entry) return { supported: false };
   if (entry.indexStatus === "A") {
-    const originalPath = await readStagedRenameSource(repositoryRoot, relativePath, gitConfig);
-    if (originalPath) entry = { ...entry, indexStatus: "R", originalPath };
+    const sourcePath = await readStagedRenameSource(repositoryRoot, relativePath, gitConfig);
+    if (sourcePath) entry = { ...entry, indexStatus: "R", originalPath: sourcePath };
   }
 
   const { status } = classifyGitStatus(entry);

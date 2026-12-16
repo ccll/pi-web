@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern \"refuses a folder outside the allowed roots, and a bad cwd\" app/api/git/log/route.test.mjs",
+  "tree": "ff96466f5fc4500bc1f5536adf226c6386ebae46",
+  "mutation": "requireGitCwd 的两处允许根校验都关掉（词法 isFilePathAllowed 与规范化 isExistingFilePathAllowed）；同时红的 commit 路由 refuses a folder outside the allowed roots 断言同一条授权",
+  "red": "✖ refuses a folder outside the allowed roots, and a bad cwd (48.137271ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1291.177761\n\n✖ failing tests:\n\ntest at app/api/git/log/route.test.mjs:111:1\n✖ refuses a folder outside the allowed roots, and a bad cwd (48.137271ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  200 !== 403\n  \n      at TestContext.<anonymous> (file:///home/cailei/chat/pi-web-patch-resize/app/api/git/log/route.test.mjs:114:10)\n      at async Test.run (node:internal/test_runner/test:1313:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 200,\n    expected: 403,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+}

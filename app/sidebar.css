@@ -1472,16 +1472,18 @@ a.session-tree-main {
    the rest (a fraction of a pixel until then). */
 .sidebar-files-keys {
   display: flex;
-  flex: 1000 0 calc(7 * 18px);
+  flex: 1000 0 calc(8 * 17px);
   align-items: center;
-  max-width: calc(7 * 24px);
+  max-width: calc(8 * 24px);
 }
 
 /* The section's keys: the files tab's square keys at the row's button
    size, sharing their group's width alike. */
+/* Eight keys in the header row, seven in the files tab's: both fit the
+   sidebar's 180px minimum, where each is at its narrowest. */
 .sidebar-files-keys .sidebar-tool-button {
   flex: 1 1 0;
-  min-width: 18px;
+  min-width: 17px;
   max-width: 24px;
   height: var(--row-button);
   border-radius: 6px;
@@ -1682,6 +1684,11 @@ a.session-tree-main {
   align-items: center;
   gap: 6px;
   margin-top: 4px;
+}
+
+/* Seven keys at their narrowest still fit a 180px sidebar's row. */
+.sidebar-files-actions .sidebar-tool-button {
+  min-width: 17px;
 }
 
 /* The first of the tree's views. A wrapper around the two would be sized

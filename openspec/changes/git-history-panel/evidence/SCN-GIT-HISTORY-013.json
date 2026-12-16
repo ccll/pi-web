@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern \"a merge commit's changed files are the first parent's\" lib/git-log.test.mjs",
+  "tree": "ff96466f5fc4500bc1f5536adf226c6386ebae46",
+  "mutation": "取改动文件时去掉 --first-parent，merge 提交改看合并 diff",
+  "red": "✖ a merge commit's changed files are the first parent's (1226.311825ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1358.866473\n\n✖ failing tests:\n\ntest at lib/git-log.test.mjs:280:1\n✖ a merge commit's changed files are the first parent's (1226.311825ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n  + actual - expected\n  \n  + []\n  - [\n  -   'other.txt'\n  - ]\n  \n      at TestContext.<anonymous> (file:///home/cailei/chat/pi-web-patch-resize/lib/git-log.test.mjs:300:12)\n      at async Test.run (node:internal/test_runner/test:1313:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: [],\n    expected: [ 'other.txt' ],\n    operator: 'deepStrictEqual',\n    diff: 'simple'\n  }\n"
+}

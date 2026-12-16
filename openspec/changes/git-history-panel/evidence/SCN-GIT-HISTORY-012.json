@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern \"names a detached HEAD by its short hash\" lib/git-log.test.mjs",
+  "tree": "ff96466f5fc4500bc1f5536adf226c6386ebae46",
+  "mutation": "分离头指针用字面量 HEAD 命名，不用短哈希",
+  "red": "✖ names a detached HEAD by its short hash (1119.637171ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1242.318455\n\n✖ failing tests:\n\ntest at lib/git-log.test.mjs:189:1\n✖ names a detached HEAD by its short hash (1119.637171ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  'HEAD' !== 'ce51491'\n  \n      at TestContext.<anonymous> (file:///home/cailei/chat/pi-web-patch-resize/lib/git-log.test.mjs:201:12)\n      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n      at async Test.run (node:internal/test_runner/test:1313:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 'HEAD',\n    expected: 'ce51491',\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+}

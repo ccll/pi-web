@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern \"takes a short hash, and refuses anything that is not one\" app/api/git/commit/route.test.mjs",
+  "tree": "ff96466f5fc4500bc1f5536adf226c6386ebae46",
+  "mutation": "commit 路由跳过 isCommitHash，HEAD / --all / main~1 这类 rev 也进 git",
+  "red": "✖ takes a short hash, and refuses anything that is not one (158.370676ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1349.541284\n\n✖ failing tests:\n\ntest at app/api/git/commit/route.test.mjs:89:1\n✖ takes a short hash, and refuses anything that is not one (158.370676ms)\n  AssertionError [ERR_ASSERTION]: rev \n  \n  404 !== 400\n  \n      at TestContext.<anonymous> (file:///home/cailei/chat/pi-web-patch-resize/app/api/git/commit/route.test.mjs:94:12)\n      at async Test.run (node:internal/test_runner/test:1313:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: 404,\n    expected: 400,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+}

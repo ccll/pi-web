@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern \"answers the folder's own history\" app/api/git/log/route.test.mjs",
+  "tree": "ff96466f5fc4500bc1f5536adf226c6386ebae46",
+  "mutation": "git-log 解析把父提交字段丢成空数组；同时红的 parses one record per commit 断言同一份解析",
+  "red": "✖ answers the folder's own history (108.01325ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1382.404843\n\n✖ failing tests:\n\ntest at app/api/git/log/route.test.mjs:55:1\n✖ answers the folder's own history (108.01325ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  0 !== 1\n  \n      at TestContext.<anonymous> (file:///home/cailei/chat/pi-web-patch-resize/app/api/git/log/route.test.mjs:71:10)\n      at async Test.run (node:internal/test_runner/test:1313:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 0,\n    expected: 1,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+}

@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern \"pages with limit and skip\" app/api/git/log/route.test.mjs",
+  "tree": "ff96466f5fc4500bc1f5536adf226c6386ebae46",
+  "mutation": "log 路由把 skip 写死为 0，翻页永远停在第一页",
+  "red": "✖ pages with limit and skip (156.617595ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1350.122619\n\n✖ failing tests:\n\ntest at app/api/git/log/route.test.mjs:75:1\n✖ pages with limit and skip (156.617595ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n  + actual - expected\n  \n    [\n  +   'three',\n  +   'two'\n  -   'one'\n    ]\n  \n      at TestContext.<anonymous> (file:///home/cailei/chat/pi-web-patch-resize/app/api/git/log/route.test.mjs:87:10)\n      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n      at async Test.run (node:internal/test_runner/test:1313:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: [ 'three', 'two' ],\n    expected: [ 'one' ],\n    operator: 'deepStrictEqual',\n    diff: 'simple'\n  }\n"
+}

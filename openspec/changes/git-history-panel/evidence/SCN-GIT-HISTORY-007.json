@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern \"a linear history keeps one lane\" lib/git-graph-lanes.test.mjs",
+  "tree": "ff96466f5fc4500bc1f5536adf226c6386ebae46",
+  "mutation": "泳道布局的 incoming 写死 false；同时红的 a rail from the row above enters the dot 断言同一处入边",
+  "red": "✖ a linear history keeps one lane (2.938381ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 323.839661\n\n✖ failing tests:\n\ntest at lib/git-graph-lanes.test.mjs:17:1\n✖ a linear history keeps one lane (2.938381ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n  + actual - expected\n  \n    [\n      false,\n  +   false,\n  +   false\n  -   true,\n  -   true\n    ]\n  \n      at TestContext.<anonymous> (file:///home/cailei/chat/pi-web-patch-resize/lib/git-graph-lanes.test.mjs:32:10)\n      at Test.runInAsyncScope (node:async_hooks:227:14)\n      at Test.run (node:internal/test_runner/test:1306:25)\n      at Test.start (node:internal/test_runner/test:1177:17)\n      at startSubtestAfterBootstrap (node:internal/test_runner/harness:385:17) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: [ false, false, false ],\n    expected: [ false, true, true ],\n    operator: 'deepStrictEqual',\n    diff: 'simple'\n  }\n"
+}

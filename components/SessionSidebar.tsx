@@ -143,6 +143,7 @@ import {
   FolderOpenIcon,
   FolderPlusIcon,
   FileIcon,
+  HistoryIcon,
   MessageIcon,
   MoreIcon,
   ForkIcon,
@@ -270,6 +271,8 @@ interface Props {
   onFileEntryMoved?: (from: string, to: string) => void;
   onFileEntryDeleted?: (path: string) => void;
   onOpenTerminal?: (cwd: string) => void;
+  /** The files' History key: the folder's commits, in the right panel. */
+  onOpenGitHistory?: (cwd: string) => void;
   explorerRefreshKey?: number;
   onExplorerRefresh?: () => void;
   onAtMention?: (relativePath: string, isDir: boolean) => void;
@@ -528,7 +531,7 @@ function buttonAnchor(element: HTMLElement, align: "start" | "end"): SidebarMenu
 
 export { sameIdsOr };
 
-export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSideChat, onNewSession, controlRef, onNewSessionContextChange, initialSessionId, initialSessionLinked, skipInitialProjectSelection, onInitialRestoreDone, refreshKey, onSessionDeleted, selectedCwd: selectedCwdProp, onCwdChange, onOpenFile, onFileEntryMoved, onFileEntryDeleted, onOpenTerminal, explorerRefreshKey, onExplorerRefresh, onAtMention, onAtMentions, onInsertSessionReference, onBackgroundTaskDone, hiddenFinishedSessionIds, onRunningSessionIdsChange, onSessionsChange }: Props) {
+export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSideChat, onNewSession, controlRef, onNewSessionContextChange, initialSessionId, initialSessionLinked, skipInitialProjectSelection, onInitialRestoreDone, refreshKey, onSessionDeleted, selectedCwd: selectedCwdProp, onCwdChange, onOpenFile, onFileEntryMoved, onFileEntryDeleted, onOpenTerminal, onOpenGitHistory, explorerRefreshKey, onExplorerRefresh, onAtMention, onAtMentions, onInsertSessionReference, onBackgroundTaskDone, hiddenFinishedSessionIds, onRunningSessionIdsChange, onSessionsChange }: Props) {
   const { t } = useI18n();
   const isMobile = useIsMobile();
   // The session list's touch layout (tall rows, ⋯ always shown) follows a
@@ -2689,6 +2692,17 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
       <ChangesIcon size={keyIconSize} />
     </ToolbarIconButton>
   );
+  // The folder's commits: always there, disabled without a folder, so the keys
+  // never move either way; it reads, it writes nothing.
+  const historyButton = (
+    <ToolbarIconButton
+      onClick={() => { if (explorerCwd) onOpenGitHistory?.(explorerCwd); }}
+      disabled={!explorerCwd || !onOpenGitHistory}
+      title={t("gitHistory.open")}
+    >
+      <HistoryIcon size={keyIconSize} />
+    </ToolbarIconButton>
+  );
 
   return (
     <div
@@ -2960,6 +2974,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
               {refreshButton}
               {ignoredFilesButton()}
               {changesButton}
+              {historyButton}
               <ToolbarIconButton
                 onClick={() => {
                   // Folded, the section opens first, with the field open and focused.
@@ -3031,6 +3046,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
                 {refreshButton}
                 {ignoredFilesButton("sidebar-files-views-start")}
                 {changesButton}
+                {historyButton}
               </div>
             )}
           </div>

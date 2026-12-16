@@ -105,6 +105,7 @@ const SystemPromptPanel = dynamic(() => import("./SystemPromptPanel").then((mod)
 const ToolDefinitionsPanel = dynamic(() => import("./ToolDefinitionsPanel").then((mod) => mod.ToolDefinitionsPanel), { ssr: false });
 const DebugPanel = dynamic(() => import("./DebugPanel").then((mod) => mod.DebugPanel), { ssr: false });
 const TerminalPanel = dynamic(() => import("./TerminalPanel").then((mod) => mod.TerminalPanel), { ssr: false });
+const GitGraphPanel = dynamic(() => import("./GitGraphPanel").then((mod) => mod.GitGraphPanel), { ssr: false });
 
 type SessionCopyField = "file" | "id" | "projectDir" | "gitBranch" | "gitWorktree";
 type AutoNameStatus =
@@ -115,6 +116,8 @@ type AutoNameStatus =
 
 // app/globals.css: 36px, 44px on a phone or touch screen.
 const TOP_BAR_ICON_BUTTON_SIZE = "var(--top-bar-height)";
+// One history tab, for the folder it was opened on (a terminal tab carries its cwd the same way).
+const GIT_HISTORY_TAB_ID = "git:history";
 const AGENT_PANEL_WIDTH = 420;
 // pi's built-in tools that never change a file; any other tool may (#1144).
 const READ_ONLY_TOOL_NAMES = new Set(PRESET_READ_ONLY);
@@ -610,6 +613,8 @@ export function AppShell() {
   const [fileWorkspaceGeneration, setFileWorkspaceGeneration] = useState(0);
   const fileWorkspaceGenerationRef = useRef(0);
   const [terminalTabs, setTerminalTabs] = useState<TerminalTab[]>([]);
+  // The history panel's tab: open for one folder, until its tab is closed.
+  const [gitHistoryCwd, setGitHistoryCwd] = useState<string | null>(null);
   const [terminalsRestored, setTerminalsRestored] = useState(false);
   // Subagent tabs remain open within a project; side tabs follow their main session.
   const [agentTabs, setAgentTabs] = useState<{ sessionId: string; label: string; side?: boolean }[]>([]);
@@ -651,6 +656,12 @@ export function AppShell() {
       filePath: tab.label || translate("chat.extensionPanel"),
       kind: "extension" as const,
     })),
+    ...(gitHistoryCwd ? [{
+      id: GIT_HISTORY_TAB_ID,
+      label: translate("gitHistory.open"),
+      filePath: gitHistoryCwd,
+      kind: "git" as const,
+    }] : []),
   ], panelTabOrder);
   // A closed tab leaves the saved order, so reopening it appends it like any new tab.
   // A key that changes only with the ids, in JSON: a file tab's id holds its path, and a
@@ -956,6 +967,9 @@ export function AppShell() {
     invalidateWorkspaceRestore();
     const currentFreshCwd = newSessionCwd ?? activeCwd;
     setActiveCwd(cwd);
+    // The history tab shows the folder the files panel shows: while it is open, a
+    // project or worktree switch moves it to the new repository with the files.
+    if (cwd) setGitHistoryCwd((current) => (current && current !== cwd ? cwd : current));
     // Skip if cwd is null (initial mount).
     if (!cwd) return;
     const skipWorkspaceRestore = skipWorkspaceRestoreRef.current;
@@ -1433,6 +1447,14 @@ export function AppShell() {
     if (isMobile) setSidebarOpen(false);
   }, [terminalTabs, isMobile]);
 
+  // The files' History key: the folder's commits, in the panel.
+  const handleOpenGitHistory = useCallback((cwd: string) => {
+    setGitHistoryCwd(cwd);
+    setActiveFileTabId(GIT_HISTORY_TAB_ID);
+    setRightPanelOpen(true);
+    if (isMobile) setSidebarOpen(false);
+  }, [isMobile]);
+
   // A terminal's + button: another shell in the same folder, in a tab of its own.
   const handleNewTerminal = useCallback((cwd: string) => {
     const tab = newTerminalTab(cwd);
@@ -1573,6 +1595,14 @@ export function AppShell() {
     }
     if (terminalTabs.some((tab) => tab.id === tabId)) {
       setTerminalTabs((tabs) => tabs.map((tab) => tab.id === tabId && !tab.closing ? { ...tab, closing: "close" } : tab));
+      return;
+    }
+    if (tabId === GIT_HISTORY_TAB_ID) {
+      // Nothing of the history panel outlives its tab: the next opening reads again.
+      const next = panelTabAfterClosing(panelStripIds, [tabId]);
+      setGitHistoryCwd(null);
+      setActiveFileTabId((current) => (current === tabId ? next : current));
+      if (!next) setRightPanelOpen(false);
       return;
     }
     // A file with unsaved edits asks first; closing its tab ends the edit.
@@ -1803,6 +1833,7 @@ export function AppShell() {
         onFileEntryMoved={handleFileEntryMoved}
         onFileEntryDeleted={handleFileEntryDeleted}
         onOpenTerminal={handleOpenTerminal}
+        onOpenGitHistory={handleOpenGitHistory}
         explorerRefreshKey={explorerRefreshKey}
         onExplorerRefresh={handleExplorerRefresh}
         onAtMention={handleAtMention}
@@ -3163,7 +3194,21 @@ export function AppShell() {
               </div>
             );
           })}
-          {!activeFileTab?.filePath && !terminalTabs.some((tab) => tab.id === activeFileTabId) && !activeAgentTab && !activeLongLivedTab && (
+          {gitHistoryCwd && (
+            <div hidden={activeFileTabId !== GIT_HISTORY_TAB_ID} style={{ width: "100%", height: "100%" }}>
+              <GitGraphPanel
+                key={gitHistoryCwd}
+                cwd={gitHistoryCwd}
+                refreshKey={explorerRefreshKey}
+                onOpenFile={(filePath) => handleOpenFile(
+                  filePath,
+                  getFileName(filePath),
+                  { sourceSessionId: selectedSession?.id ?? null },
+                )}
+              />
+            </div>
+          )}
+          {!activeFileTab?.filePath && !terminalTabs.some((tab) => tab.id === activeFileTabId) && !activeAgentTab && !activeLongLivedTab && !(gitHistoryCwd && activeFileTabId === GIT_HISTORY_TAB_ID) && (
             <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-dim)", fontSize: 12 }}>
                {translate("files.noneOpen")}
             </div>

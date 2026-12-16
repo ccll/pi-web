@@ -439,13 +439,13 @@ const DiffLineCode = memo(function DiffLineCode({
 });
 
 /** Two code columns side by side, or one column; the chat's patch cards take the same two. */
-type DiffLayout = "split" | "stacked";
+export type DiffLayout = "split" | "stacked";
 
 /**
  * The diff layout the viewer's own box has room for. Its width, not the
  * window's: a desktop window can hold a file panel as narrow as a phone.
  */
-function useDiffLayout(box: HTMLElement | null): DiffLayout {
+export function useDiffLayout(box: HTMLElement | null): DiffLayout {
   const [layout, setLayout] = useState<DiffLayout>("stacked");
   useLayoutEffect(() => {
     if (!box) return;
