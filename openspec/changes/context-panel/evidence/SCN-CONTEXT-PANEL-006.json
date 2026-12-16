@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern 'every step below the native cap rides along' lib/context-panel/analysis.test.mjs",
+  "tree": "1d63cf6d74d2becaa849ee447a4676c80062f6d6",
+  "mutation": "步数上限退回扩展时代的 64，90 步的会话被截断",
+  "red": "✖ every step below the native cap rides along, and the dropped count says so (7.20723ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 456.45104\n\n✖ failing tests:\n\ntest at lib/context-panel/analysis.test.mjs:216:1\n✖ every step below the native cap rides along, and the dropped count says so (7.20723ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  64 !== 90\n  \n      at TestContext.<anonymous> (file:///home/cailei/chat/pi-web-patch-resize/lib/context-panel/analysis.test.mjs:224:10)\n      at Test.runInAsyncScope (node:async_hooks:227:14)\n      at Test.run (node:internal/test_runner/test:1306:25)\n      at Test.start (node:internal/test_runner/test:1177:17)\n      at startSubtestAfterBootstrap (node:internal/test_runner/harness:385:17) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 64,\n    expected: 90,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+}

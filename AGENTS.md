@@ -62,3 +62,13 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:fork-notes -->
+## Fork-only notes
+
+These describe fork-only features that upstream will not take. Keep them here at the end of the
+file so upstream's edits to the topic notes above never conflict with them.
+
+- [context-panel.md](docs/agents/context-panel.md): the native context insight panel (fork-only): the cards embedded in pi-web's session panel (top-bar stats popover), the payload route over the active branch, lifted limits, its own copy table for five locales. Files: `lib/context-panel/**`, `app/api/sessions/[id]/context-panel/route.ts`, `components/ContextPanel.tsx`, `components/context-panel/**`, `app/context-panel.css`, and the `session-info-context` block in `components/AppShell.tsx`.
+
+<!-- END:fork-notes -->

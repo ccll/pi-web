@@ -1,0 +1,2372 @@
+/* The context panel (components/ContextPanel.tsx): one session's context window, how it grew
+   request by request, and what changed it. Styled after the dsh-context Context tab's dashboard
+   (rows of cards, KPI tiles, donut rings, chip filters and fixed-height scroll lists), over
+   pi-web's theme tokens, with container queries for the popover width and a 390 px phone. */
+
+.ci {
+  box-sizing: border-box;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 100%;
+  padding: 0 2px 14px;
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.ci * {
+  box-sizing: border-box;
+}
+
+/* The session panel's entrance animation (session-info.css) ends on filter: blur(0) with
+   fill-mode both and a permanent will-change; Chrome keeps the whole popover as one rasterized
+   layer, which softens every glyph and chart inside. Keep the animation, drop the persisted
+   filter and layer promotion while our dashboard is in the popover. */
+.session-info-popover:has(.session-info-context) {
+  animation-fill-mode: none;
+  filter: none;
+  will-change: auto;
+}
+
+.ci-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.ci-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0 6px;
+  /* The popover's own surface, so the sticky head blends instead of banding. */
+  background: var(--bg-panel);
+}
+
+.ci-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ci-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.ci-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--success) 18%, transparent);
+}
+
+.ci-actions {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.ci-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1;
+  padding: 4px 7px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ci-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.ci-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.ci-btn[aria-pressed="true"] {
+  background: var(--bg-selected);
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.ci-btn:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.ci-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.ci-sub b {
+  font-weight: 550;
+  color: var(--text);
+}
+
+/* Dashboard: rows wrap at the card's minimum basis, so anything narrower than ~734 px
+   collapses to one column exactly like the dsh mobile layout. */
+.ci-dashboard {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ci-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 14px;
+  min-width: 0;
+}
+
+.ci-dashboard > .ci-row:last-child {
+  margin-bottom: 0;
+}
+
+.ci-row > .ci-card {
+  flex: 1 1 min(360px, 100%);
+}
+
+.ci-col {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 min(360px, 100%);
+  gap: 14px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.ci-col > .ci-card {
+  flex: 0 0 auto;
+}
+
+/* The browser card matches the left column's height on the two-column row without inflating
+   it: the row is a grid whose height the left column sets, and the browser card is out of
+   flow (absolute, inset 0) inside a relative column, so its item list never adds height and
+   scrolls inside the card. dsh-context does the same with a measured max-height. */
+.ci-row.ci-cols-main {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+.ci-col-browser {
+  position: relative;
+  min-height: 0;
+}
+
+.ci-col-browser > .ci-card {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+}
+
+.ci-browser-scroll {
+  flex: 1 1 0%;
+  min-height: 96px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+}
+
+/* One column (phone / narrow panel): the browser card has no sibling to match, so it takes
+   its content height up to a cap and scrolls inside, like the Events/Files lanes. */
+@container (max-width: 733px) {
+  .ci-row.ci-cols-main {
+    display: flex;
+    flex-direction: column;
+    /* The base row wraps; in a column flex container an indefinite height plus wrap makes
+       Chrome double the first column's height, so the single-column layout stays one line. */
+    flex-wrap: nowrap;
+  }
+
+  /* The columns keep their own heights here; the base flex-grow is for the old row layout. */
+  .ci-row.ci-cols-main > .ci-col {
+    flex: 0 0 auto;
+  }
+
+  .ci-col-browser {
+    position: static;
+  }
+
+  .ci-col-browser > .ci-card {
+    position: static;
+    max-height: min(70dvh, 560px);
+  }
+}
+
+.ci-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-panel);
+  container-type: inline-size;
+}
+
+.ci-card-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  min-width: 0;
+}
+
+.ci-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.ci-card-title svg {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  color: var(--text-muted);
+}
+
+.ci-h2 {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
+
+.ci-card-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+  min-width: 0;
+  font-weight: 400;
+}
+
+.ci-card-meta {
+  color: var(--text-dim);
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ci-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+}
+
+.ci-empty {
+  margin: 0;
+  padding: 10px 0;
+  color: var(--text-dim);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.ci-note {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.ci-note.warn {
+  color: var(--warning);
+}
+
+.ci-foot {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+/* Segmented pills (Step/Turn, Total/Delta, sorts, browser view). */
+.ci-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-hover);
+}
+
+.ci-seg-btn {
+  appearance: none;
+  min-height: 22px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1;
+  padding: 3px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ci-seg-btn:hover {
+  background: var(--bg-selected);
+  color: var(--text);
+}
+
+.ci-seg-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.ci-seg-btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.ci-seg-btn:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.ci-seg-solo {
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+}
+
+.ci-seg-solo[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+
+/* Filter chips with a per-kind hue (events, files, commands). */
+.ci-chip-toggle {
+  appearance: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ci-kind-fg, var(--text-muted));
+  font: inherit;
+  font-size: 11px;
+  line-height: 1;
+  padding: 3px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ci-chip-toggle:hover {
+  background: var(--bg-hover);
+  color: var(--ci-kind-fg, var(--text));
+}
+
+.ci-chip-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.ci-chip-toggle[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--ci-kind-fg, var(--accent)) 14%, transparent);
+  border-color: color-mix(in srgb, var(--ci-kind-fg, var(--accent)) 55%, transparent);
+  color: var(--ci-kind-fg, var(--text));
+}
+
+.ci-chip-toggle.ci-kind-all[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+}
+
+.ci-kind-all { --ci-kind-fg: var(--accent); }
+.ci-kind-compaction { --ci-kind-fg: var(--warning); }
+.ci-kind-model { --ci-kind-fg: var(--accent); }
+.ci-kind-thinking { --ci-kind-fg: var(--success); }
+.ci-kind-edit { --ci-kind-fg: var(--accent); }
+.ci-kind-read { --ci-kind-fg: var(--accent); }
+.ci-kind-written { --ci-kind-fg: var(--success); }
+.ci-kind-searched { --ci-kind-fg: var(--warning); }
+.ci-kind-failed { --ci-kind-fg: var(--danger); }
+.ci-kind-slow { --ci-kind-fg: var(--warning); }
+
+/* Stats: 6 KPI tiles on wide cards, 2 on narrow; ledgers two columns, one when narrow. */
+.ci-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ci-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--text-dim) 8%, var(--bg-panel));
+  line-height: 1.2;
+}
+
+.ci-tile b {
+  color: color-mix(in srgb, var(--ci-hue, var(--text)) 60%, var(--text));
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ci-tile span {
+  color: var(--text-dim);
+  font-size: 11px;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ci-ledger {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 8px 24px;
+  min-width: 0;
+}
+
+.ci-ledger-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ci-ledger-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+
+.ci-ledger-label {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+button.ci-ledger-label,
+.ci-ledger-btn {
+  appearance: none;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+}
+
+button.ci-ledger-label:hover,
+.ci-ledger-btn:hover {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+button.ci-ledger-label:focus-visible,
+.ci-ledger-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ci-ledger-total {
+  margin-left: auto;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  flex: 0 0 auto;
+}
+
+.ci-ledger-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: 3px 4px;
+  min-width: 0;
+}
+
+.ci-ledger-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 1px 5px;
+  border-radius: 6px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ci-ledger-chip i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex: 0 0 auto;
+}
+
+.ci-ledger-chip b {
+  color: var(--text);
+  font-weight: 700;
+  flex: 0 0 auto;
+}
+
+.ci-ledger-chip-label {
+  min-width: 0;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.ci-ledger-chip-btn {
+  appearance: none;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.ci-ledger-chip-btn:hover {
+  background: var(--bg-hover);
+}
+
+.ci-ledger-chip-btn:hover .ci-ledger-chip-label {
+  color: var(--text);
+}
+
+.ci-ledger-chip-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.ci-ledger-chip-more {
+  opacity: 0.7;
+}
+
+.ci-ledger-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ci-ledger-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  min-width: 0;
+}
+
+.ci-ledger-row span {
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ci-ledger-row b {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Donut rings, legends and stacked bars shared by tokens, timing, current and timeline. */
+.ci-donut-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ci-donut {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.ci-donut svg {
+  display: block;
+}
+
+.ci-donut-track {
+  stroke: color-mix(in srgb, var(--text-dim) 18%, transparent);
+}
+
+.ci-donut-seg {
+  transition: opacity 0.2s ease;
+}
+
+.ci-donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 0 7px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.ci-donut-center b {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.ci-donut-center span {
+  color: var(--text-muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.ci-legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+  min-width: 0;
+}
+
+.ci-legend-donut {
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ci-legend-brief {
+  gap: 2px 12px;
+}
+
+.ci-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.ci-chip {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  flex: none;
+  display: inline-block;
+}
+
+.ci-legend-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ci-legend-vals {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+  margin-left: auto;
+  flex: 0 0 auto;
+  line-height: 1.2;
+}
+
+.ci-legend-val {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.ci-legend-vals .ci-legend-val {
+  margin-left: 0;
+}
+
+.ci-legend-sub {
+  color: var(--text-dim);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ci-legend-share {
+  width: 42px;
+  flex: 0 0 auto;
+  text-align: right;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.ci-bar {
+  display: flex;
+  width: 100%;
+  height: 12px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--text-dim) 14%, transparent);
+}
+
+.ci-bar i {
+  display: block;
+  flex: 0 0 auto;
+  height: 100%;
+}
+
+.ci-bar .ci-spacer {
+  flex: 1 1 auto;
+  background: transparent;
+}
+
+.ci-bar .mask {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--warning) 28%, transparent) 0 3px, transparent 3px 6px);
+}
+
+.ci-bar .out {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--accent) 20%, transparent) 0 3px, transparent 3px 6px);
+}
+
+.ci-timing-bar {
+  height: 10px;
+  border-radius: 4px;
+}
+
+/* Current context. */
+.ci-occ-top {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.ci-occ-abs {
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ci-occ-pct {
+  margin-left: auto;
+  color: var(--text);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ci-occ-cap {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.ci-foot-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  color: var(--text-dim);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ci-foot-row span:last-child {
+  margin-left: auto;
+}
+
+/* Timeline controls, chart and step brief. */
+.ci-timeline-ctl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.ci-chart-wrap {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ci-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 140px;
+  padding: 16px 0 0;
+  color: var(--text-dim);
+  font-size: 10px;
+  line-height: 1;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ci-chart-scroll {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+  overscroll-behavior-x: contain;
+}
+
+.ci-chart {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 2px;
+  width: max-content;
+  min-width: 100%;
+  height: 146px;
+  padding: 20px 2px 0;
+  box-sizing: border-box;
+}
+
+.ci-tcol {
+  position: relative;
+  flex: 0 0 14px;
+  width: 14px;
+  height: 100%;
+  cursor: pointer;
+  border-radius: 2px;
+}
+
+.ci-tcol:hover {
+  background: color-mix(in srgb, var(--text-dim) 8%, transparent);
+}
+
+.ci-tcol[aria-pressed="true"] {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.ci-tcol:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.ci-flag {
+  position: absolute;
+  top: -19px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  color: var(--warning);
+  font-size: 9px;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Compaction events read as a labelled pill above their column plus a dashed drop line behind
+   the bar, so a compaction is visible on the timeline itself and not only in Context Events. */
+.ci-compaction-chip {
+  position: absolute;
+  top: -19px;
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+  padding: 1px 5px;
+  border: 1px solid color-mix(in srgb, var(--danger) 38%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--danger) 15%, var(--bg-panel));
+  color: var(--danger);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 11px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.ci-compaction-line {
+  position: absolute;
+  top: -19px;
+  bottom: 0;
+  left: 50%;
+  z-index: 0;
+  width: 0;
+  border-left: 1px dashed var(--danger);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.ci-stack {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.ci-stack i {
+  display: block;
+  width: 100%;
+}
+
+.ci-up {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 50%;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+}
+
+.ci-down {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  overflow: hidden;
+}
+
+.ci-midline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% + 8px);
+  border-top: 1px dashed var(--border);
+  pointer-events: none;
+}
+
+.ci-marks {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 0 2px 0 42px;
+  overflow: hidden;
+}
+
+.ci-mark {
+  flex: 0 0 14px;
+  width: 14px;
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 9px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+
+/* Overview (dsh-context's fit chart): the whole timeline as vector stacked areas across the
+   card width, with a hover cursor, pin, readout and the compaction markers still visible. */
+.ci-chart-fit {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 146px;
+  padding-top: 20px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.ci-chart-fit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.ci-fit-svg {
+  display: block;
+  width: 100%;
+  height: 126px;
+}
+
+.ci-fit-svg polygon {
+  stroke-width: 0.5px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.ci-fit-mid {
+  top: 83px;
+}
+
+.ci-fit-compaction {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+}
+
+.ci-compaction-line.ci-fit-line {
+  top: 20px;
+  opacity: 0.45;
+  z-index: 2;
+}
+
+.ci-compaction-chip.ci-fit-chip {
+  top: 2px;
+  z-index: 5;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.ci-fit-cursor {
+  position: absolute;
+  top: 20px;
+  bottom: 0;
+  z-index: 3;
+  width: 0;
+  border-left: 1px solid var(--accent);
+  pointer-events: none;
+}
+
+.ci-fit-pin {
+  position: absolute;
+  top: 20px;
+  bottom: 0;
+  z-index: 4;
+  width: 0;
+  border-left: 2px solid var(--text);
+  pointer-events: none;
+}
+
+.ci-fit-readout {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 6;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-panel);
+  color: var(--text);
+  font-size: 10px;
+  line-height: 13px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.ci-brief {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg);
+}
+
+.ci-brief-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ci-brief-head b {
+  font-size: 12.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ci-brief-time {
+  margin-left: auto;
+  flex: none;
+  color: var(--text-dim);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ci-brief-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  min-width: 0;
+}
+
+.ci-metric {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--text-muted) 12%, transparent);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ci-metric-compaction {
+  border-color: color-mix(in srgb, var(--danger) 38%, transparent);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
+
+.ci-brief-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% + 12px);
+  margin: 0 -6px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.ci-brief-row:hover {
+  background: var(--bg-hover);
+}
+
+.ci-brief-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.ci-brief-key {
+  flex: 0 0 auto;
+  min-width: 56px;
+  max-width: 84px;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-panel);
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ci-brief-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 1px 7px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg-panel);
+  color: var(--text);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ci-brief-text b {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.ci-brief-step {
+  margin-left: auto;
+  flex: 0 0 auto;
+  color: var(--text-dim);
+  font-size: 10px;
+}
+
+.ci-detail {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 12px;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-panel);
+  font-size: 11.5px;
+}
+
+.ci-detail-title {
+  grid-column: 1 / -1;
+  color: var(--text-dim);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.ci-detail div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ci-detail span {
+  color: var(--text-muted);
+}
+
+.ci-detail b {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.ci-brief-bar {
+  height: 10px;
+  border-radius: 4px;
+  margin-top: 2px;
+}
+
+/* Context browser. */
+.ci-browser-ctl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ci-browser-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ci-input {
+  flex: 1 1 120px;
+  min-width: 80px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 11.5px;
+  padding: 4px 7px;
+}
+
+.ci-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.ci-pick {
+  flex: 0 1 auto;
+  min-width: 96px;
+  max-width: 160px;
+}
+
+.ci-sort-select {
+  flex: 0 1 auto;
+  min-width: 96px;
+}
+
+.ci-browser-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  min-width: 0;
+}
+
+.ci-browser-meta b {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ci-browser-est {
+  margin-left: auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ci-browser-actual {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ci-browser-bar {
+  height: 10px;
+  border-radius: 4px;
+}
+
+.ci-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ci-group {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--ci-cat, var(--border)) 35%, var(--border));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ci-cat, var(--text-dim)) 8%, var(--bg-panel));
+}
+
+.ci-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 7px;
+  width: 100%;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ci-group-head:hover {
+  background: var(--bg-hover);
+}
+
+.ci-group-head:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.ci-chev {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 10px;
+  color: var(--text-dim);
+  font-size: 10px;
+  line-height: 1;
+}
+
+.ci-group-name {
+  min-width: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ci-group-count {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.ci-diff {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  flex: 0 0 auto;
+}
+
+.ci-diff-pill {
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ci-diff-pill.up {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 15%, transparent);
+}
+
+.ci-diff-pill.down {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 15%, transparent);
+}
+
+.ci-group-tokens {
+  margin-left: auto;
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ci-group-pct {
+  flex: 0 0 auto;
+  width: 36px;
+  text-align: right;
+  color: var(--text-dim);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ci-items {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ci-item {
+  min-width: 0;
+  border-top: 1px solid var(--border);
+}
+
+.ci-item-head {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+  padding: 5px 9px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ci-item-head:hover {
+  background: var(--bg-hover);
+}
+
+.ci-item-head:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.ci-item-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ci-tag,
+.ci-item-meta {
+  flex: 0 0 auto;
+  max-width: 220px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text-dim);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ci-item-tokens {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ci-body {
+  margin: 0;
+  padding: 6px 10px 9px;
+  border-top: 1px dashed var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 320px;
+  overflow: auto;
+}
+
+.ci-dna-row {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ci-dna-row:hover {
+  background: var(--bg-hover);
+}
+
+.ci-dna-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.ci-dna-pos {
+  flex: 0 0 auto;
+  width: 30px;
+  color: var(--text-dim);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ci-dna-step {
+  flex: 0 0 auto;
+  color: var(--text-dim);
+  font-size: 10px;
+}
+
+/* Context events: fixed 320 px scroll lane, striped rows, tinted kind pills. */
+.ci-events {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  height: 320px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  min-width: 0;
+}
+
+.ci-event {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+  padding: 5px 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ci-event:nth-child(even) {
+  background: color-mix(in srgb, var(--text-dim) 5%, transparent);
+}
+
+.ci-event:hover {
+  background: var(--bg-hover);
+}
+
+.ci-event:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.ci-event-icon {
+  flex: 0 0 auto;
+  width: 14px;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--ci-kind-fg, var(--text-muted));
+}
+
+.ci-kind-pill {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ci-kind-fg, var(--text-dim)) 14%, transparent);
+  color: var(--ci-kind-fg, var(--text-muted));
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.ci-event-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.ci-event-right {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--text-dim);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ci-event-step {
+  color: var(--text-dim);
+}
+
+.ci-event-delta.up {
+  color: var(--success);
+}
+
+.ci-event-delta.down {
+  color: var(--danger);
+}
+
+.ci-event-time {
+  color: var(--text-dim);
+}
+
+/* File activity: chip filters, path search, sort pills, 320 px list, expandable ops. */
+.ci-files-ctl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+
+.ci-files-ctl .ci-input {
+  flex: 1 1 140px;
+}
+
+.ci-files-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  height: 320px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  min-width: 0;
+}
+
+.ci-file-row:nth-child(even) > .ci-file {
+  background: color-mix(in srgb, var(--text-dim) 5%, transparent);
+}
+
+.ci-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 7px;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 7px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ci-file:hover {
+  background: var(--bg-hover);
+}
+
+.ci-file:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.ci-file-icon {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  color: var(--text-muted);
+}
+
+.ci-file-icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.ci-file-path {
+  flex: 1 1 140px;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  word-break: break-all;
+  overflow-wrap: anywhere;
+}
+
+.ci-file-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.ci-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ci-badge-read {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.ci-badge-write {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+}
+
+.ci-badge-search {
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+}
+
+.ci-counts {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 5px;
+  color: var(--text-dim);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ci-counts .add {
+  color: var(--success);
+}
+
+.ci-counts .rem {
+  color: var(--danger);
+}
+
+.ci-file-time {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--text-dim);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ci-ops {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0 8px 6px 15px;
+  padding: 2px 0 2px 10px;
+  border-left: 2px solid var(--border);
+  background: var(--bg);
+}
+
+.ci-op {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 4px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.ci-op b {
+  flex: 0 0 auto;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.ci-op-note {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ci-op-step {
+  flex: 0 0 auto;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.ci-op-step.bad {
+  color: var(--danger);
+}
+
+.ci-op-time {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Command executions: left rail (KPIs, attention, programs) and right run list, max 560 px. */
+.ci-card[data-ci="commands"] {
+  max-height: 560px;
+}
+
+.ci-cmd-body {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(0, 2fr);
+  gap: 16px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ci-cmd-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.ci-cmd-sec {
+  min-width: 0;
+}
+
+.ci-cmd-h {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ci-cmd-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 10px;
+}
+
+.ci-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--text-dim) 8%, var(--bg-panel));
+}
+
+.ci-kpi b {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ci-kpi span {
+  color: var(--text-muted);
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ci-kpi-time b {
+  color: color-mix(in srgb, var(--accent) 60%, var(--text));
+}
+
+.ci-kpi-fail b {
+  color: color-mix(in srgb, var(--danger) 80%, var(--text));
+}
+
+.ci-kpi-slow b {
+  color: color-mix(in srgb, var(--warning) 70%, var(--text));
+}
+
+.ci-cmd-attn {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ci-attn-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--text-dim) 8%, var(--bg-panel));
+  color: var(--text);
+  font-size: 11px;
+}
+
+.ci-attn-dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+
+.ci-attn-failing .ci-attn-dot {
+  background: var(--danger);
+}
+
+.ci-attn-repeats .ci-attn-dot {
+  background: var(--accent);
+}
+
+.ci-attn-k {
+  flex: 0 0 auto;
+  width: 60px;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ci-attn-v {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ci-attn-n {
+  flex: 0 0 auto;
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ci-cmd-progs {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.ci-cmd-prog {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  padding: 3px 6px 5px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ci-cmd-prog:nth-child(even) {
+  background: color-mix(in srgb, var(--text-dim) 5%, transparent);
+}
+
+.ci-cmd-prog:hover {
+  background: var(--bg-hover);
+}
+
+.ci-cmd-prog:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.ci-cmd-prog.on {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+.ci-cmd-prog-dot {
+  flex: 0 0 auto;
+  align-self: center;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.ci-cmd-prog-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ci-cmd-prog-n {
+  flex: 0 0 auto;
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ci-cmd-prog-runs {
+  flex: 0 0 auto;
+  min-width: 30px;
+  text-align: right;
+  color: var(--text-dim);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ci-cmd-prog-bar {
+  position: absolute;
+  left: 6px;
+  bottom: 1px;
+  height: 2px;
+  border-radius: 1px;
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.ci-cmd-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ci-cmd-ctl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-bottom: 8px;
+  min-width: 0;
+}
+
+.ci-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ci-cmd-ctl .ci-input {
+  flex: 1 1 140px;
+}
+
+.ci-cmd-list {
+  flex: 1 1 auto;
+  min-height: 120px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  min-width: 0;
+}
+
+.ci-cmd-item {
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.ci-cmd-item:nth-child(even) {
+  background: color-mix(in srgb, var(--text-dim) 5%, transparent);
+}
+
+.ci-cmd-item.on {
+  background: var(--bg-hover);
+  border-color: var(--border);
+}
+
+.ci-cmd-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ci-cmd-row:hover {
+  background: var(--bg-hover);
+}
+
+.ci-cmd-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.ci-cmd-status {
+  flex: 0 0 auto;
+  width: 14px;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.ci-cmd-status.ok {
+  color: var(--success);
+}
+
+.ci-cmd-status.bad {
+  color: var(--danger);
+}
+
+.ci-cmd-text {
+  flex: 1 1 120px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.ci-cmd-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  flex: 0 0 auto;
+  gap: 4px;
+}
+
+.ci-cmd-badge {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.ci-cmd-dur {
+  flex: 0 0 auto;
+  min-width: 48px;
+  text-align: right;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ci-cmd-when {
+  flex: 0 0 auto;
+  color: var(--text-dim);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ci-cmd-time {
+  color: var(--text-dim);
+}
+
+.ci-cmd-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 6px 8px 8px 29px;
+  min-width: 0;
+}
+
+.ci-cmd-full {
+  margin: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.ci-cmd-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Container queries keyed off each card's own inline size. */
+@container (max-width: 520px) {
+  .ci-ledger {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* dsh-context drops the command rail on a narrow card: the chips already carry the counts,
+     so the card is filter/sort + the scrolling run list. */
+  .ci-cmd-rail {
+    display: none;
+  }
+
+  .ci-cmd-body {
+    grid-template-columns: minmax(0, 1fr);
+    overflow: hidden;
+  }
+
+  .ci-cmd-main {
+    overflow: hidden;
+  }
+
+  .ci-cmd-list {
+    flex: 1 1 0%;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
+@container (max-width: 420px) {
+  .ci-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ci-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container (max-width: 300px) {
+  .ci-legend {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ci-donut-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .ci-occ-pct {
+    font-size: 22px;
+  }
+}
+
+@media (max-width: 330px) {
+  .ci-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The session panel (top-bar stats) hosts the context insight under its own rows: a separator,
+   and the dashboard takes the popover width. */
+.session-info-context {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}

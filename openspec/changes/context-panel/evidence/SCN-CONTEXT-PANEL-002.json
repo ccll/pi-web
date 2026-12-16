@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern 'a selected step rides in from the query' app/api/sessions/context-panel-route.test.mjs",
+  "tree": "1d63cf6d74d2becaa849ee447a4676c80062f6d6",
+  "mutation": "路由忽略 selected 参数，钉住的步号永远为空",
+  "red": "✖ a selected step rides in from the query (28.9088ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1359.24629\n\n✖ failing tests:\n\ntest at app/api/sessions/context-panel-route.test.mjs:78:1\n✖ a selected step rides in from the query (28.9088ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  null !== 0\n  \n      at TestContext.<anonymous> (file:///home/cailei/chat/pi-web-patch-resize/app/api/sessions/context-panel-route.test.mjs:83:10)\n      at async Test.run (node:internal/test_runner/test:1313:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: null,\n    expected: 0,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+}

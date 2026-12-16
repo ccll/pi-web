@@ -106,6 +106,7 @@ const ToolDefinitionsPanel = dynamic(() => import("./ToolDefinitionsPanel").then
 const DebugPanel = dynamic(() => import("./DebugPanel").then((mod) => mod.DebugPanel), { ssr: false });
 const TerminalPanel = dynamic(() => import("./TerminalPanel").then((mod) => mod.TerminalPanel), { ssr: false });
 const GitGraphPanel = dynamic(() => import("./GitGraphPanel").then((mod) => mod.GitGraphPanel), { ssr: false });
+const ContextPanel = dynamic(() => import("./ContextPanel").then((mod) => mod.ContextPanel), { ssr: false });
 
 type SessionCopyField = "file" | "id" | "projectDir" | "gitBranch" | "gitWorktree";
 type AutoNameStatus =
@@ -2914,23 +2915,33 @@ export function AppShell() {
                     ) : null;
 
                     return (
-                      <div style={{
-                        display: "grid",
-                        gridTemplateColumns: isMobile
-                          ? "1fr"
-                          : "minmax(360px, 1.7fr) minmax(140px, 0.55fr) minmax(190px, 0.75fr)",
-                        gap: isMobile ? 16 : 24,
-                        fontSize: 12,
-                        lineHeight: 1.5,
-                        fontFamily: "var(--font-mono)",
-                      }}>
-                        <div style={{ display: "flex", flexDirection: "column", gap: isMobile ? 16 : 20 }}>
-                          {sessionInfoSection}
-                          {projectInfoSection}
+                      <>
+                        <div style={{
+                          display: "grid",
+                          gridTemplateColumns: isMobile
+                            ? "1fr"
+                            : "minmax(360px, 1.7fr) minmax(140px, 0.55fr) minmax(190px, 0.75fr)",
+                          gap: isMobile ? 16 : 24,
+                          fontSize: 12,
+                          lineHeight: 1.5,
+                          fontFamily: "var(--font-mono)",
+                        }}>
+                          <div style={{ display: "flex", flexDirection: "column", gap: isMobile ? 16 : 20 }}>
+                            {sessionInfoSection}
+                            {projectInfoSection}
+                          </div>
+                           {section(translate("session.messages"), messageRows)}
+                           {section(translate("session.tokens"), [...tokenRows, ...extraTokenRows], "right", true)}
                         </div>
-                         {section(translate("session.messages"), messageRows)}
-                         {section(translate("session.tokens"), [...tokenRows, ...extraTokenRows], "right", true)}
-                      </div>
+                        {/* Context insight rides in the session panel: same session, same stats. */}
+                        <div className="session-info-context">
+                          <ContextPanel
+                            sessionId={sessionStats.sessionId}
+                            refreshKey={explorerRefreshKey}
+                            running={Boolean(selectedSession && runningSessionIds.has(selectedSession.id))}
+                          />
+                        </div>
+                      </>
                     );
                   })() : (
                     <div style={{ fontSize: 12, color: "var(--text-muted)", fontStyle: "italic" }}>

@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern \"answers a session's context panel payload\" app/api/sessions/context-panel-route.test.mjs",
+  "tree": "1d63cf6d74d2becaa849ee447a4676c80062f6d6",
+  "mutation": "路由把空分支交给 buildPanel，载荷里没有轮次与请求",
+  "red": "✖ answers a session's context panel payload (23.721383ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1549.823428\n\n✖ failing tests:\n\ntest at app/api/sessions/context-panel-route.test.mjs:60:1\n✖ answers a session's context panel payload (23.721383ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  0 !== 1\n  \n      at TestContext.<anonymous> (file:///home/cailei/chat/pi-web-patch-resize/app/api/sessions/context-panel-route.test.mjs:67:10)\n      at async Test.run (node:internal/test_runner/test:1313:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 0,\n    expected: 1,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+}

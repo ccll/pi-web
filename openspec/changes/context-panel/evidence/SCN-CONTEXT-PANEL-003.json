@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern 'an unknown session is not found' app/api/sessions/context-panel-route.test.mjs",
+  "tree": "1d63cf6d74d2becaa849ee447a4676c80062f6d6",
+  "mutation": "未知会话返回 200 而不是 404",
+  "red": "✖ an unknown session is not found (339.498107ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1690.027529\n\n✖ failing tests:\n\ntest at app/api/sessions/context-panel-route.test.mjs:86:1\n✖ an unknown session is not found (339.498107ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  200 !== 404\n  \n      at TestContext.<anonymous> (file:///home/cailei/chat/pi-web-patch-resize/app/api/sessions/context-panel-route.test.mjs:88:10)\n      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n      at async Test.run (node:internal/test_runner/test:1313:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 200,\n    expected: 404,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+}
