@@ -18,6 +18,28 @@ Local browser UI for the [pi coding agent](https://github.com/earendil-works/pi)
 - **Web-based configuration**: manage provider login and API keys, models, model tests, plugin packages, and skills without leaving Pi Web.
 - **English, Simplified Chinese, Traditional Chinese, Korean, and Russian UI**: Pi Web follows the browser language initially. Change it under Settings → General → Language.
 
+## Fork-only features
+
+This fork tracks [agegr/pi-web](https://github.com/agegr/pi-web) and adds features that upstream lists as out of scope. They live on the fork's `main` line; `upstream/main` stays the pristine upstream line, and [AGENTS.md](./AGENTS.md) describes the fork's own workflow notes.
+
+### Session context insight panel
+
+A native dashboard inside the top-bar **Session info** popover that answers what a session's context window is made of right now, how it grew request by request, and what changed it — compactions, model switches, thinking levels, and context edits.
+
+![Context insight panel inside the Session info popover](docs/screenshots/context-panel.png)
+
+Below the overview, the dashboard adds the events, file activity, and command executions behind those numbers:
+
+![Context insight cards: context events, file activity, and command executions](docs/screenshots/context-panel-cards.png)
+
+### Git commit history panel
+
+The Files panel's **History** key opens the folder's commits in the right panel: a lane graph with refs, selectable rows with a message preview, and a commit view with the message, changed files, and each file's patch in split or inline layout. It is read-only — no checkout, revert, or commit — and follows the folder the files panel shows.
+
+![Git history panel with a commit's message preview](docs/screenshots/git-history.png)
+
+![Commit view with changed files and the selected file's patch](docs/screenshots/git-history-commit.png)
+
 ## Quick Start
 
 Pi Web requires Node.js 22.19.0 or newer. Check your version with `node --version`, then run:
