@@ -23,7 +23,7 @@
 
 ### セッションコンテキストインサイトパネル
 
-**dsh-context** の Context タブをそのまま移植した、完全に dsh-context に基づく機能です。ダッシュボードのカード、レイアウト、配色、リクエストごとの再生はすべて dsh-context 由来です。トップバーの **Session info** ポップオーバー内に表示され、セッションのコンテキストウィンドウが現在何で構成されているか、リクエストごとにどう増えたか、何がそれを変えたか（コンパクション、モデル切り替え、思考レベル、コンテキスト編集）を答えます。
+**[dsh-context](https://github.com/bowenliang123/dsh-context)** の Context タブをそのまま移植した、完全に [dsh-context](https://github.com/bowenliang123/dsh-context) に基づく機能です。ダッシュボードのカード、レイアウト、配色、リクエストごとの再生はすべて [dsh-context](https://github.com/bowenliang123/dsh-context) 由来です。トップバーの **Session info** ポップオーバー内に表示され、セッションのコンテキストウィンドウが現在何で構成されているか、リクエストごとにどう増えたか、何がそれを変えたか（コンパクション、モデル切り替え、思考レベル、コンテキスト編集）を答えます。
 
 ![Session info ポップオーバー内のコンテキストインサイトパネル](screenshots/context-panel.png)
 

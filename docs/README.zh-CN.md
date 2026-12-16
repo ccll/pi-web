@@ -25,7 +25,7 @@
 
 ### 会话上下文洞察面板
 
-原生移植、**完全借鉴自 dsh-context** 的 Context 标签页：仪表盘的卡片、布局、配色语言和逐请求回放都来自 dsh-context。它位于顶栏的**会话信息**弹层中，回答会话的上下文窗口当前由什么组成、如何随每次请求增长，以及是什么改变了它——压缩、模型切换、思考级别和上下文编辑。
+原生移植、**完全借鉴自 [dsh-context](https://github.com/bowenliang123/dsh-context)** 的 Context 标签页：仪表盘的卡片、布局、配色语言和逐请求回放都来自 [dsh-context](https://github.com/bowenliang123/dsh-context)。它位于顶栏的**会话信息**弹层中，回答会话的上下文窗口当前由什么组成、如何随每次请求增长，以及是什么改变了它——压缩、模型切换、思考级别和上下文编辑。
 
 ![会话信息弹层中的上下文洞察面板](screenshots/context-panel.png)
 

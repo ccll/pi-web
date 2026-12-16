@@ -24,7 +24,7 @@ This fork tracks [agegr/pi-web](https://github.com/agegr/pi-web) and adds featur
 
 ### Session context insight panel
 
-A native port, fully adapted from **dsh-context**'s Context tab: the dashboard cards, layout, colour language, and per-request replay all come from dsh-context. It lives inside the top-bar **Session info** popover and answers what a session's context window is made of right now, how it grew request by request, and what changed it — compactions, model switches, thinking levels, and context edits.
+A native port, fully adapted from **[dsh-context](https://github.com/bowenliang123/dsh-context)**'s Context tab: the dashboard cards, layout, colour language, and per-request replay all come from [dsh-context](https://github.com/bowenliang123/dsh-context). It lives inside the top-bar **Session info** popover and answers what a session's context window is made of right now, how it grew request by request, and what changed it — compactions, model switches, thinking levels, and context edits.
 
 ![Context insight panel inside the Session info popover](docs/screenshots/context-panel.png)
 
