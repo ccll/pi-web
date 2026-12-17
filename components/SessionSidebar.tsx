@@ -143,6 +143,7 @@ import {
   FolderOpenIcon,
   FolderPlusIcon,
   FileIcon,
+  GlobeIcon,
   HistoryIcon,
   MessageIcon,
   MoreIcon,
@@ -271,6 +272,8 @@ interface Props {
   onFileEntryMoved?: (from: string, to: string) => void;
   onFileEntryDeleted?: (path: string) => void;
   onOpenTerminal?: (cwd: string) => void;
+  /** The files' browser key: a right-panel browser tab for the selected session. */
+  onOpenBrowser?: () => void;
   /** The files' History key: the folder's commits, in the right panel. */
   onOpenGitHistory?: (cwd: string) => void;
   explorerRefreshKey?: number;
@@ -531,7 +534,7 @@ function buttonAnchor(element: HTMLElement, align: "start" | "end"): SidebarMenu
 
 export { sameIdsOr };
 
-export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSideChat, onNewSession, controlRef, onNewSessionContextChange, initialSessionId, initialSessionLinked, skipInitialProjectSelection, onInitialRestoreDone, refreshKey, onSessionDeleted, selectedCwd: selectedCwdProp, onCwdChange, onOpenFile, onFileEntryMoved, onFileEntryDeleted, onOpenTerminal, onOpenGitHistory, explorerRefreshKey, onExplorerRefresh, onAtMention, onAtMentions, onInsertSessionReference, onBackgroundTaskDone, hiddenFinishedSessionIds, onRunningSessionIdsChange, onSessionsChange }: Props) {
+export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSideChat, onNewSession, controlRef, onNewSessionContextChange, initialSessionId, initialSessionLinked, skipInitialProjectSelection, onInitialRestoreDone, refreshKey, onSessionDeleted, selectedCwd: selectedCwdProp, onCwdChange, onOpenFile, onFileEntryMoved, onFileEntryDeleted, onOpenTerminal, onOpenBrowser, onOpenGitHistory, explorerRefreshKey, onExplorerRefresh, onAtMention, onAtMentions, onInsertSessionReference, onBackgroundTaskDone, hiddenFinishedSessionIds, onRunningSessionIdsChange, onSessionsChange }: Props) {
   const { t } = useI18n();
   const isMobile = useIsMobile();
   // The session list's touch layout (tall rows, ⋯ always shown) follows a
@@ -2609,6 +2612,15 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
       <TerminalIcon size={keyIconSize} />
     </ToolbarIconButton>
   );
+  const browserButton = (
+    <ToolbarIconButton
+      onClick={() => { if (selectedSessionId && onOpenBrowser) onOpenBrowser(); }}
+      disabled={!selectedSessionId || !onOpenBrowser}
+      title={t("browser.open")}
+    >
+      <GlobeIcon size={keyIconSize} />
+    </ToolbarIconButton>
+  );
   const uploadButton = (
     <ToolbarIconButton
       ref={uploadButtonRef}
@@ -2969,6 +2981,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
             </button>
             <div className="sidebar-files-keys" role="group" aria-label={t("sidebar.fileActions")}>
               {terminalButton}
+              {browserButton}
               {uploadButton}
               {newFolderButton}
               {refreshButton}
@@ -3041,6 +3054,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
             {!stacked && explorerCwd && (
               <div className="sidebar-files-actions" role="group" aria-label={t("sidebar.fileActions")}>
                 {onOpenTerminal && terminalButton}
+                {onOpenBrowser && browserButton}
                 {uploadButton}
                 {newFolderButton}
                 {refreshButton}

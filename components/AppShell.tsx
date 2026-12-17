@@ -15,6 +15,8 @@ import { TabBar, type Tab } from "./TabBar";
 import { LongLivedUiTab } from "./LongLivedUiTab";
 import { LONG_LIVED_UI_TAB_PREFIX, type LongLivedUiFeed, type LongLivedUiTab as LongLivedUiTabInfo } from "@/lib/long-lived-ui-feed";
 import { movePanelTab, orderPanelTabs, panelTabAfterClosing } from "@/lib/panel-tab-order";
+import { browserTabLabel } from "@/lib/browser-tab-state";
+import { useBrowserSidebar } from "@/hooks/useBrowserSidebar";
 import { isAudioPath, isVideoPath } from "@/lib/file-types";
 import { dropDeletedFileTabs, movedFilePath, openFileTab, retargetFileTabId, retargetFileTabs, saveFileViewerState, saveParkedFileViewerState, switchFileWorkspace, updateKeptFileTabIds, type ParkedFileWorkspace } from "./file-tab-state";
 import { dropFileDrafts, endFileDraft, hasUnsavedFileDraft, moveFileDrafts } from "@/lib/file-drafts";
@@ -107,6 +109,7 @@ const DebugPanel = dynamic(() => import("./DebugPanel").then((mod) => mod.DebugP
 const TerminalPanel = dynamic(() => import("./TerminalPanel").then((mod) => mod.TerminalPanel), { ssr: false });
 const GitGraphPanel = dynamic(() => import("./GitGraphPanel").then((mod) => mod.GitGraphPanel), { ssr: false });
 const ContextPanel = dynamic(() => import("./ContextPanel").then((mod) => mod.ContextPanel), { ssr: false });
+const BrowserPanel = dynamic(() => import("./BrowserPanel").then((mod) => mod.BrowserPanel), { ssr: false });
 
 type SessionCopyField = "file" | "id" | "projectDir" | "gitBranch" | "gitWorktree";
 type AutoNameStatus =
@@ -585,6 +588,32 @@ export function AppShell() {
   // playing with no control in sight.
   const [fileTabs, setFileTabs] = useState<Tab[]>([]);
   const [activeFileTabId, setActiveFileTabId] = useState<string | null>(null);
+  const closeFileTabRef = useRef<(tabId: string) => void>(() => {});
+  const {
+    tabs: browserTabs,
+    openTab: openBrowserTab,
+    closeTab: closeBrowserTab,
+    closeTabsForSession: removeBrowserTabsForSession,
+    updateTab: updateBrowserTab,
+    registerHandle: registerBrowserHandle,
+  } = useBrowserSidebar({
+    getSelectedSessionId: () => selectedSessionRef.current?.id ?? null,
+    getWorkspace: (sessionId) => {
+      const active = selectedSessionRef.current;
+      const session = active?.id === sessionId ? active : sessionCatalog.find((item) => item.id === sessionId);
+      const cwd = session?.cwd?.trim();
+      return cwd ? `cwd:${cwd}` : `session:${sessionId}`;
+    },
+    openPanel: (tabId) => {
+      if (tabId) setActiveFileTabId(tabId);
+      setRightPanelOpen(true);
+      if (isMobile) setSidebarOpen(false);
+    },
+    hidePanel: () => setRightPanelOpen(false),
+    isPanelOpen: () => rightPanelOpen,
+    getActiveTabId: () => activeFileTabId,
+    closeTabFromHost: (tabId) => closeFileTabRef.current(tabId),
+  });
   const [keptFileTabIds, setKeptFileTabIds] = useState<string[]>([]);
   const effectiveKeptFileTabIds = useMemo(
     () => updateKeptFileTabIds(
@@ -634,6 +663,12 @@ export function AppShell() {
   );
   const panelTabs: Tab[] = orderPanelTabs([
     ...fileTabs,
+    ...browserTabs.map((tab) => ({
+      id: tab.id,
+      label: browserTabLabel(tab, translate("browser.newTab")),
+      filePath: tab.url || tab.title || translate("browser.newTab"),
+      kind: "browser" as const,
+    })),
     ...terminalTabs.map((tab) => ({
       id: tab.id,
       label: terminalTabLabel(tab, getFileName(tab.cwd) || tab.cwd),
@@ -670,6 +705,17 @@ export function AppShell() {
   const panelTabIdsKey = JSON.stringify(panelTabs.map((tab) => tab.id));
   // The strip's tabs in the order it shows them: a closed shown tab gives way to the last one left.
   const panelStripIds = useMemo(() => JSON.parse(panelTabIdsKey) as string[], [panelTabIdsKey]);
+  const closeBrowserTabsForSession = useCallback((sessionId: string) => {
+    const closing = browserTabs.filter((tab) => tab.sessionId === sessionId).map((tab) => tab.id);
+    if (closing.length === 0) return;
+    const next = panelTabAfterClosing(panelStripIds, closing);
+    const activeClosed = activeFileTabId !== null && closing.includes(activeFileTabId);
+    removeBrowserTabsForSession(sessionId);
+    if (activeClosed) {
+      setActiveFileTabId(next);
+      if (!next) setRightPanelOpen(false);
+    }
+  }, [activeFileTabId, browserTabs, panelStripIds, removeBrowserTabsForSession]);
   useEffect(() => {
     const open = new Set(panelStripIds);
     setPanelTabOrder((order) => order.every((id) => open.has(id)) ? order : order.filter((id) => open.has(id)));
@@ -809,15 +855,18 @@ export function AppShell() {
       }
       setAgentTabs((tabs) => [...tabs.filter((tab) => !tab.side), ...restored.tabs]);
       const nextId = restored.activeId === `agent:${selectedSession?.id}` ? null : restored.activeId;
-      if (nextId || activeFileTabId?.startsWith("agent:") || !activeFileTabId) {
-        setActiveFileTabId(nextId ?? fileTabs.at(-1)?.id ?? terminalTabs.at(-1)?.id ?? null);
-        setRightPanelOpen(nextId ? restored.open : Boolean(fileTabs.length || terminalTabs.length) && rightPanelOpen);
+      const sessionBrowserTab = browserTabs.filter((tab) => tab.sessionId === selectedSession?.id).at(-1);
+      const activeBrowserElsewhere = browserTabs.some((tab) => tab.id === activeFileTabId && tab.sessionId !== selectedSession?.id);
+      if (nextId || activeFileTabId?.startsWith("agent:") || activeBrowserElsewhere || !activeFileTabId) {
+        const next = nextId ?? sessionBrowserTab?.id ?? fileTabs.at(-1)?.id ?? terminalTabs.at(-1)?.id ?? null;
+        setActiveFileTabId(next);
+        setRightPanelOpen(nextId ? restored.open : Boolean(fileTabs.length || terminalTabs.length || sessionBrowserTab) && rightPanelOpen);
       }
       return;
     }
     if (sideTabOwner) rememberSideTabs(sideTabOwner);
     sideTabsSavedOnWorkspaceSwitchRef.current = false;
-  }, [activeFileTabId, catalogLoaded, fileTabs, initialSessionRestored, rememberSideTabs, rightPanelOpen, selectedSession?.id, sessionCatalog, sideTabOwner, terminalTabs]);
+  }, [activeFileTabId, browserTabs, catalogLoaded, fileTabs, initialSessionRestored, rememberSideTabs, rightPanelOpen, selectedSession?.id, sessionCatalog, sideTabOwner, terminalTabs]);
   // sessionStorage is empty during SSR. Applying the tab's remembered session
   // in the useState initializer made the first client tree differ from the
   // server HTML (sidebar "select project" vs ""). Restore after mount instead.
@@ -1351,6 +1400,7 @@ export function AppShell() {
 
   const handleSessionDeleted = useCallback((sessionId: string) => {
     invalidateWorkspaceRestore();
+    closeBrowserTabsForSession(sessionId);
     setRefreshKey((k) => k + 1);
     // The DELETE can outlive a session switch: this callback's captured
     // selectedSession is from the delete click. Read the latest selection
@@ -1371,7 +1421,7 @@ export function AppShell() {
       setActiveTopPanel((panel) => panel === "debug" ? panel : null);
       router.replace(cwd ? `?cwd=${encodeURIComponent(cwd)}` : (typeof window !== "undefined" ? window.location.pathname : "/"), { scroll: false });
     }
-  }, [invalidateWorkspaceRestore, router]);
+  }, [closeBrowserTabsForSession, invalidateWorkspaceRestore, router]);
 
   const handleOpenFile = useCallback((
     openedPath: string,
@@ -1447,6 +1497,18 @@ export function AppShell() {
     setRightPanelOpen(true);
     if (isMobile) setSidebarOpen(false);
   }, [terminalTabs, isMobile]);
+
+  const handleOpenBrowserTab = useCallback(() => {
+    const session = selectedSessionRef.current;
+    if (!session) return;
+    const cwd = session.cwd?.trim();
+    const workspace = cwd ? `cwd:${cwd}` : `session:${session.id}`;
+    openBrowserTab({ sessionId: session.id, workspace, focus: true });
+  }, [openBrowserTab]);
+
+  const handleBrowserOpenRequested = useCallback((sessionId: string, workspace: string, url: string) => {
+    openBrowserTab({ sessionId, workspace, url, focus: selectedSessionRef.current?.id === sessionId });
+  }, [openBrowserTab]);
 
   // The files' History key: the folder's commits, in the panel.
   const handleOpenGitHistory = useCallback((cwd: string) => {
@@ -1606,6 +1668,13 @@ export function AppShell() {
       if (!next) setRightPanelOpen(false);
       return;
     }
+    if (tabId.startsWith("browser:")) {
+      const next = panelTabAfterClosing(panelStripIds, [tabId]);
+      closeBrowserTab(tabId);
+      setActiveFileTabId((current) => (current === tabId ? next : current));
+      if (!next) setRightPanelOpen(false);
+      return;
+    }
     // A file with unsaved edits asks first; closing its tab ends the edit.
     const fileTab = tabId.startsWith("file:") ? fileTabs.find((tab) => tab.id === tabId) : undefined;
     if (fileTab?.filePath) {
@@ -1623,7 +1692,8 @@ export function AppShell() {
     }
     setActiveFileTabId((cur) => (cur === tabId ? next : cur));
     if (!next) setRightPanelOpen(false);
-  }, [terminalTabs, longLivedUiFeed, panelStripIds, fileTabs, translate]);
+  }, [closeBrowserTab, terminalTabs, longLivedUiFeed, panelStripIds, fileTabs, translate]);
+  closeFileTabRef.current = handleCloseFileTab;
 
   // An extension's ctx.shutdown() ended the session's runtime, as pi quits: leave it the
   // way a deleted session is left (the refreshed list shows whether its file remains).
@@ -1834,6 +1904,7 @@ export function AppShell() {
         onFileEntryMoved={handleFileEntryMoved}
         onFileEntryDeleted={handleFileEntryDeleted}
         onOpenTerminal={handleOpenTerminal}
+        onOpenBrowser={handleOpenBrowserTab}
         onOpenGitHistory={handleOpenGitHistory}
         explorerRefreshKey={explorerRefreshKey}
         onExplorerRefresh={handleExplorerRefresh}
@@ -3168,6 +3239,17 @@ export function AppShell() {
             tabs is instant and preserves iframe state; inactive tabs disable file watches
             and global selection/keyboard listeners. */}
         <div style={{ flex: 1, minHeight: 0, overflow: "hidden", paddingBottom: "env(safe-area-inset-bottom)" }}>
+          {browserTabs.map((tab) => (
+            <div key={tab.id} hidden={tab.id !== activeFileTabId || tab.sessionId !== selectedSession?.id} style={{ width: "100%", height: "100%" }}>
+              <BrowserPanel
+                tab={tab}
+                active={rightPanelOpen && tab.sessionId === selectedSession?.id && tab.id === activeFileTabId}
+                onUpdate={updateBrowserTab}
+                registerHandle={registerBrowserHandle}
+                onOpenRequested={(url) => handleBrowserOpenRequested(tab.sessionId, tab.workspace, url)}
+              />
+            </div>
+          ))}
           {mountedFileTabs.map((tab) => {
             const isActive = tab.id === activeFileTabId;
             const activeAndOpen = rightPanelOpen && isActive;
@@ -3219,7 +3301,7 @@ export function AppShell() {
               />
             </div>
           )}
-          {!activeFileTab?.filePath && !terminalTabs.some((tab) => tab.id === activeFileTabId) && !activeAgentTab && !activeLongLivedTab && !(gitHistoryCwd && activeFileTabId === GIT_HISTORY_TAB_ID) && (
+          {!activeFileTab?.filePath && !browserTabs.some((tab) => tab.id === activeFileTabId && tab.sessionId === selectedSession?.id) && !terminalTabs.some((tab) => tab.id === activeFileTabId) && !activeAgentTab && !activeLongLivedTab && !(gitHistoryCwd && activeFileTabId === GIT_HISTORY_TAB_ID) && (
             <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-dim)", fontSize: 12 }}>
                {translate("files.noneOpen")}
             </div>

@@ -58,6 +58,7 @@ import {
 } from "./builtin-extensions";
 import type { DebugMcpHost, DebugSessionLifecycle, DebugWrapperSnapshot } from "./debug-types";
 import { createReadOnlyMcpPolicyExtension, createSubagentMcpPolicyExtension } from "./mcp-read-only-policy";
+import { createSidebarBrowserExtension } from "./browser-extension";
 import { createSubagentSkillsBinding } from "./subagent-skills";
 import { subagentPromptLoaderOptions } from "./subagent-prompt";
 import { collectStartupIssues, limitStartupNotices } from "./startup-issues";
@@ -928,6 +929,7 @@ export async function startRpcSession(
                 () => listSubagentProfiles(sessionCwd),
                 isBuiltInSubagentsEnabled,
               ),
+              createSidebarBrowserExtension(),
             ],
             extensionsOverride: (base) => preferUserPowerShellExtension(
               preferUserBashExtension(preferPiWebSubagentExtension(base)),

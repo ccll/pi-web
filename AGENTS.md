@@ -70,6 +70,7 @@ These describe fork-only features that upstream will not take. Keep them here at
 file so upstream's edits to the topic notes above never conflict with them.
 
 - [context-panel.md](docs/agents/context-panel.md): the native context insight panel (fork-only): the cards embedded in pi-web's session panel (top-bar stats popover), the payload route over the active branch, lifted limits, its own copy table for five locales. Files: `lib/context-panel/**`, `app/api/sessions/[id]/context-panel/route.ts`, `components/ContextPanel.tsx`, `components/context-panel/**`, `app/context-panel.css`, and the `session-info-context` block in `components/AppShell.tsx`.
+- [desktop-browser.md](docs/agents/desktop-browser.md): right-panel browser tabs (fork-only): the Electron native `<webview>` carrier and sandboxed iframe fallback, long-poll command bridge, `sidebar_browser` / `sidebar_page` tools, and the desktop wrapper. Files: `lib/browser-*.ts`, `lib/desktop-bridge.ts`, `hooks/useBrowserSidebar.ts`, `components/BrowserPanel.tsx`, `app/api/browser/**`, `app/browser-panel.css`, `desktop/**`, browser parts of `components/AppShell.tsx`, `components/TabBar.tsx`, `components/SessionSidebar.tsx`, `components/SidebarIcons.tsx`, and `lib/rpc-manager.ts` / `lib/agent-session-wrapper.ts`.
 
 ### Branch and worktree discipline (fork-only)
 
