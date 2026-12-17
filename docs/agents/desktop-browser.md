@@ -11,6 +11,12 @@ carrier is chosen once per page load:
   `<iframe>` with `sandbox="allow-scripts allow-forms allow-same-origin"`.
   Manual browsing, tab management, open/navigate/reload and URL updates work;
   page content control, back/forward, zoom and viewport throw `[unsupported]`.
+  When Pi Web itself is opened from a non-loopback origin, an HTTP(S) loopback
+  target (`localhost`, `127.0.0.0/8`, `::1`, `0.0.0.0`) is instead loaded
+  through the server's token-scoped dev preview proxy inside an opaque-origin
+  sandbox (`sandbox="allow-scripts allow-forms allow-modals"`); relative and
+  root-relative URLs, fetch/XHR/EventSource, DOM URL properties and HMR
+  WebSockets are mapped into the proxy prefix at runtime.
 
 ## Architecture
 
@@ -102,9 +108,57 @@ carrier is chosen once per page load:
   window close and main-frame reload/navigation. The app window itself starts
   at `--url` / `PI_WEB_URL` (default `http://127.0.0.1:30141`), stays on the
   app origin, and opens external links in the system browser.
+- **Chat links** — `lib/external-links.ts`, `components/OpenExternalLinkContext.ts`:
+  a plain primary click on an HTTP(S) link in chat Markdown (`MarkdownBody`)
+  and ANSI OSC 8 hyperlinks (`AnsiText`) opens it in the active conversation's
+  sidebar browser tab (`AppShell.handleOpenBrowserLink`, returning false lets
+  native handling run). Modified clicks and the middle button keep the
+  anchor's `target="_blank"` browser/Electron new-tab behavior; non-HTTP(S)
+  links and document-reader/file-preview links are untouched. `AppShell`
+  supplies the handler under `OpenExternalLinkContext` around `ChatWindow` and
+  `SessionChatPanel`.
+- **Remote dev preview proxy** — `lib/browser-proxy-shared.ts` (`needsBrowserProxy`,
+  `browserProxyUrl`, `browserProxyOriginalUrl`, `BROWSER_PROXY_ROOT_SEGMENT`),
+  `lib/browser-proxy-client.ts` (`resolveBrowserFrameUrl`, cached token base
+  per target origin), `lib/browser-proxy-server.ts` and
+  `lib/browser-proxy-rewrite.ts`. `POST /api/browser/proxy-target`
+  (`app/api/browser/proxy-target/route.ts`) is behind the normal API auth/CSRF
+  boundary, accepts one HTTP(S) origin with no credentials, allows only
+  loopback/private/link-local IPs, `.local` and bare local hostnames, rejects
+  the Pi Web origin and its own server port, and mints/reuses a random token
+  (8 h sliding TTL, max 128 origins). `app/browser-proxy/[token]/[[...path]]/route.ts`
+  forwards all HTTP methods through `handleBrowserProxyRequest`, strips
+  cookies/authorization, hop-by-hop headers, `Set-Cookie`, CSP and frame
+  headers, sets `Access-Control-Allow-Origin: *`, `Cache-Control: no-store`
+  and `Referrer-Policy: no-referrer`, answers CORS preflight, rewrites
+  same-target `Location` headers, and rewrites HTML/CSS/JS responses up to
+  `MAX_BROWSER_PROXY_REWRITE_BYTES` (8 MB; larger/streamed bodies such as SSE
+  or media pass through). A trailing-slash target path gets a
+  `__pi_web_proxy_root__` marker segment so relative URLs stay under the prefix
+  while Next's trailing-slash redirect never strips the document's base path.
+  `lib/browser-proxy-rewrite.ts` injects the storage polyfill and a serialized
+  runtime (`installBrowserProxyRuntime`) that maps same-origin and target-origin
+  URLs for fetch/XHR/EventSource/Worker/sendBeacon, `Element.setAttribute` and
+  URL properties, CSS properties, WebSocket (relayed below), anchor clicks,
+  history/title reporting, and parent `postMessage` popup/location messages;
+  the proxy iframe reports its target title to the tab label, and popup links
+  become new sidebar browser tabs.
+- **HMR WebSocket relay** — `app/browser-proxy-ws/[token]/route.ts`
+  (`handleBrowserProxyWsStream` / `handleBrowserProxyWsPost`): a GET NDJSON
+  stream (`{t:"o",sid}` then text/binary messages) opens a Node WebSocket to
+  the token's target origin, POSTs with `op=send`/`op=close` carry client
+  frames; bounded to 64 connections and 4 MB messages. This relay is what lets
+  Next's dev preview hydrate (Next dev waits on its HMR socket).
 - **UI wiring** — `components/AppShell.tsx` uses the hook, adds browser tabs to
   `panelTabs` with `kind: "browser"`, mounts every browser tab hidden, handles
-  close/replacement and session deletion, and opens blank tabs from the sidebar.
+  close/replacement and session deletion, opens blank tabs from the sidebar,
+  and opens chat links in a browser tab. `BrowserPanel` resolves the frame
+  URL through `resolveBrowserFrameUrl` for Web and Electron carriers, keeps
+  the tab record's opened address (not the proxy URL), and normalizes observed
+  webview URLs/executePageAction snapshot URLs back to the original address
+  for Electron. `desktop/main.cjs` blocks guest requests to the Pi Web origin
+  outside `/browser-proxy/` and `/browser-proxy-ws/` so a proxied Electron
+  guest cannot call the app's same-origin APIs.
   `components/TabBar.tsx` knows the browser kind and globe icon;
   `components/SessionSidebar.tsx` adds a browser key with `onOpenBrowser`;
   `components/SidebarIcons.tsx` adds `GlobeIcon`; `app/browser-panel.css` holds
@@ -124,6 +178,18 @@ carrier is chosen once per page load:
   navigation still work so the agent can drive the iframe's URL.
 - Page content is untrusted; snapshot/read are the source of truth and eval is a
   last resort. Renderers label observations and view flags on every result.
+- The preview proxy is a capability URL, not an open forwarder: tokens are
+  minted only through the authenticated `/api/browser/proxy-target` route for
+  local/private targets, never forwarded cookies or credentials, and the Web
+  iframe is opaque-origin (no `allow-same-origin`), so proxied script cannot
+  reach Pi Web's own API. In Electron, the guest partition's webRequest filter
+  blocks app-origin paths outside the proxy prefixes.
+- A proxied dev preview has no persistent browser cookies or real storage (the
+  injected storage shim is in-memory), and client-side router apps that read
+  `location.pathname` see the token-scoped proxy path; relative/root-relative
+  assets, API calls, HMR and simple navigation work. Local Pi Web pages
+  (loopback origin) keep loading loopback targets directly and do not use the
+  proxy.
 - The Electron wrapper was smoke-tested live with Electron 45.8.0 under Xvfb:
   lease attach, navigation/history, popup tab forwarding, snapshot/read/input
   actions, dialogs, zoom/viewport, screenshots and lease release on tab close
@@ -131,4 +197,5 @@ carrier is chosen once per page load:
   separately for the sandboxed iframe carrier and tab/navigation commands.
 - Tests: `lib/browser-url.test.mjs`, `lib/browser-protocol.test.mjs`,
   `lib/browser-bridge.test.mjs`, `lib/browser-extension.test.mjs`,
-  `lib/browser-tab-state.test.mjs`.
+  `lib/browser-tab-state.test.mjs`, `lib/browser-proxy.test.mjs`,
+  `lib/external-links.test.mjs`.

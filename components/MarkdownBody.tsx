@@ -6,6 +6,8 @@ import type { Element, Root } from "hast";
 import { useI18n } from "@/hooks/useI18n";
 import { copyText } from "@/lib/clipboard";
 import { resolveLocalFileHref, resolveLocalFileLink, shouldOpenLocalFileInApp, type FileLinkTarget } from "@/lib/file-links";
+import { isHttpExternalHref, shouldOpenExternalLinkInSidebar } from "@/lib/external-links";
+import { OpenExternalLinkContext } from "./OpenExternalLinkContext";
 import { encodeFilePathForApi } from "@/lib/file-paths";
 import { isAudioPath, isVideoPath } from "@/lib/file-types";
 import { isExternalMarkdownHref, jumpToMarkdownFragment, markdownAppUrlTransform, markdownDocumentRehypePlugins, markdownRehypePlugins, markdownRemarkPlugins, markdownTextLayoutRemarkPlugins, markdownUrlTransform, markdownUserRemarkPlugins, normalizeDisplayMath } from "@/lib/markdown";
@@ -158,6 +160,7 @@ function renderFence(lang: string, code: string, isStreaming: boolean | undefine
 }
 
 export const MarkdownBody = memo(function MarkdownBody({ children, className, isStreaming, cwd, onOpenFile, onNavigateLink, keepLineBreaks, keepTextLayout }: MarkdownBodyProps) {
+  const openExternalLink = useContext(OpenExternalLinkContext);
   const normalizedMarkdown = useMemo(() => normalizeDisplayMath(children), [children]);
   // A streaming reply grows by a few characters per chunk; parsing all of it
   // each time made a long reply quadratic. Its finished blocks keep their
@@ -213,9 +216,19 @@ export const MarkdownBody = memo(function MarkdownBody({ children, className, is
       const fileLink = onOpenFile ? resolveLocalFileLink(href, cwd) : null;
       const openFile = onOpenFile;
       if (!fileLink || !openFile) {
+        const openInSidebar = openExternalLink !== null && isHttpExternalHref(href);
         return (
           <MarkdownLinkContext.Provider value={true}>
-            <a href={href} {...props} target="_blank" rel="noopener noreferrer">
+            <a
+              href={href}
+              {...props}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={openInSidebar ? (event) => {
+                if (!shouldOpenExternalLinkInSidebar(event) || !href) return;
+                if (openExternalLink(href) !== false) event.preventDefault();
+              } : undefined}
+            >
               {children}
             </a>
           </MarkdownLinkContext.Provider>
@@ -263,7 +276,7 @@ export const MarkdownBody = memo(function MarkdownBody({ children, className, is
         </div>
       );
     },
-  }), [cwd, isStreaming, onOpenFile, onNavigateLink]);
+  }), [cwd, isStreaming, onOpenFile, onNavigateLink, openExternalLink]);
 
   return (
     <div className={["markdown-body", "markdown-bidi", className].filter(Boolean).join(" ")}>

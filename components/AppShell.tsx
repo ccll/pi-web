@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useGlobalKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { OpenSessionContext } from "./open-session-context";
+import { OpenExternalLinkContext } from "./OpenExternalLinkContext";
 import { SessionSidebar, type SelectSessionOptions, type SessionSidebarControl } from "./SessionSidebar";
 import { ChatWindow } from "./ChatWindow";
 import { EMPTY_CHAT_TOOLBAR_STATE, type ChatToolbarFeed } from "@/lib/chat-toolbar-feed";
@@ -16,6 +17,7 @@ import { LongLivedUiTab } from "./LongLivedUiTab";
 import { LONG_LIVED_UI_TAB_PREFIX, type LongLivedUiFeed, type LongLivedUiTab as LongLivedUiTabInfo } from "@/lib/long-lived-ui-feed";
 import { movePanelTab, orderPanelTabs, panelTabAfterClosing } from "@/lib/panel-tab-order";
 import { browserTabLabel } from "@/lib/browser-tab-state";
+import { parseBrowserAddress } from "@/lib/browser-url";
 import { useBrowserSidebar } from "@/hooks/useBrowserSidebar";
 import { isAudioPath, isVideoPath } from "@/lib/file-types";
 import { dropDeletedFileTabs, movedFilePath, openFileTab, retargetFileTabId, retargetFileTabs, saveFileViewerState, saveParkedFileViewerState, switchFileWorkspace, updateKeptFileTabIds, type ParkedFileWorkspace } from "./file-tab-state";
@@ -1504,6 +1506,23 @@ export function AppShell() {
     const cwd = session.cwd?.trim();
     const workspace = cwd ? `cwd:${cwd}` : `session:${session.id}`;
     openBrowserTab({ sessionId: session.id, workspace, focus: true });
+  }, [openBrowserTab]);
+
+  const handleOpenBrowserLink = useCallback((href: string): boolean => {
+    const session = selectedSessionRef.current;
+    if (!session) return false;
+    const parsed = parseBrowserAddress(href, typeof window !== "undefined" ? window.location.origin : undefined);
+    if (!parsed.ok) return false;
+    const cwd = session.cwd?.trim();
+    const workspace = cwd ? `cwd:${cwd}` : `session:${session.id}`;
+    openBrowserTab({
+      sessionId: session.id,
+      workspace,
+      url: parsed.target.url,
+      title: parsed.target.title,
+      focus: true,
+    });
+    return true;
   }, [openBrowserTab]);
 
   const handleBrowserOpenRequested = useCallback((sessionId: string, workspace: string, url: string) => {
@@ -3052,6 +3071,7 @@ export function AppShell() {
         {/* Chat content */}
         <div style={{ flex: 1, overflow: "hidden", position: "relative" }}>
           {showChat ? (
+            <OpenExternalLinkContext.Provider value={handleOpenBrowserLink}>
             <ChatWindow
               key={sessionKey}
               session={selectedSession}
@@ -3088,6 +3108,7 @@ export function AppShell() {
               unlockAudio={unlockAudio}
               holdAudio={holdAudio}
             />
+            </OpenExternalLinkContext.Provider>
           ) : initialCwdStatus === "validating" ? (
             <div
               role="status"
@@ -3322,6 +3343,7 @@ export function AppShell() {
             <LongLivedUiTab key={activeLongLivedTab.id} feed={longLivedUiFeed} requestId={activeLongLivedTab.requestId} />
           )}
           {activeAgentTab && (
+            <OpenExternalLinkContext.Provider value={handleOpenBrowserLink}>
             <SessionChatPanel
               key={activeAgentTab.sessionId}
               sessionId={activeAgentTab.sessionId}
@@ -3351,6 +3373,7 @@ export function AppShell() {
               unlockAudio={unlockAudio}
               holdAudio={holdAudio}
             />
+            </OpenExternalLinkContext.Provider>
           )}
         </div>
       </div>

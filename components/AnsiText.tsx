@@ -1,8 +1,10 @@
 "use client";
 
-import { useMemo } from "react";
+import { useContext, useMemo, type MouseEvent } from "react";
 import { AnsiUp } from "ansi_up";
 import { resolveTuiCursorMarkers, splitReverseVideo } from "@/lib/ansi";
+import { isHttpExternalHref, shouldOpenExternalLinkInSidebar } from "@/lib/external-links";
+import { OpenExternalLinkContext } from "./OpenExternalLinkContext";
 
 /**
  * Renders ANSI SGR escape sequences (as emitted by pi extension widgets such
@@ -19,9 +21,10 @@ import { resolveTuiCursorMarkers, splitReverseVideo } from "@/lib/ansi";
  * UI is themed with them, and one rendering must read on every app theme.
  * 256-color and 24-bit colors stay the exact color asked for.
  *
- * OSC 8 hyperlinks open in a new tab, like the links in chat Markdown, so a
- * click never navigates away from the session (#1374). `ansi_up` only emits
- * http(s) links, and with HTML escaped, `<a href="` can only come from it.
+ * OSC 8 hyperlinks follow chat Markdown: a plain click opens the sidebar
+ * browser tab, while modified clicks open a browser tab, so a click never
+ * navigates away from the session (#1374). `ansi_up` only emits http(s)
+ * links, and with HTML escaped, `<a href="` can only come from it.
  *
  * ansi_up ignores reverse video (SGR 7), which is how a terminal input draws its
  * cursor: pi-tui's fake cursor and inputs that write `\x1b[7m` themselves. A
@@ -30,6 +33,7 @@ import { resolveTuiCursorMarkers, splitReverseVideo } from "@/lib/ansi";
  */
 
 export function AnsiText({ text }: { text: string }) {
+  const openExternalLink = useContext(OpenExternalLinkContext);
   const html = useMemo(() => {
     const ansiUp = new AnsiUp();
     ansiUp.use_classes = true;
@@ -41,5 +45,12 @@ export function AnsiText({ text }: { text: string }) {
     }
     return html.replaceAll('<a href="', '<a target="_blank" rel="noopener noreferrer" href="');
   }, [text]);
-  return <span dangerouslySetInnerHTML={{ __html: html }} />;
+  const handleClick = (event: MouseEvent<HTMLSpanElement>) => {
+    const anchor = (event.target as Element | null)?.closest?.("a[href]");
+    const href = anchor?.getAttribute("href") ?? null;
+    if (openExternalLink === null || href === null || !isHttpExternalHref(href)) return;
+    if (!shouldOpenExternalLinkInSidebar(event)) return;
+    if (openExternalLink(href) !== false) event.preventDefault();
+  };
+  return <span onClick={openExternalLink === null ? undefined : handleClick} dangerouslySetInnerHTML={{ __html: html }} />;
 }

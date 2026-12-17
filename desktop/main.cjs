@@ -77,6 +77,20 @@ function ensureGuestSession(partition) {
   guestSession.on("will-download", (event) => {
     event.preventDefault();
   });
+  // The remote dev-preview proxy serves a loopback dev server under this
+  // origin. A proxied guest must not reach the Pi Web app's own API, which
+  // trusts same-origin requests; only the preview proxy and its WebSocket
+  // relay paths are allowed on the app origin.
+  guestSession.webRequest.onBeforeRequest({ urls: [`${APP_ORIGIN}/*`] }, (details, callback) => {
+    let pathname = "";
+    try {
+      pathname = new URL(details.url).pathname;
+    } catch {
+      pathname = "";
+    }
+    const allowed = pathname.startsWith("/browser-proxy/") || pathname.startsWith("/browser-proxy-ws/");
+    callback(allowed ? {} : { cancel: true });
+  });
 }
 
 function releaseLeaseInternal(lease, owner) {

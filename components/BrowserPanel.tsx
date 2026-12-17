@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { parseBrowserAddress, type BrowserAddressFailure } from "@/lib/browser-url";
+import { browserProxyOriginalUrl, needsBrowserProxy } from "@/lib/browser-proxy-shared";
+import { clearBrowserProxyBaseCache, resolveBrowserFrameUrl } from "@/lib/browser-proxy-client";
 import type { BrowserTabPatch, BrowserTabRecord } from "@/lib/browser-tab-state";
 import type {
   BrowserCarrier,
@@ -115,11 +117,95 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
   const [addressError, setAddressError] = useState<BrowserAddressFailure | null>(null);
   const [draft, setDraft] = useState(tab.url);
   const [webFrameEpoch, setWebFrameEpoch] = useState(0);
+  const [frameSrc, setFrameSrc] = useState<string | null>(() => {
+    if (tab.url === "") return "about:blank";
+    return needsBrowserProxy(tab.url, typeof window !== "undefined" ? window.location.origin : undefined) ? null : tab.url;
+  });
+  const [frameProxied, setFrameProxied] = useState(() => needsBrowserProxy(tab.url, typeof window !== "undefined" ? window.location.origin : undefined));
+  const frameProxiedRef = useRef(frameProxied);
+  frameProxiedRef.current = frameProxied;
+  const [proxyError, setProxyError] = useState<string | null>(null);
+  const [proxyResolveEpoch, setProxyResolveEpoch] = useState(0);
+  const proxyFreshRef = useRef(false);
+  const proxyBasesRef = useRef(new Map<string, string>());
 
   useEffect(() => {
     setDraft(tab.url);
     setAddressError(null);
   }, [tab.url]);
+
+  const normalizeObservedUrl = useCallback((url: string): string => {
+    if (url === "") return url;
+    const fallbackOrigin = typeof window !== "undefined" ? window.location.origin : undefined;
+    for (const [basePath, targetOrigin] of proxyBasesRef.current) {
+      const original = browserProxyOriginalUrl(url, basePath, targetOrigin, fallbackOrigin);
+      if (original !== null) return original;
+    }
+    return url;
+  }, []);
+
+  useEffect(() => {
+    if (carrier !== "web-iframe") return;
+    let cancelled = false;
+    if (tab.url === "") {
+      setFrameSrc("about:blank");
+      setFrameProxied(false);
+      setProxyError(null);
+      return;
+    }
+    const pageOrigin = typeof window !== "undefined" ? window.location.origin : undefined;
+    if (!needsBrowserProxy(tab.url, pageOrigin)) {
+      setFrameSrc(tab.url);
+      setFrameProxied(false);
+      setProxyError(null);
+      return;
+    }
+    setFrameSrc(null);
+    setFrameProxied(true);
+    setProxyError(null);
+    const fresh = proxyFreshRef.current;
+    proxyFreshRef.current = false;
+    resolveBrowserFrameUrl(tab.url, pageOrigin, {
+      fresh,
+      onProxyBase: (basePath, targetOrigin) => {
+        proxyBasesRef.current.set(basePath, targetOrigin);
+      },
+    }).then(({ src }) => {
+      if (cancelled) return;
+      setFrameSrc(src);
+    }, (error: unknown) => {
+      if (cancelled) return;
+      setProxyError(errorText(error));
+      setFrameSrc(null);
+      callbacksRef.current.onUpdate(tab.id, { loading: false });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [carrier, proxyResolveEpoch, tab.id, tab.url]);
+
+  useEffect(() => {
+    if (carrier !== "web-iframe") return;
+    const onMessage = (event: MessageEvent) => {
+      const frame = iframeRef.current;
+      if (frame === null || event.source !== frame.contentWindow || !frameProxiedRef.current) return;
+      const data = event.data as Record<string, unknown> | null;
+      if (data === null || typeof data !== "object") return;
+      if (data.type === "pi-web-browser-proxy-location") {
+        const title = typeof data.title === "string" ? data.title : "";
+        if (title !== "" && title !== latestTabRef.current.title) {
+          callbacksRef.current.onUpdate(tab.id, { title });
+        }
+        return;
+      }
+      if (data.type === "pi-web-browser-open" && typeof data.url === "string") {
+        const parsed = parseBrowserAddress(data.url, typeof window !== "undefined" ? window.location.origin : undefined);
+        if (parsed.ok) callbacksRef.current.onOpenRequested(parsed.target.url);
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [carrier, tab.id]);
 
   const reloadPanel = useCallback(() => {
     callbacksRef.current.onUpdate(tab.id, { loading: true, error: null });
@@ -130,8 +216,19 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
       });
       return;
     }
-    if (carrier === "web-iframe") setWebFrameEpoch((epoch) => epoch + 1);
-  }, [carrier, tab.id]);
+    if (carrier === "web-iframe") {
+      if (tab.url !== "" && needsBrowserProxy(tab.url, typeof window !== "undefined" ? window.location.origin : undefined)) {
+        try {
+          clearBrowserProxyBaseCache(new URL(tab.url).origin);
+        } catch {
+          /* keep the cached base */
+        }
+        proxyFreshRef.current = true;
+        setProxyResolveEpoch((epoch) => epoch + 1);
+      }
+      setWebFrameEpoch((epoch) => epoch + 1);
+    }
+  }, [carrier, tab.id, tab.url]);
 
   const submitAddress = useCallback((event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -219,6 +316,32 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
       readySettled = true;
       resolveReady?.();
     };
+    const normalizePageResult = (value: unknown): unknown => {
+      if (Array.isArray(value)) return value.map(normalizePageResult);
+      if (value !== null && typeof value === "object") {
+        const out: Record<string, unknown> = {};
+        for (const [key, item] of Object.entries(value)) {
+          if ((key === "url" || key === "href") && typeof item === "string") out[key] = normalizeObservedUrl(item);
+          else out[key] = normalizePageResult(item);
+        }
+        return out;
+      }
+      return value;
+    };
+    const loadTargetUrl = async (el: WebviewElement, url: string, fresh = false): Promise<void> => {
+      const resolved = await resolveBrowserFrameUrl(url, typeof window !== "undefined" ? window.location.origin : undefined, {
+        fresh,
+        onProxyBase: (basePath, targetOrigin) => {
+          proxyBasesRef.current.set(basePath, targetOrigin);
+        },
+      });
+      const observed = webviewUrl(el);
+      if (observed !== "" && observed === resolved.src) {
+        el.reload();
+        return;
+      }
+      await el.loadURL(resolved.src);
+    };
     let autoLoadStarted = false;
     let savedViewport: {
       width: string;
@@ -238,7 +361,7 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
       let canGoBack = current.canGoBack;
       let canGoForward = current.canGoForward;
       try {
-        const observed = webviewUrl(el);
+        const observed = normalizeObservedUrl(webviewUrl(el));
         if (observed !== "") url = observed;
       } catch {
         /* keep */
@@ -292,7 +415,7 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
         }
         try {
           return {
-            url: webviewUrl(el) || latestTabRef.current.url,
+            url: normalizeObservedUrl(webviewUrl(el)) || latestTabRef.current.url,
             title: el.getTitle() || latestTabRef.current.title,
             loading: el.isLoading(),
             canGoBack: el.canGoBack(),
@@ -317,18 +440,19 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
         getFacts: facts,
         getPageInfo: async (): Promise<BrowserPageInfo | null> => {
           if (webview === null || cancelled || !readyRef.current) return null;
-          return readPageInfo(el);
+          const info = await readPageInfo(el);
+          return info === null ? null : { ...info, url: normalizeObservedUrl(info.url) };
         },
         loadUrl: async (url: string): Promise<void> => {
           await ready;
           if (cancelled || !readyRef.current) throw new Error("The browser tab is no longer available.");
           if (autoLoadStarted && latestTabRef.current.url === url) return;
-          const observed = webviewUrl(el);
+          const observed = normalizeObservedUrl(webviewUrl(el));
           if (observed !== "" && observed === url) {
             el.reload();
             return;
           }
-          await el.loadURL(url);
+          await loadTargetUrl(el, url);
         },
         reload: async (): Promise<void> => {
           await ready;
@@ -406,7 +530,7 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
               scroll: info.scroll,
               frame: elementFrame(el),
               zoom: webviewZoom(el),
-              url: info.url,
+              url: normalizeObservedUrl(info.url),
               title: info.title,
               ...(info.devicePixelRatio === undefined ? {} : { devicePixelRatio: info.devicePixelRatio }),
             }),
@@ -415,7 +539,7 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
         executePageAction: async (command, context: PageActionContext): Promise<Record<string, unknown>> => {
           await ready;
           if (cancelled) throw new Error("The browser tab is no longer available.");
-          return executePageAction(el, command, context);
+          return normalizePageResult(await executePageAction(el, command, context)) as Record<string, unknown>;
         },
       };
     };
@@ -454,7 +578,7 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
         if (current.url !== "" && webviewUrl(el) === "") {
           autoLoadStarted = true;
           update({ loading: true, error: null });
-          void el.loadURL(current.url).then(() => {
+          void loadTargetUrl(el, current.url).then(() => {
             if (!cancelled) syncFacts(el);
           }, (error: unknown) => {
             if (cancelled || isAbortedLoadError(error)) return;
@@ -516,7 +640,7 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
 
       unsubscribeOpen = bridge.onOpenRequested(reservation.lease, (url) => {
         if (cancelled) return;
-        const parsed = parseBrowserAddress(url, typeof window !== "undefined" ? window.location.origin : undefined);
+        const parsed = parseBrowserAddress(normalizeObservedUrl(url), typeof window !== "undefined" ? window.location.origin : undefined);
         if (!parsed.ok) return;
         callbacksRef.current.onOpenRequested(parsed.target.url);
       });
@@ -548,14 +672,16 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
       }
       if (lease !== null) void bridge.release(lease).catch(() => {});
     };
-  }, [carrier, tab.id, tab.workspace]);
+  }, [carrier, normalizeObservedUrl, tab.id, tab.workspace]);
 
   const label = tab.title || tab.url || t("browser.newTab");
   const errorTextLine = addressError !== null
     ? t(`browser.error.${addressError}`)
-    : tab.error !== null && tab.error !== undefined
-      ? t("browser.loadFailed", { error: tab.error })
-      : null;
+    : proxyError !== null
+      ? t("browser.loadFailed", { error: proxyError })
+      : tab.error !== null && tab.error !== undefined
+        ? t("browser.loadFailed", { error: tab.error })
+        : null;
 
   return (
     <div className="browser-panel" data-active={active ? "true" : undefined}>
@@ -648,15 +774,18 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
       <div className="browser-content" aria-busy={tab.loading} aria-label={label}>
         {carrier === "electron-webview" ? (
           <div ref={containerRef} className="browser-viewport" />
-        ) : (
+        ) : frameSrc !== null ? (
           <iframe
-            key={`${tab.id}:${webFrameEpoch}`}
+            key={`${tab.id}:${webFrameEpoch}:${frameProxied ? "proxy" : "direct"}`}
             ref={iframeRef}
             className="browser-frame"
             data-pi-web-browser-frame="iframe"
-            src={tab.url !== "" ? tab.url : "about:blank"}
+            data-pi-web-browser-proxy={frameProxied ? "true" : undefined}
+            src={frameSrc}
             title={label}
-            sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+            sandbox={frameProxied
+              ? "allow-scripts allow-forms allow-modals"
+              : "allow-scripts allow-forms allow-same-origin allow-popups allow-popups-to-escape-sandbox"}
             referrerPolicy="no-referrer"
             onLoad={(event) => {
               const frame = elementFrame(event.currentTarget);
@@ -670,7 +799,7 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
               callbacksRef.current.onUpdate(tab.id, { loading: false, error: "failed to load page" });
             }}
           />
-        )}
+        ) : null}
         {tab.loading && <span className="browser-loading-pill" role="status">{t("browser.loading")}</span>}
       </div>
     </div>
