@@ -10,15 +10,20 @@ import type { FileViewerDisplayMode } from "./file-viewer-state";
 
 export const SOURCE_HIGHLIGHT_MAX_LINES = 1_000;
 
+// The code size is a variable so the git history pane can render its patch and
+// preview smaller than the file viewer without forking every view.
+const CODE_FONT_SIZE = "var(--file-code-font-size, 13px)";
+const CODE_LINE_HEIGHT = 1.6;
+
 export const FILE_CODE_STYLE: CSSProperties = {
   fontFamily: "var(--font-mono)",
   fontWeight: "var(--font-mono-weight)",
-  fontSize: 13,
-  lineHeight: 1.6,
+  fontSize: CODE_FONT_SIZE,
+  lineHeight: CODE_LINE_HEIGHT,
 };
 
-// `lineHeight` is FILE_CODE_STYLE's 13px * 1.6, so both columns share one line
-// box; a code-font change must move it with fontSize.
+// `lineHeight` is FILE_CODE_STYLE's font size * 1.6, so both columns share one
+// line box; a code-font change must move it with fontSize.
 export const FILE_LINE_NUMBER_STYLE: CSSProperties = {
   width: 48,
   minWidth: 48,
@@ -32,7 +37,7 @@ export const FILE_LINE_NUMBER_STYLE: CSSProperties = {
   fontSize: 11,
   fontStyle: "normal",
   fontVariantNumeric: "tabular-nums",
-  lineHeight: "20.8px",
+  lineHeight: `calc(${CODE_FONT_SIZE} * ${CODE_LINE_HEIGHT})`,
   userSelect: "none",
   flexShrink: 0,
   verticalAlign: "top",

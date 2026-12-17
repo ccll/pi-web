@@ -506,6 +506,7 @@ export function GitGraphPanel({ cwd, refreshKey = 0, onOpenFile }: Props) {
   }
 
   const inCommitView = view.view === "commit";
+  const headLabel = log?.head.name ?? t("gitHistory.detachedHead");
   // One graph column for everything loaded, so no row's text starts further right than
   // its neighbour's: the widest row of a page sets the width of every row.
   const graphLanes = page.rows.reduce((widest, row) => Math.max(widest, row.laneCount), 1);
@@ -514,8 +515,8 @@ export function GitGraphPanel({ cwd, refreshKey = 0, onOpenFile }: Props) {
     <div className="git-history">
       <div ref={listViewRef} className="git-history-view" style={{ display: inCommitView ? "none" : "flex" }}>
         <div className="git-history-head">
-          <span className="git-history-branch" title={log?.head.detached ? t("gitHistory.detachedHead") : undefined}>
-            {log?.head.name ?? t("gitHistory.detachedHead")}
+          <span className="git-history-branch" title={headLabel}>
+            {headLabel}
           </span>
           {logError && (
             <button type="button" className="git-history-retry" onClick={() => setLogKey((key) => key + 1)}>
@@ -671,7 +672,13 @@ export function GitGraphPanel({ cwd, refreshKey = 0, onOpenFile }: Props) {
                           <span className={`git-history-badge is-${file.status}`}>
                             {t(FILE_STATUS_KEYS[file.status])}
                           </span>
-                          <span className="git-history-file-path" dir="auto">
+                          <span
+                            className="git-history-file-path"
+                            dir="auto"
+                            title={file.originalPath
+                              ? `${file.path} ${t("gitHistory.renamedFrom", { path: file.originalPath })}`
+                              : file.path}
+                          >
                             {file.path}
                             {file.originalPath && (
                               <span className="git-history-renamed">
@@ -701,7 +708,7 @@ export function GitGraphPanel({ cwd, refreshKey = 0, onOpenFile }: Props) {
                   />
                   <div ref={patchSizer.panelRef} id="git-history-patch" className="git-history-patch">
                     <div className="git-history-patch-head">
-                      <span className="git-history-file-path" dir="auto">{selectedFile.path}</span>
+                      <span className="git-history-file-path" dir="auto" title={selectedFile.path}>{selectedFile.path}</span>
                       {patch.status === "ready" && !showPreview && (
                         <button
                           type="button"
@@ -802,12 +809,14 @@ const CommitRow = memo(function CommitRow({
           {commit.refs.map((ref) => (
             <RefChip key={`${ref.kind}:${ref.name}`} entry={ref} />
           ))}
-          <span className="git-history-row-subject" dir="auto">{commit.subject || t("i18n.noMessage")}</span>
+          <span className="git-history-row-subject" dir="auto" title={commit.subject || t("i18n.noMessage")}>
+            {commit.subject || t("i18n.noMessage")}
+          </span>
         </span>
         <span className="git-history-row-line git-history-row-meta">
-          <span dir="auto">{commit.author}</span>
-          <span className="git-history-hash-static">{shortHash(commit.hash)}</span>
-          <span>{formatRelativeTime(date, locale)}</span>
+          <span dir="auto" title={commit.author}>{commit.author}</span>
+          <span className="git-history-hash-static" title={commit.hash}>{shortHash(commit.hash)}</span>
+          <span title={date.toLocaleString(locale)}>{formatRelativeTime(date, locale)}</span>
         </span>
       </span>
     </button>
@@ -816,7 +825,7 @@ const CommitRow = memo(function CommitRow({
 
 function RefChip({ entry }: { entry: GitCommitRef }) {
   // HEAD's own lane is the one that says where the checkout is; a tag is a name, not a place.
-  return <span className={`git-history-ref is-${entry.kind}`}>{entry.name}</span>;
+  return <span className={`git-history-ref is-${entry.kind}`} title={entry.name}>{entry.name}</span>;
 }
 
 /** The diff layout key's icon: two columns for side by side, one column of rows for inline. */

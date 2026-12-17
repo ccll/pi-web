@@ -175,7 +175,8 @@ test("the line-number gutter is pinned only in views of at most SOURCE_HIGHLIGHT
 
   // The gutter repeats the code line's height in px, so a code-font change
   // without it puts the numbers off the line boxes they belong to.
-  assert.equal(parseFloat(numberStyle.lineHeight), Number((codeStyle.fontSize * codeStyle.lineHeight).toFixed(1)));
+  assert.equal(String(codeStyle.fontSize), "var(--file-code-font-size, 13px)", "the file viewer's default code size stays 13px");
+  assert.equal(numberStyle.lineHeight, `calc(${codeStyle.fontSize} * ${codeStyle.lineHeight})`);
 });
 
 test("the split diff sets each old line beside the line that replaced it", () => {

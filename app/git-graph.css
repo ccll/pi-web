@@ -518,6 +518,9 @@
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
+  /* The patch and the preview sit with the commit info and file list above,
+     so their code is the file viewer's type one step smaller. */
+  --file-code-font-size: 12px;
 }
 
 /* The docked preview of a chosen row: the whole commit message, because the list
