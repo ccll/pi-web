@@ -2473,7 +2473,10 @@ export function AppShell() {
             )}
             {sessionStats && (
               <span className="mobile-session-stat-compaction" data-session-compactions={String(compactions)} style={{ display: "flex", alignItems: "center", gap: 2, flexShrink: 0 }}>
-                <span aria-hidden="true">⤓</span>
+                <svg width={12} height={12} viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+                  <path d="M2 2.6 5.4 6 2 9.4Z" />
+                  <path d="M10 2.6 6.6 6 10 9.4Z" />
+                </svg>
                 {compactions.toLocaleString(locale)}
               </span>
             )}
@@ -2524,7 +2527,10 @@ export function AppShell() {
             )}
             {sessionStats && (
               <span data-session-compactions={String(compactions)} style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                <span aria-hidden="true">⤓</span>
+                <svg width={12} height={12} viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+                  <path d="M2 2.6 5.4 6 2 9.4Z" />
+                  <path d="M10 2.6 6.6 6 10 9.4Z" />
+                </svg>
                 {compactions.toLocaleString(locale)}
               </span>
             )}
