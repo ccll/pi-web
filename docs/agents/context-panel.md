@@ -38,8 +38,8 @@ Session info, Project info, Messages and Tokens, and `components/AppShell.tsx` r
 `app/context-panel.css` separates it and lets the dashboard use the popover width). There is no
 `/context` command, no dedicated right-panel tab, and no link row: the session panel is the entry,
 and the popover's existing placeholder stays for a fresh composer with no session yet. The
-top-bar stats button shows the session's compaction count as `⤓ N` next to the context gauge, from
-`SessionFileStats.compactions`, so it is visible without opening the panel.
+top-bar stats button shows the session's compaction count as `⤓ N` (zero included) next to the context
+gauge, from `SessionFileStats.compactions`, so it is visible without opening the panel.
 
 Category colours are dsh-context's Tailwind-v4 palette converted to sRGB (`CAT_COLOR`: indigo-500
 system, amber-500 tools, orange-500 skills, purple-500 injected, green-500 user, blue-500

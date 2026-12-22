@@ -2401,7 +2401,7 @@ export function AppShell() {
       (tokens && (tokens.input > 0 || tokens.output > 0))
       || costText
       || mobileContextText
-      || compactions > 0,
+      || sessionStats !== null,
     );
 
     return (
@@ -2471,7 +2471,7 @@ export function AppShell() {
                 {mobileContextText}
               </span>
             )}
-            {compactions > 0 && (
+            {sessionStats && (
               <span className="mobile-session-stat-compaction" data-session-compactions={String(compactions)} style={{ display: "flex", alignItems: "center", gap: 2, flexShrink: 0 }}>
                 <span aria-hidden="true">⤓</span>
                 {compactions.toLocaleString(locale)}
@@ -2522,7 +2522,7 @@ export function AppShell() {
                 {desktopContextText}
               </span>
             )}
-            {compactions > 0 && (
+            {sessionStats && (
               <span data-session-compactions={String(compactions)} style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <span aria-hidden="true">⤓</span>
                 {compactions.toLocaleString(locale)}
