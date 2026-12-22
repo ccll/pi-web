@@ -38,8 +38,37 @@ test("the composer's column centres in the transcript's box, its scrollbar gutte
   assert.equal(Number(padding[2]), constant("CHAT_COLUMN_PADDING") + constant("CHAT_MINIMAP_WIDTH"));
   assert.match(chatInput, /padding: compact \? 0 : "0 16px 8px",/);
 
-  // The transcript navigation pill centres over the same column.
-  assert.match(chatWindow, /right: `calc\(\$\{isMobile \? 0 : CHAT_MINIMAP_WIDTH\}px \+ var\(--chat-scrollbar, 0px\)\)`,\s*display: "flex",\s*justifyContent: "center",/);
+  // The transcript navigation rail overlays the transcript row's right edge, on
+  // the same box: its minimap room, the scrollbar gutter and the column padding.
+  // A phone has no minimap and hugs its own right edge so it clears bubble text.
+  const rowStart = chatWindow.indexOf('<div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">');
+  const spacerStart = chatWindow.indexOf('{isMobile ? null : <div aria-hidden="true" style={{ width: CHAT_MINIMAP_WIDTH, flexShrink: 0 }} />}');
+  const navStart = chatWindow.indexOf('<div className={`chat-transcript-nav');
+  const composerStart = chatWindow.indexOf('<div className="relative flex min-h-0 flex-col">');
+  assert.ok(rowStart >= 0 && spacerStart > rowStart && navStart > spacerStart && composerStart > navStart, "the navigation rail lives in the transcript row, after the minimap spacer");
+  assert.match(
+    chatWindow.slice(spacerStart, composerStart),
+    /position: "absolute",\s*top: "50%",\s*right: isMobile \? 4 : `calc\(\$\{CHAT_MINIMAP_WIDTH\}px \+ var\(--chat-scrollbar, 0px\) \+ \$\{CHAT_COLUMN_PADDING\}px\)`,\s*transform: "translateY\(-50%\)",\s*display: "flex",\s*flexDirection: "column",\s*alignItems: "center",\s*pointerEvents: "none",\s*zIndex: 20,/,
+  );
+});
+
+test("the navigation rail orders top, previous, next, bottom with dividers around the user-message pair", () => {
+  const navStart = chatWindow.indexOf('<div className={`chat-transcript-nav');
+  const navEnd = chatWindow.indexOf("</>}", navStart);
+  assert.ok(navStart >= 0 && navEnd > navStart);
+  const nav = chatWindow.slice(navStart, navEnd);
+  const titles = (text) => [...text.matchAll(/title=\{\s*t\("(chat\.[^"]+)"\)\s*\}/g)].map((match) => match[1]);
+
+  assert.deepEqual(titles(nav), ["chat.jumpToTop", "chat.previousUserMessage", "chat.nextUserMessage", "chat.jumpToBottom"]);
+  const separators = nav.match(/<span\s+className="chat-transcript-nav-separator"[^>]*\/>/g) ?? [];
+  assert.equal(separators.length, 2, "two dividers around the user-message pair");
+
+  const groups = nav.split(/<span\s+className="chat-transcript-nav-separator"[^>]*\/>/).map(titles);
+  assert.deepEqual(groups, [
+    ["chat.jumpToTop"],
+    ["chat.previousUserMessage", "chat.nextUserMessage"],
+    ["chat.jumpToBottom"],
+  ]);
 });
 
 test("the minimap's rail runs the chat's full height, beside the composer too (#2088)", () => {

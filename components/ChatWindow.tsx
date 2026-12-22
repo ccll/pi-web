@@ -1038,8 +1038,9 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
   // stable), so its column centres in a box that much narrower than the
   // composer's. Its width depends on the browser (Chromium's styled 10px, 6px
   // on a coarse pointer, Firefox's native one, which zoom resizes, none for an
-  // overlay scrollbar), so it is measured into --chat-scrollbar for the
-  // composer and the transcript navigation pill to centre on the same box (#1991).
+  // overlay scrollbar), so it is measured into --chat-scrollbar: the composer
+  // centres in the same box and the transcript navigation rail sits on its right
+  // edge (#1991).
   // The container has no side padding or border: its border box less its
   // content box is the gutter, fractional where zoom makes it so.
   const chatRootRef = useRef<HTMLDivElement | null>(null);
@@ -1646,6 +1647,79 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
             shows, and the composer's 52px keeps matching it (#1991). The
             minimap itself is the chat's full-height rail below. */}
         {isMobile ? null : <div aria-hidden="true" style={{ width: CHAT_MINIMAP_WIDTH, flexShrink: 0 }} />}
+        <div
+          style={{
+            position: "absolute",
+            top: "50%",
+            right: isMobile ? 4 : `calc(${CHAT_MINIMAP_WIDTH}px + var(--chat-scrollbar, 0px) + ${CHAT_COLUMN_PADDING}px)`,
+            transform: "translateY(-50%)",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            pointerEvents: "none",
+            zIndex: 20,
+          }}
+        >
+          <div className={`chat-transcript-nav${navState.visible && !pendingScrollRestore ? " is-visible" : ""}`}>
+            <div className="chat-transcript-nav-group">
+              <button
+                type="button"
+                className="chat-transcript-nav-button"
+                title={t("chat.jumpToTop")}
+                aria-label={t("chat.jumpToTop")}
+                aria-busy={loadingAllHistory || undefined}
+                onClick={jumpToTop}
+                disabled={!navState.visible || navState.atTop || loadingAllHistory}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M12 20V8M7 12l5-5 5 5M5 4h14" />
+                </svg>
+              </button>
+            </div>
+            <span className="chat-transcript-nav-separator" aria-hidden="true" />
+            <div className="chat-transcript-nav-group">
+              <button
+                type="button"
+                className="chat-transcript-nav-button"
+                title={t("chat.previousUserMessage")}
+                aria-label={t("chat.previousUserMessage")}
+                onClick={() => stepToUserMessage("previous")}
+                disabled={!navState.visible || !navState.canPreviousUser}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M17 11l-5-5-5 5M17 18l-5-5-5 5" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                className="chat-transcript-nav-button"
+                title={t("chat.nextUserMessage")}
+                aria-label={t("chat.nextUserMessage")}
+                onClick={() => stepToUserMessage("next")}
+                disabled={!navState.visible || !navState.canNextUser}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M7 6l5 5 5-5M7 13l5 5 5-5" />
+                </svg>
+              </button>
+            </div>
+            <span className="chat-transcript-nav-separator" aria-hidden="true" />
+            <div className="chat-transcript-nav-group">
+              <button
+                type="button"
+                className="chat-transcript-nav-button"
+                title={t("chat.jumpToBottom")}
+                aria-label={t("chat.jumpToBottom")}
+                onClick={scrollToLatest}
+                disabled={!navState.visible || navState.atBottom}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M12 4v12M7 12l5 5 5-5M5 20h14" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
         </>}
       </div>
 
@@ -1658,79 +1732,6 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
       )}
 
       <div className="relative flex min-h-0 flex-col">
-        {!isEmptyNew && (
-          <div
-            style={{
-              position: "absolute",
-              bottom: "100%",
-              left: 0,
-              // Centred over the transcript's column: the minimap and the scrollbar's gutter stay out.
-              right: `calc(${isMobile ? 0 : CHAT_MINIMAP_WIDTH}px + var(--chat-scrollbar, 0px))`,
-              display: "flex",
-              justifyContent: "center",
-              paddingBottom: 10,
-              pointerEvents: "none",
-              zIndex: 20,
-            }}
-          >
-            <div className={`chat-transcript-nav${navState.visible && !pendingScrollRestore ? " is-visible" : ""}`}>
-              <div className="chat-transcript-nav-group">
-                <button
-                  type="button"
-                  className="chat-transcript-nav-button"
-                  title={t("chat.jumpToTop")}
-                  aria-label={t("chat.jumpToTop")}
-                  aria-busy={loadingAllHistory || undefined}
-                  onClick={jumpToTop}
-                  disabled={!navState.visible || navState.atTop || loadingAllHistory}
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M12 20V8M7 12l5-5 5 5M5 4h14" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  className="chat-transcript-nav-button"
-                  title={t("chat.jumpToBottom")}
-                  aria-label={t("chat.jumpToBottom")}
-                  onClick={scrollToLatest}
-                  disabled={!navState.visible || navState.atBottom}
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M12 4v12M7 12l5 5 5-5M5 20h14" />
-                  </svg>
-                </button>
-              </div>
-              <span className="chat-transcript-nav-separator" aria-hidden="true" />
-              <div className="chat-transcript-nav-group">
-                <button
-                  type="button"
-                  className="chat-transcript-nav-button"
-                  title={t("chat.previousUserMessage")}
-                  aria-label={t("chat.previousUserMessage")}
-                  onClick={() => stepToUserMessage("previous")}
-                  disabled={!navState.visible || !navState.canPreviousUser}
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M17 11l-5-5-5 5M17 18l-5-5-5 5" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  className="chat-transcript-nav-button"
-                  title={t("chat.nextUserMessage")}
-                  aria-label={t("chat.nextUserMessage")}
-                  onClick={() => stepToUserMessage("next")}
-                  disabled={!navState.visible || !navState.canNextUser}
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M7 6l5 5 5-5M7 13l5 5 5-5" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
         {/* The brand (the logo, "Pi Web" and its versions line), then the
             project/worktree row right above the composer, all on the
             composer's left edge (.new-session-brand, .new-session-meta and

@@ -2418,8 +2418,9 @@ pre, code {
 
 .chat-transcript-nav {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
-  height: 32px;
+  width: 32px;
   padding: 0;
   box-sizing: border-box;
   border: 1px solid var(--border);
@@ -2430,7 +2431,7 @@ pre, code {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transform: translateY(4px) scale(0.96);
+  transform: translateX(4px) scale(0.96);
   transition:
     opacity 0.16s ease,
     transform 0.16s ease,
@@ -2459,6 +2460,7 @@ pre, code {
 
 .chat-transcript-nav-group {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
 }
 
@@ -2496,8 +2498,8 @@ pre, code {
 }
 
 .chat-transcript-nav-separator {
-  width: 1px;
-  height: 16px;
+  width: 16px;
+  height: 1px;
   background: var(--border);
   flex-shrink: 0;
 }

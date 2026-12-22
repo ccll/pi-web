@@ -14,7 +14,7 @@ import {
 
 // The chat transcript's scroll: the initial jump to the newest message, the live follow of a
 // streaming reply while the reader is at the tail, the sent prompt anchored at the top while
-// its reply streams, and the navigation pill above the composer. The session hook tells it
+// its reply streams, and the navigation rail on the transcript's right side. The session hook tells it
 // when a prompt was sent (`anchorPrompt`) and when streamed output arrived (`followLiveOutput`);
 // the rest it reads from the transcript's own scroll container.
 
