@@ -32,19 +32,26 @@ function fakeContainer({ scrollHeight = 5000, clientHeight = 800 } = {}) {
   return container;
 }
 
-function setup(t, { deferInitialScroll = false } = {}) {
+function setup(t, { deferInitialScroll = false, containerOptions = {}, anchors = [] } = {}) {
   const frames = [];
   globalThis.requestAnimationFrame = (callback) => frames.push(callback);
   globalThis.cancelAnimationFrame = (id) => { frames[id - 1] = null; };
   t.after(() => { delete globalThis.requestAnimationFrame; delete globalThis.cancelAnimationFrame; });
   const agentRunningRef = { current: false };
-  const props = { messageCount: 0, loading: true, agentRunning: false, agentRunningRef, deferInitialScroll };
+  const props = {
+    messageCount: 0,
+    loading: true,
+    agentRunning: false,
+    agentRunningRef,
+    deferInitialScroll,
+    getUserMessageAnchors: () => anchors,
+  };
   const hook = renderHook(useTranscriptScroll, props);
-  const container = fakeContainer();
+  const container = fakeContainer(containerOptions);
   hook.result.scrollContainerRef.current = container;
   const render = (next) => { Object.assign(props, next); hook.rerender({ ...props }); };
   const runFrames = () => { for (const frame of frames.splice(0)) frame?.(); };
-  return { hook, container, render, runFrames, agentRunningRef };
+  return { hook, container, render, runFrames, agentRunningRef, anchors };
 }
 
 test("the first messages open at the newest one, unless a saved position is restored", (t) => {
@@ -91,7 +98,7 @@ test("streamed output is followed at the tail, and no longer once the reader scr
 
   container.userScrollTo(1000);
   hook.flush();
-  assert.equal(hook.result.showScrollToBottom, true);
+  assert.equal(hook.result.navState.visible, true);
   container.calls.length = 0;
   container.scrollHeight = 6000;
   hook.result.followLiveOutput();
@@ -121,4 +128,90 @@ test("\"scroll to latest\" mid-run follows the reply, though it grew while the s
   hook.result.followLiveOutput();
   runFrames();
   assert.deepEqual(container.calls, [{ top: 6200, behavior: "auto" }]);
+});
+
+test("the navigation stays visible at the bottom and tracks scroll position and user anchors", (t) => {
+  const anchors = [
+    { messageIndex: 0, top: 16 },
+    { messageIndex: 1, top: 1000 },
+    { messageIndex: 2, top: 2000 },
+  ];
+  const { hook, container, render } = setup(t, {
+    containerOptions: { scrollHeight: 3000, clientHeight: 800 },
+    anchors,
+  });
+  render({ loading: false, messageCount: 20 });
+  assert.deepEqual(hook.result.navState, {
+    visible: true,
+    atTop: false,
+    atBottom: true,
+    canPreviousUser: true,
+    canNextUser: false,
+  });
+
+  container.userScrollTo(0);
+  hook.flush();
+  assert.deepEqual(hook.result.navState, {
+    visible: true,
+    atTop: true,
+    atBottom: false,
+    canPreviousUser: false,
+    canNextUser: true,
+  });
+
+  container.userScrollTo(600);
+  hook.flush();
+  assert.deepEqual(hook.result.navState, {
+    visible: true,
+    atTop: false,
+    atBottom: false,
+    canPreviousUser: true,
+    canNextUser: true,
+  });
+
+  container.userScrollTo(2200);
+  hook.flush();
+  assert.deepEqual(hook.result.navState, {
+    visible: true,
+    atTop: false,
+    atBottom: true,
+    canPreviousUser: true,
+    canNextUser: false,
+  });
+});
+
+test("the navigation hides when the transcript does not scroll", (t) => {
+  const { hook, render } = setup(t, { containerOptions: { scrollHeight: 800, clientHeight: 800 } });
+  render({ loading: false, messageCount: 20 });
+  assert.deepEqual(hook.result.navState, {
+    visible: false,
+    atTop: true,
+    atBottom: true,
+    canPreviousUser: false,
+    canNextUser: false,
+  });
+});
+
+test("jumping to the top detaches the live follow while a run is active", (t) => {
+  const { hook, container, render, runFrames, agentRunningRef } = setup(t);
+  render({ loading: false, messageCount: 20 });
+  agentRunningRef.current = true;
+  render({ agentRunning: true });
+  container.calls.length = 0;
+
+  hook.result.followLiveOutput();
+  hook.result.scrollToTop();
+  assert.deepEqual(container.calls, [{ top: 0, behavior: "smooth" }]);
+  runFrames();
+  assert.deepEqual(container.calls, [{ top: 0, behavior: "smooth" }]);
+
+  container.calls.length = 0;
+  container.scrollHeight = 6000;
+  hook.result.followLiveOutput();
+  runFrames();
+  assert.deepEqual(container.calls, []);
+
+  container.userScrollTo(0);
+  hook.flush();
+  assert.equal(hook.result.navState.atTop, true);
 });

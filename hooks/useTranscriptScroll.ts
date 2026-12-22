@@ -5,14 +5,18 @@ import {
   CHAT_SCROLL_REATTACH_TOLERANCE,
   CHAT_SCROLL_TAIL_TOLERANCE,
   getLiveFollowAttached,
-  shouldShowScrollToLatest,
 } from "@/lib/chat-lazy-load";
+import {
+  getTranscriptNavState,
+  type TranscriptNavState,
+  type UserMessageAnchor,
+} from "@/lib/transcript-nav";
 
 // The chat transcript's scroll: the initial jump to the newest message, the live follow of a
 // streaming reply while the reader is at the tail, the sent prompt anchored at the top while
-// its reply streams, and the "scroll to latest" button. The session hook tells it when a prompt
-// was sent (`anchorPrompt`) and when streamed output arrived (`followLiveOutput`); the rest it
-// reads from the transcript's own scroll container.
+// its reply streams, and the navigation pill above the composer. The session hook tells it
+// when a prompt was sent (`anchorPrompt`) and when streamed output arrived (`followLiveOutput`);
+// the rest it reads from the transcript's own scroll container.
 
 export interface UseTranscriptScrollOptions {
   /** How many messages the transcript holds: a change scrolls (to the prompt, or the tail). */
@@ -27,19 +31,24 @@ export interface UseTranscriptScrollOptions {
   agentRunningRef: RefObject<boolean>;
   /** A saved scroll position will be restored: skip the first jump to the newest message. */
   deferInitialScroll: boolean;
+  /** The user-message anchors, measured by ChatWindow in scroll-container content coordinates. */
+  getUserMessageAnchors: () => readonly UserMessageAnchor[];
 }
 
 export interface TranscriptScroll {
   scrollContainerRef: RefObject<HTMLDivElement | null>;
   /** The last user message's row, which a sent prompt is scrolled to the top of the view. */
   lastUserMsgRef: RefObject<HTMLDivElement | null>;
-  showScrollToBottom: boolean;
+  navState: TranscriptNavState;
   /** The sent prompt is held at the top of the view while its reply streams below it. */
   promptAnchorActive: boolean;
   scrollToBottom: (behavior?: ScrollBehavior) => void;
-  /** The "scroll to latest" button: back to the tail, following what streams there from now on. */
+  /** Jump to the top of the transcript, detaching the live follow now. */
+  scrollToTop: () => void;
+  /** The jump-to-bottom button: back to the tail, following what streams there from now on. */
   scrollToLatest: () => void;
-  scrollToMessage: (element: HTMLElement, viewportOffset?: number) => void;
+  refreshNavState: () => void;
+  scrollToMessage: (element: HTMLElement, viewportOffset?: number, behavior?: ScrollBehavior) => void;
   scrollUserMsgToTop: () => void;
   /** A prompt was sent: scroll its message to the top once it renders, and hold it there. */
   anchorPrompt: () => void;
@@ -53,9 +62,12 @@ export function useTranscriptScroll({
   agentRunning,
   agentRunningRef,
   deferInitialScroll,
+  getUserMessageAnchors,
 }: UseTranscriptScrollOptions): TranscriptScroll {
   const [promptAnchorActive, setPromptAnchorActive] = useState(false);
-  const [showScrollToBottom, setShowScrollToBottom] = useState(false);
+  const [navState, setNavState] = useState<TranscriptNavState>(() => getTranscriptNavState(0, 0, 0));
+  const getUserMessageAnchorsRef = useRef(getUserMessageAnchors);
+  getUserMessageAnchorsRef.current = getUserMessageAnchors;
   const initialScrollDoneRef = useRef(deferInitialScroll);
   const lastUserMsgRef = useRef<HTMLDivElement | null>(null);
   const pendingScrollToUserRef = useRef(false);
@@ -63,6 +75,29 @@ export function useTranscriptScroll({
   const previousScrollTopRef = useRef(0);
   const liveFollowFrameRef = useRef<number | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const updateNavState = useCallback((next: TranscriptNavState) => {
+    setNavState((previous) => (
+      previous.visible === next.visible
+      && previous.atTop === next.atTop
+      && previous.atBottom === next.atBottom
+      && previous.canPreviousUser === next.canPreviousUser
+      && previous.canNextUser === next.canNextUser
+        ? previous
+        : next
+    ));
+  }, []);
+
+  const refreshNavState = useCallback(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    updateNavState(getTranscriptNavState(
+      container.scrollTop,
+      container.clientHeight,
+      container.scrollHeight,
+      getUserMessageAnchorsRef.current(),
+    ));
+  }, [updateNavState]);
 
   const cancelLiveFollow = useCallback(() => {
     if (liveFollowFrameRef.current !== null) {
@@ -81,6 +116,18 @@ export function useTranscriptScroll({
     container.scrollTo({ top: container.scrollHeight, behavior });
     previousScrollTopRef.current = container.scrollTop;
   }, []);
+
+  const scrollToTop = useCallback(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    cancelLiveFollow();
+    pendingScrollToUserRef.current = false;
+    isNearBottomRef.current = false;
+    setPromptAnchorActive(false);
+    previousScrollTopRef.current = container.scrollTop;
+    container.scrollTo({ top: 0, behavior: "smooth" });
+    refreshNavState();
+  }, [cancelLiveFollow, refreshNavState]);
 
   const scrollToLatest = useCallback(() => {
     // The reader asked for the tail, so the live follow attaches now, as if they had scrolled
@@ -109,7 +156,7 @@ export function useTranscriptScroll({
     setPromptAnchorActive(true);
   }, []);
 
-  const scrollToMessage = useCallback((element: HTMLElement, viewportOffset = 16) => {
+  const scrollToMessage = useCallback((element: HTMLElement, viewportOffset = 16, behavior: ScrollBehavior = "instant") => {
     const container = scrollContainerRef.current;
     if (!container) return;
     cancelLiveFollow();
@@ -122,10 +169,11 @@ export function useTranscriptScroll({
         - container.getBoundingClientRect().top
         + container.scrollTop
         - viewportOffset,
-      behavior: "instant",
+      behavior,
     });
     previousScrollTopRef.current = container.scrollTop;
-  }, [cancelLiveFollow]);
+    refreshNavState();
+  }, [cancelLiveFollow, refreshNavState]);
 
   const scrollUserMsgToTop = useCallback(() => {
     const container = scrollContainerRef.current;
@@ -159,15 +207,19 @@ export function useTranscriptScroll({
       );
       isNearBottomRef.current = isAttached;
       previousScrollTopRef.current = scrollTop;
-      const shouldShow = shouldShowScrollToLatest(scrollTop, clientHeight, scrollHeight);
-      setShowScrollToBottom((previous) => (previous === shouldShow ? previous : shouldShow));
+      updateNavState(getTranscriptNavState(
+        scrollTop,
+        clientHeight,
+        scrollHeight,
+        getUserMessageAnchorsRef.current(),
+      ));
       if (!wasAttached && isAttached && isAgentRunning) {
         scrollToBottom("auto");
       } else if (!isAttached) {
         cancelLiveFollow();
       }
     }
-  }, [agentRunningRef, cancelLiveFollow, scrollToBottom]);
+  }, [agentRunningRef, cancelLiveFollow, scrollToBottom, updateNavState]);
 
   useEffect(() => {
     const container = scrollContainerRef.current;
@@ -196,7 +248,8 @@ export function useTranscriptScroll({
         scrollToBottom("auto");
       }
     }
-  }, [messageCount, agentRunning, agentRunningRef, scrollToBottom, scrollUserMsgToTop]);
+    refreshNavState();
+  }, [messageCount, agentRunning, agentRunningRef, refreshNavState, scrollToBottom, scrollUserMsgToTop]);
 
   // A follow still waiting for its frame when the chat closes.
   useEffect(() => cancelLiveFollow, [cancelLiveFollow]);
@@ -204,10 +257,12 @@ export function useTranscriptScroll({
   return {
     scrollContainerRef,
     lastUserMsgRef,
-    showScrollToBottom,
+    navState,
     promptAnchorActive,
     scrollToBottom,
+    scrollToTop,
     scrollToLatest,
+    refreshNavState,
     scrollToMessage,
     scrollUserMsgToTop,
     anchorPrompt,

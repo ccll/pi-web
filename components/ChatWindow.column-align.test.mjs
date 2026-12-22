@@ -38,7 +38,7 @@ test("the composer's column centres in the transcript's box, its scrollbar gutte
   assert.equal(Number(padding[2]), constant("CHAT_COLUMN_PADDING") + constant("CHAT_MINIMAP_WIDTH"));
   assert.match(chatInput, /padding: compact \? 0 : "0 16px 8px",/);
 
-  // The scroll-to-bottom button centres over the same column.
+  // The transcript navigation pill centres over the same column.
   assert.match(chatWindow, /right: `calc\(\$\{isMobile \? 0 : CHAT_MINIMAP_WIDTH\}px \+ var\(--chat-scrollbar, 0px\)\)`,\s*display: "flex",\s*justifyContent: "center",/);
 });
 

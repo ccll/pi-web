@@ -58,6 +58,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { phaseLabel } from "@/lib/chat-phase-label";
 import { useAgentSession, type AgentEndInfo, type NewSessionChoices } from "@/hooks/useAgentSession";
 import { useTranscriptScroll, type TranscriptScroll } from "@/hooks/useTranscriptScroll";
+import { findUserMessageStepTarget, USER_MESSAGE_ANCHOR_OFFSET, type UserMessageAnchor, type UserMessageStep } from "@/lib/transcript-nav";
 import type { NoticeItem } from "@/lib/notice-queue";
 import { selectHasStreamingContent, selectIsStreaming, selectStreamingMessage, useStreamingSelector } from "@/hooks/useStreamingSelector";
 import type { StreamingStore } from "@/lib/streaming-message";
@@ -405,26 +406,75 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
     onPromptSent: anchorSentPrompt,
     onStreamOutput: followStreamOutput,
   });
+  // Only whether a reply is streaming and has content yet: the chunks themselves
+  // re-render StreamingReply alone.
+  const isStreaming = useStreamingSelector(streamingStore, selectIsStreaming);
+  const hasStreamingContent = useStreamingSelector(streamingStore, selectHasStreamingContent);
+  const sessionBusy = agentRunning || bashRunning;
+  const isEmptyNew = isNew && messages.length === 0 && !isStreaming && !sessionBusy;
+  const transcriptShown = !loading && !error && !isEmptyNew;
+  // While a run goes, an extension message that opened it anchors its turn before the reply lands.
+  const openTail = agentRunning || isStreaming;
+  const turnAnchors = useMemo(() => getTurnAnchors(messages, { openTail }), [messages, openTail]);
+  const turnRefCount = messages.reduce((count, message, idx) => count + (hasTurnRef(message, turnAnchors[idx]) ? 1 : 0), 0);
+  const messageRefs = useMessageRefs(turnRefCount);
+  const userMessageRefIndices = useMemo(() => {
+    const entries: { messageIndex: number; refIndex: number }[] = [];
+    let refIndex = 0;
+    messages.forEach((message, messageIndex) => {
+      if (!hasTurnRef(message, turnAnchors[messageIndex])) return;
+      if (message.role === "user") entries.push({ messageIndex, refIndex });
+      refIndex += 1;
+    });
+    return entries;
+  }, [messages, turnAnchors]);
+  const messageContentRef = useRef<HTMLDivElement | null>(null);
+  const userMessageAnchorsRef = useRef<UserMessageAnchor[]>([]);
+  const navMeasureThrottleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const measureUserMessageAnchors = useCallback(() => {
+    const container = transcriptScrollRef.current?.scrollContainerRef.current;
+    if (!container) return;
+    const containerTop = container.getBoundingClientRect().top;
+    const anchors: UserMessageAnchor[] = [];
+    for (const { messageIndex, refIndex } of userMessageRefIndices) {
+      const element = messageRefs.current[refIndex];
+      if (!element) continue;
+      anchors.push({
+        messageIndex,
+        top: element.getBoundingClientRect().top - containerTop + container.scrollTop,
+      });
+    }
+    userMessageAnchorsRef.current = anchors;
+  }, [messageRefs, userMessageRefIndices]);
+  const getUserMessageAnchors = useCallback(() => userMessageAnchorsRef.current, []);
   const transcriptScroll = useTranscriptScroll({
     messageCount: messages.length,
     loading,
     agentRunning,
     agentRunningRef,
     deferInitialScroll: Boolean(pendingScrollRestore),
+    getUserMessageAnchors,
   });
   const {
-    scrollContainerRef, lastUserMsgRef, showScrollToBottom, promptAnchorActive,
-    scrollToBottom, scrollToLatest, scrollToMessage, scrollUserMsgToTop,
+    scrollContainerRef, lastUserMsgRef, navState, promptAnchorActive,
+    scrollToBottom, scrollToTop, scrollToLatest, refreshNavState, scrollToMessage, scrollUserMsgToTop,
   } = transcriptScroll;
   useLayoutEffect(() => {
     transcriptScrollRef.current = transcriptScroll;
   });
-  // Only whether a reply is streaming and has content yet: the chunks themselves
-  // re-render StreamingReply alone.
-  const isStreaming = useStreamingSelector(streamingStore, selectIsStreaming);
-  const hasStreamingContent = useStreamingSelector(streamingStore, selectHasStreamingContent);
+  const stepToUserMessage = useCallback((direction: UserMessageStep) => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    measureUserMessageAnchors();
+    const target = findUserMessageStepTarget(userMessageAnchorsRef.current, container.scrollTop, direction);
+    if (target === null) return;
+    const entry = userMessageRefIndices.find((item) => item.messageIndex === target);
+    if (!entry) return;
+    const element = messageRefs.current[entry.refIndex];
+    if (!element) return;
+    scrollToMessage(element, USER_MESSAGE_ANCHOR_OFFSET, "smooth");
+  }, [measureUserMessageAnchors, messageRefs, scrollContainerRef, scrollToMessage, userMessageRefIndices]);
   const getStreamingMessage = useCallback(() => streamingStore.getState().streamingMessage, [streamingStore]);
-  const sessionBusy = agentRunning || bashRunning;
   // An extension's dialog, panel or claimed web card waits on the person. In pi's TUI it holds the
   // keys meanwhile, so Esc is its own (cancel, or a long-lived component's own use) and never
   // reaches the editor's interrupt. Esc outside it here stops nothing; Stop still does.
@@ -522,10 +572,33 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
   // Only render the last N messages initially. When the user scrolls to the
   // top, load another page while keeping the scroll position stable.
   const [visibleCount, setVisibleCount] = useState(VISIBLE_PAGE_SIZE);
+  useLayoutEffect(() => {
+    measureUserMessageAnchors();
+    refreshNavState();
+  }, [messages, turnAnchors, visibleCount, transcriptShown, measureUserMessageAnchors, refreshNavState]);
+  useEffect(() => {
+    const content = messageContentRef.current;
+    if (!content || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (navMeasureThrottleRef.current !== null) return;
+      navMeasureThrottleRef.current = setTimeout(() => {
+        navMeasureThrottleRef.current = null;
+        measureUserMessageAnchors();
+        refreshNavState();
+      }, 150);
+    });
+    observer.observe(content);
+    return () => {
+      observer.disconnect();
+      if (navMeasureThrottleRef.current !== null) {
+        clearTimeout(navMeasureThrottleRef.current);
+        navMeasureThrottleRef.current = null;
+      }
+    };
+  }, [measureUserMessageAnchors, refreshNavState, transcriptShown]);
   // State, not a ref: the sentinel can appear with nothing else changing (a
   // finished turn regrouped into more rows), and must get an observer then.
   const [sentinel, setSentinel] = useState<HTMLDivElement | null>(null);
-  const messageContentRef = useRef<HTMLDivElement | null>(null);
   // The transcript's rows, each a direct child: the scroll position is kept by
   // one of them, and rows far off screen skip layout (useSkipOffscreenRows).
   const transcriptRowsRef = useRef<HTMLElement | null>(null);
@@ -814,10 +887,6 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
 
   const { isDragOver, handleDragEnter, handleDragOver, handleDragLeave, handleDrop } = useDragDrop(onDrop);
 
-  // While a run goes, an extension message that opened it anchors its turn before the reply lands.
-  const openTail = agentRunning || isStreaming;
-  const turnAnchors = useMemo(() => getTurnAnchors(messages, { openTail }), [messages, openTail]);
-  const turnRefCount = messages.reduce((count, message, idx) => count + (hasTurnRef(message, turnAnchors[idx]) ? 1 : 0), 0);
   // Stable Map identity: `messages` doesn't change during streaming updates
   // (the streaming message lives in streamingStore), so memoized MessageViews
   // skip re-rendering on every message_update event. An inline `new Map()`
@@ -845,23 +914,20 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
     }
     return history.reverse();
   }, [messages]);
-  const messageRefs = useMessageRefs(turnRefCount);
   const revealHistoryForMinimap = useCallback(() => {
     setVisibleCount((current) => Math.max(current, messages.length * 2));
   }, [messages.length]);
 
-  const isEmptyNew = isNew && messages.length === 0 && !isStreaming && !sessionBusy;
   useScrollbarVisibility(scrollContainerRef, Boolean(session?.id) || !isEmptyNew);
   // The transcript reserves its scrollbar's room on the right (scrollbar-gutter:
   // stable), so its column centres in a box that much narrower than the
   // composer's. Its width depends on the browser (Chromium's styled 10px, 6px
   // on a coarse pointer, Firefox's native one, which zoom resizes, none for an
   // overlay scrollbar), so it is measured into --chat-scrollbar for the
-  // composer and the scroll-to-bottom button to centre on the same box (#1991).
+  // composer and the transcript navigation pill to centre on the same box (#1991).
   // The container has no side padding or border: its border box less its
   // content box is the gutter, fractional where zoom makes it so.
   const chatRootRef = useRef<HTMLDivElement | null>(null);
-  const transcriptShown = !loading && !error && !isEmptyNew;
   const showsMinimapRail = !isMobile && !isEmptyNew;
   useLayoutEffect(() => {
     const root = chatRootRef.current;
@@ -1491,17 +1557,61 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
               zIndex: 20,
             }}
           >
-            <button
-              type="button"
-              className={`chat-scroll-to-bottom${showScrollToBottom && !pendingScrollRestore ? " is-visible" : ""}`}
-              title={t("chat.scrollToLatest")}
-              aria-label={t("chat.scrollToLatest")}
-              onClick={scrollToLatest}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12 5v14M5 12l7 7 7-7" />
-              </svg>
-            </button>
+            <div className={`chat-transcript-nav${navState.visible && !pendingScrollRestore ? " is-visible" : ""}`}>
+              <div className="chat-transcript-nav-group">
+                <button
+                  type="button"
+                  className="chat-transcript-nav-button"
+                  title={t("chat.jumpToTop")}
+                  aria-label={t("chat.jumpToTop")}
+                  onClick={scrollToTop}
+                  disabled={!navState.visible || navState.atTop}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 20V8M7 12l5-5 5 5M5 4h14" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  className="chat-transcript-nav-button"
+                  title={t("chat.jumpToBottom")}
+                  aria-label={t("chat.jumpToBottom")}
+                  onClick={scrollToLatest}
+                  disabled={!navState.visible || navState.atBottom}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 4v12M7 12l5 5 5-5M5 20h14" />
+                  </svg>
+                </button>
+              </div>
+              <span className="chat-transcript-nav-separator" aria-hidden="true" />
+              <div className="chat-transcript-nav-group">
+                <button
+                  type="button"
+                  className="chat-transcript-nav-button"
+                  title={t("chat.previousUserMessage")}
+                  aria-label={t("chat.previousUserMessage")}
+                  onClick={() => stepToUserMessage("previous")}
+                  disabled={!navState.visible || !navState.canPreviousUser}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M17 11l-5-5-5 5M17 18l-5-5-5 5" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  className="chat-transcript-nav-button"
+                  title={t("chat.nextUserMessage")}
+                  aria-label={t("chat.nextUserMessage")}
+                  onClick={() => stepToUserMessage("next")}
+                  disabled={!navState.visible || !navState.canNextUser}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M7 6l5 5 5-5M7 13l5 5 5-5" />
+                  </svg>
+                </button>
+              </div>
+            </div>
           </div>
         )}
         {/* The brand (the logo, "Pi Web" and its versions line), then the
