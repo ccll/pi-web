@@ -398,7 +398,7 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
     handleRecallQueue,
     handleBuiltinSlashCommand,
     handleToolPresetChange, handleThinkingLevelChange, handleSetDefaultModel, handleSetDefaultThinkingLevel, loadSlashCommands, requestArgumentCompletions, loadAllModels,
-    loadContext, activeLeafId,
+    loadContext, loadAllContext, activeLeafId,
   } = useAgentSession({
     session, sessionRunning, newSessionCwd, newSessionDraftKey, initialNewSessionChoices, onNewSessionChoicesChange, onAgentEnd: wrappedOnAgentEnd, onSessionEnded, onToolEnd, onAttentionNeeded, onSessionCreated, onSessionForked, onSideSession,
     modelsRefreshKey, chatInputRef, onSessionStatsPanelOpen, onOpenSettings, t,
@@ -457,7 +457,7 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
   });
   const {
     scrollContainerRef, lastUserMsgRef, navState, promptAnchorActive,
-    scrollToBottom, scrollToTop, scrollToLatest, refreshNavState, scrollToMessage, scrollUserMsgToTop,
+    scrollToBottom, detachLiveFollow, scrollToTop, scrollToLatest, refreshNavState, scrollToMessage, scrollUserMsgToTop,
   } = transcriptScroll;
   useLayoutEffect(() => {
     transcriptScrollRef.current = transcriptScroll;
@@ -576,6 +576,11 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
   // Only render the last N messages initially. When the user scrolls to the
   // top, load another page while keeping the scroll position stable.
   const [visibleCount, setVisibleCount] = useState(VISIBLE_PAGE_SIZE);
+  const renderedCountRef = useRef(0);
+  const [loadingAllHistory, setLoadingAllHistory] = useState(false);
+  const loadingAllHistoryRef = useRef(false);
+  const jumpControllerRef = useRef<AbortController | null>(null);
+  const [pendingTopJump, setPendingTopJump] = useState<{ oldestEntryId: string | null; hasMore: boolean } | null>(null);
   useLayoutEffect(() => {
     measureUserMessageAnchors();
     refreshNavState();
@@ -630,6 +635,111 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
   useEffect(() => {
     forgetRequestedCursor(requestedCursorRef, historyCursor);
   }, [historyCursor]);
+
+  // Jump to the top of the earliest message: load every remaining history page
+  // atomically first, then scroll once the transcript holds all of it.
+  const jumpToTop = useCallback(() => {
+    if (loadingAllHistoryRef.current) return;
+    if (!hasEarlierMessages) {
+      const rendered = renderedCountRef.current;
+      if (visibleCount < rendered) {
+        setVisibleCount((current) => Math.max(current, rendered));
+        setPendingTopJump({ oldestEntryId: historyCursor, hasMore: false });
+      } else {
+        scrollToTop();
+      }
+      return;
+    }
+    const sid = session?.id;
+    if (!sid || !historyCursor) {
+      scrollToTop();
+      return;
+    }
+    const askedCursor = historyCursor;
+    const existingLoad = loadingOlderRef.current;
+    loadingAllHistoryRef.current = true;
+    setLoadingAllHistory(true);
+    detachLiveFollow();
+    jumpControllerRef.current?.abort();
+    const controller = new AbortController();
+    jumpControllerRef.current = controller;
+    requestedCursorRef.current = askedCursor;
+    let ownsCursorGuard = !existingLoad;
+    const run = async () => {
+      // Let a sentinel/restore page already in flight land before reading the
+      // latest cursor, so two loads never ask for the same page.
+      if (existingLoad) {
+        while (
+          !controller.signal.aborted
+          && (
+            loadingOlderRef.current
+            || (requestedCursorRef.current === askedCursor && searchHistoryRef.current.historyCursor === askedCursor)
+          )
+        ) {
+          await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        }
+      }
+      if (controller.signal.aborted || sessionIdRef.current !== sid) {
+        if (ownsCursorGuard && requestedCursorRef.current === askedCursor) requestedCursorRef.current = null;
+        loadingAllHistoryRef.current = false;
+        setLoadingAllHistory(false);
+        setPendingTopJump(null);
+        if (jumpControllerRef.current === controller) jumpControllerRef.current = null;
+        return;
+      }
+      const latest = searchHistoryRef.current;
+      if (!latest.hasEarlierMessages) {
+        setPendingTopJump({ oldestEntryId: latest.historyCursor, hasMore: false });
+        return;
+      }
+      if (!latest.historyCursor) {
+        loadingAllHistoryRef.current = false;
+        setLoadingAllHistory(false);
+        if (jumpControllerRef.current === controller) jumpControllerRef.current = null;
+        scrollToTop();
+        return;
+      }
+      const cursor = latest.historyCursor;
+      requestedCursorRef.current = cursor;
+      ownsCursorGuard = true;
+      loadingOlderRef.current = true;
+      const result = await loadAllContext(sid, activeLeafId, cursor, { signal: controller.signal });
+      loadingOlderRef.current = false;
+      if (result && !controller.signal.aborted && sessionIdRef.current === sid) {
+        setPendingTopJump({ oldestEntryId: result.oldestEntryId, hasMore: result.hasMore });
+        return;
+      }
+      if (ownsCursorGuard && requestedCursorRef.current === cursor) requestedCursorRef.current = null;
+      loadingAllHistoryRef.current = false;
+      setLoadingAllHistory(false);
+      if (jumpControllerRef.current === controller) jumpControllerRef.current = null;
+      if (!controller.signal.aborted) scrollToTop();
+    };
+    void run();
+  }, [activeLeafId, detachLiveFollow, hasEarlierMessages, historyCursor, loadAllContext, scrollToTop, session?.id, sessionIdRef, visibleCount]);
+
+  useEffect(() => () => {
+    jumpControllerRef.current?.abort();
+    jumpControllerRef.current = null;
+    loadingAllHistoryRef.current = false;
+    setLoadingAllHistory(false);
+    setPendingTopJump(null);
+  }, [session?.id, activeLeafId]);
+
+  useLayoutEffect(() => {
+    if (!pendingTopJump) return;
+    if (historyCursor !== pendingTopJump.oldestEntryId || hasEarlierMessages !== pendingTopJump.hasMore) return;
+    const rendered = renderedCountRef.current;
+    if (visibleCount < rendered) {
+      setVisibleCount((current) => Math.max(current, rendered));
+      return;
+    }
+    setPendingTopJump(null);
+    loadingAllHistoryRef.current = false;
+    setLoadingAllHistory(false);
+    jumpControllerRef.current = null;
+    scrollToTop();
+  }, [pendingTopJump, historyCursor, hasEarlierMessages, visibleCount, scrollToTop]);
 
   useLayoutEffect(() => {
     const sessionId = session?.id;
@@ -1465,6 +1575,7 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
                 }
                 idx = endIdx;
               }
+              renderedCountRef.current = rendered.length;
               const { startIndex } = getVisibleRenderWindow(rendered.length, visibleCount);
               const hasMore = startIndex > 0 || hasEarlierMessages;
               return (
@@ -1569,8 +1680,9 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
                   className="chat-transcript-nav-button"
                   title={t("chat.jumpToTop")}
                   aria-label={t("chat.jumpToTop")}
-                  onClick={scrollToTop}
-                  disabled={!navState.visible || navState.atTop}
+                  aria-busy={loadingAllHistory || undefined}
+                  onClick={jumpToTop}
+                  disabled={!navState.visible || navState.atTop || loadingAllHistory}
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M12 20V8M7 12l5-5 5 5M5 4h14" />

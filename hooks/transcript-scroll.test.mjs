@@ -192,6 +192,32 @@ test("the navigation hides when the transcript does not scroll", (t) => {
   });
 });
 
+test("detaching the live follow clears the prompt anchor without scrolling", (t) => {
+  const { hook, container, render, runFrames, agentRunningRef } = setup(t);
+  render({ loading: false, messageCount: 20 });
+  container.calls.length = 0;
+  hook.result.lastUserMsgRef.current = { getBoundingClientRect: () => ({ top: -1000 }) };
+
+  agentRunningRef.current = true;
+  hook.result.anchorPrompt();
+  render({ messageCount: 21, agentRunning: true });
+  assert.equal(hook.result.promptAnchorActive, true);
+  container.calls.length = 0;
+
+  hook.result.followLiveOutput();
+  hook.result.detachLiveFollow();
+  hook.flush();
+  assert.equal(hook.result.promptAnchorActive, false);
+  assert.deepEqual(container.calls, []);
+  runFrames();
+  assert.deepEqual(container.calls, []);
+
+  container.scrollHeight = 6000;
+  hook.result.followLiveOutput();
+  runFrames();
+  assert.deepEqual(container.calls, []);
+});
+
 test("jumping to the top detaches the live follow while a run is active", (t) => {
   const { hook, container, render, runFrames, agentRunningRef } = setup(t);
   render({ loading: false, messageCount: 20 });

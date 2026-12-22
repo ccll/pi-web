@@ -132,6 +132,26 @@ function normalizeQueuedMessages(q?: { steering?: string[]; followUp?: string[] 
   return { steering: q?.steering ?? [], followUp: q?.followUp ?? [] };
 }
 
+// The route clamps `tail` to 1000; loading all history asks for its largest page.
+const CONTEXT_PAGE_MAX_TAIL = 1000;
+
+async function fetchContextPage(
+  sid: string,
+  leafId: string | null,
+  before?: string | null,
+  options?: { tail?: number; signal?: AbortSignal },
+): Promise<SessionData["context"]> {
+  const params = new URLSearchParams({ deferThinking: "1", deferMedia: "1" });
+  if (leafId) params.set("leafId", leafId);
+  if (before) params.set("before", before);
+  if (options?.tail) params.set("tail", String(options.tail));
+  const url = `/api/sessions/${encodeURIComponent(sid)}/context?${params}`;
+  const res = await fetch(url, { signal: options?.signal });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const d = await res.json() as { context: SessionData["context"] };
+  return d.context;
+}
+
 export type AgentPhase =
   | { kind: "waiting_model" }
   | { kind: "running_command" }
@@ -832,58 +852,107 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   }, [applyExtensionDisplays, applyLiveUsage, applySessionRead, closeEvents, maintainEventsConnected, setToolPresetState, syncLiveModel]);
   loadSessionRef.current = loadSession;
 
-  const loadContext = useCallback(async (sid: string, leafId: string | null, before?: string | null, options?: { tail?: number; signal?: AbortSignal }) => {
-    try {
-      const params = new URLSearchParams({ deferThinking: "1", deferMedia: "1" });
-      if (leafId) params.set("leafId", leafId);
-      // Page upward: ask the server for the `tail` ancestors preceding `before`,
-      // then prepend them. Omitting `before` fetches the most-recent `tail`.
-      if (before) params.set("before", before);
-      if (options?.tail) params.set("tail", String(options.tail));
-      const url = `/api/sessions/${encodeURIComponent(sid)}/context?${params}`;
-      const res = await fetch(url, { signal: options?.signal });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const d = await res.json() as { context: SessionData["context"] };
-      if (sessionIdRef.current !== sid || options?.signal?.aborted || !sessionHookMountedRef.current) return;
-      setHistoryCursor(d.context.oldestEntryId);
-      setHasEarlierMessages(d.context.hasMore);
-      setEarlierTurnCount(d.context.turnsBefore ?? 0);
+  // Applies context pages newest-first (the order they were fetched). Prepending
+  // puts the oldest page at the front, keeping the window chronological.
+  const applyContextPages = useCallback((
+    sid: string,
+    pagesNewestFirst: readonly SessionData["context"][],
+    prepend: boolean,
+    hasEarlierOverride?: boolean,
+  ) => {
+    const oldestPage = pagesNewestFirst[pagesNewestFirst.length - 1];
+    const hasEarlier = hasEarlierOverride ?? oldestPage.hasMore;
+    setHistoryCursor(oldestPage.oldestEntryId);
+    setHasEarlierMessages(hasEarlier);
+    setEarlierTurnCount(oldestPage.turnsBefore ?? 0);
+    if (!prepend) {
       setData((prev) => {
         if (!prev || prev.sessionId !== sid) return prev;
-        const context = before ? {
-          ...prev.context,
-          messages: [...d.context.messages, ...prev.context.messages],
-          entryIds: [...d.context.entryIds, ...prev.context.entryIds],
-          oldestEntryId: d.context.oldestEntryId,
-          hasMore: d.context.hasMore,
-          turnsBefore: d.context.turnsBefore,
-        } : d.context;
-        return { ...prev, context };
+        return { ...prev, context: oldestPage };
       });
-      if (before) {
-        // Older page: prepend so scroll position stays anchored.
-        setMessages((prev) => [...d.context.messages, ...prev]);
-        setEntryIds((prev) => [...d.context.entryIds, ...prev]);
-        // Record the paged-in ids in the cached view so the unmount check
-        // (`snapshotCoversLoadedEntries`) keeps the wider window instead of
-        // dropping the snapshot.
-        const addedEntryIds = d.context.entryIds ?? [];
-        const snapshot = getSessionViewSnapshot(sid);
-        if (snapshot && addedEntryIds.length > 0) {
-          setSessionViewSnapshot({
-            ...snapshot,
-            loadedEntryIds: [...addedEntryIds, ...snapshot.loadedEntryIds],
-          });
-        }
-      } else {
-        setMessages(d.context.messages);
-        setEntryIds(d.context.entryIds ?? []);
-      }
-      return d.context;
+      setMessages(oldestPage.messages);
+      setEntryIds(oldestPage.entryIds ?? []);
+      return;
+    }
+    const oldestFirst = pagesNewestFirst.slice().reverse();
+    const addedMessages = oldestFirst.flatMap((page) => page.messages);
+    const addedEntryIds = oldestFirst.flatMap((page) => page.entryIds ?? []);
+    setData((prev) => {
+      if (!prev || prev.sessionId !== sid) return prev;
+      const context = {
+        ...prev.context,
+        messages: [...addedMessages, ...prev.context.messages],
+        entryIds: [...addedEntryIds, ...prev.context.entryIds],
+        oldestEntryId: oldestPage.oldestEntryId,
+        hasMore: hasEarlier,
+        turnsBefore: oldestPage.turnsBefore,
+      };
+      return { ...prev, context };
+    });
+    setMessages((prev) => [...addedMessages, ...prev]);
+    setEntryIds((prev) => [...addedEntryIds, ...prev]);
+    // Record the paged-in ids in the cached view so the unmount check
+    // (`snapshotCoversLoadedEntries`) keeps the wider window instead of
+    // dropping the snapshot.
+    const snapshot = getSessionViewSnapshot(sid);
+    if (snapshot && addedEntryIds.length > 0) {
+      setSessionViewSnapshot({
+        ...snapshot,
+        loadedEntryIds: [...addedEntryIds, ...snapshot.loadedEntryIds],
+      });
+    }
+  }, []);
+
+  const loadContext = useCallback(async (sid: string, leafId: string | null, before?: string | null, options?: { tail?: number; signal?: AbortSignal }) => {
+    try {
+      // Page upward: ask the server for the `tail` ancestors preceding `before`,
+      // then prepend them. Omitting `before` fetches the most-recent `tail`.
+      const context = await fetchContextPage(sid, leafId, before, options);
+      if (sessionIdRef.current !== sid || options?.signal?.aborted || !sessionHookMountedRef.current) return;
+      applyContextPages(sid, [context], Boolean(before));
+      return context;
     } catch (e) {
       if (!options?.signal?.aborted) console.error("Failed to load context:", e);
     }
-  }, []);
+  }, [applyContextPages]);
+
+  // Pages all the way to the start of the branch before applying anything: a
+  // failed or aborted read leaves the transcript as it was, so a jump to top
+  // never lands on a half-loaded window.
+  const loadAllContext = useCallback(async (
+    sid: string,
+    leafId: string | null,
+    before: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<{ oldestEntryId: string | null; hasMore: boolean } | undefined> => {
+    if (!before) return;
+    try {
+      const pages: SessionData["context"][] = [];
+      let cursor: string | null = before;
+      let hasMore = true;
+      while (hasMore && cursor) {
+        const context = await fetchContextPage(sid, leafId, cursor, {
+          tail: CONTEXT_PAGE_MAX_TAIL,
+          signal: options?.signal,
+        });
+        if (sessionIdRef.current !== sid || options?.signal?.aborted || !sessionHookMountedRef.current) return;
+        pages.push(context);
+        const nextCursor = context.oldestEntryId;
+        if (!nextCursor || nextCursor === cursor) {
+          hasMore = false;
+          break;
+        }
+        cursor = nextCursor;
+        hasMore = context.hasMore;
+      }
+      const oldestPage = pages[pages.length - 1];
+      applyContextPages(sid, pages, true, hasMore);
+      return { oldestEntryId: oldestPage.oldestEntryId, hasMore };
+    } catch (e) {
+      if (!options?.signal?.aborted) console.error("Failed to load all context:", e);
+      return undefined;
+    }
+  }, [applyContextPages]);
 
   const loadTools = useCallback(async (sid: string) => {
     try {
@@ -2697,7 +2766,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     cancelEdit: editEntryId ? cancelEdit : undefined,
     addNotice,
     setNoticePaused,
-    handleToolPresetChange, handleThinkingLevelChange, handleSetDefaultModel, handleSetDefaultThinkingLevel, loadTools, loadSlashCommands, requestArgumentCompletions, loadAllModels, setActiveLeafId, setData, setMessages, loadContext,
+    handleToolPresetChange, handleThinkingLevelChange, handleSetDefaultModel, handleSetDefaultThinkingLevel, loadTools, loadSlashCommands, requestArgumentCompletions, loadAllModels, setActiveLeafId, setData, setMessages, loadContext, loadAllContext,
     dispatch, setAgentRunning, setForkingEntryId,
     bashRunning, pendingBash,
     // Subscriptions

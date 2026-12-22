@@ -43,6 +43,8 @@ export interface TranscriptScroll {
   /** The sent prompt is held at the top of the view while its reply streams below it. */
   promptAnchorActive: boolean;
   scrollToBottom: (behavior?: ScrollBehavior) => void;
+  /** Stop the live follow and the prompt anchor without scrolling. */
+  detachLiveFollow: () => void;
   /** Jump to the top of the transcript, detaching the live follow now. */
   scrollToTop: () => void;
   /** The jump-to-bottom button: back to the tail, following what streams there from now on. */
@@ -117,17 +119,21 @@ export function useTranscriptScroll({
     previousScrollTopRef.current = container.scrollTop;
   }, []);
 
-  const scrollToTop = useCallback(() => {
-    const container = scrollContainerRef.current;
-    if (!container) return;
+  const detachLiveFollow = useCallback(() => {
     cancelLiveFollow();
     pendingScrollToUserRef.current = false;
     isNearBottomRef.current = false;
     setPromptAnchorActive(false);
+  }, [cancelLiveFollow]);
+
+  const scrollToTop = useCallback(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    detachLiveFollow();
     previousScrollTopRef.current = container.scrollTop;
     container.scrollTo({ top: 0, behavior: "smooth" });
     refreshNavState();
-  }, [cancelLiveFollow, refreshNavState]);
+  }, [detachLiveFollow, refreshNavState]);
 
   const scrollToLatest = useCallback(() => {
     // The reader asked for the tail, so the live follow attaches now, as if they had scrolled
@@ -260,6 +266,7 @@ export function useTranscriptScroll({
     navState,
     promptAnchorActive,
     scrollToBottom,
+    detachLiveFollow,
     scrollToTop,
     scrollToLatest,
     refreshNavState,
