@@ -29,6 +29,20 @@ export function findUserMessageStepTarget(
   return best?.messageIndex ?? null;
 }
 
+export type UserMessageStepTarget =
+  | { kind: "message"; messageIndex: number }
+  | { kind: "bottom" };
+
+export function resolveUserMessageStepTarget(
+  anchors: readonly UserMessageAnchor[],
+  scrollTop: number,
+  direction: UserMessageStep,
+): UserMessageStepTarget | null {
+  const messageIndex = findUserMessageStepTarget(anchors, scrollTop, direction);
+  if (messageIndex !== null) return { kind: "message", messageIndex };
+  return direction === "next" ? { kind: "bottom" } : null;
+}
+
 export interface TranscriptNavState {
   visible: boolean;
   atTop: boolean;
@@ -51,6 +65,6 @@ export function getTranscriptNavState(
     atTop,
     atBottom,
     canPreviousUser: !atTop && findUserMessageStepTarget(anchors, scrollTop, "previous") !== null,
-    canNextUser: !atBottom && findUserMessageStepTarget(anchors, scrollTop, "next") !== null,
+    canNextUser: !atBottom,
   };
 }

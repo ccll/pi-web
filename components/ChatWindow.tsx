@@ -58,7 +58,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { phaseLabel } from "@/lib/chat-phase-label";
 import { useAgentSession, type AgentEndInfo, type NewSessionChoices } from "@/hooks/useAgentSession";
 import { useTranscriptScroll, type TranscriptScroll } from "@/hooks/useTranscriptScroll";
-import { findUserMessageStepTarget, USER_MESSAGE_ANCHOR_OFFSET, type UserMessageAnchor, type UserMessageStep } from "@/lib/transcript-nav";
+import { resolveUserMessageStepTarget, USER_MESSAGE_ANCHOR_OFFSET, type UserMessageAnchor, type UserMessageStep } from "@/lib/transcript-nav";
 import type { NoticeItem } from "@/lib/notice-queue";
 import { selectHasStreamingContent, selectIsStreaming, selectStreamingMessage, useStreamingSelector } from "@/hooks/useStreamingSelector";
 import type { StreamingStore } from "@/lib/streaming-message";
@@ -466,14 +466,18 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
     const container = scrollContainerRef.current;
     if (!container) return;
     measureUserMessageAnchors();
-    const target = findUserMessageStepTarget(userMessageAnchorsRef.current, container.scrollTop, direction);
+    const target = resolveUserMessageStepTarget(userMessageAnchorsRef.current, container.scrollTop, direction);
     if (target === null) return;
-    const entry = userMessageRefIndices.find((item) => item.messageIndex === target);
+    if (target.kind === "bottom") {
+      scrollToLatest();
+      return;
+    }
+    const entry = userMessageRefIndices.find((item) => item.messageIndex === target.messageIndex);
     if (!entry) return;
     const element = messageRefs.current[entry.refIndex];
     if (!element) return;
     scrollToMessage(element, USER_MESSAGE_ANCHOR_OFFSET, "smooth");
-  }, [measureUserMessageAnchors, messageRefs, scrollContainerRef, scrollToMessage, userMessageRefIndices]);
+  }, [measureUserMessageAnchors, messageRefs, scrollContainerRef, scrollToLatest, scrollToMessage, userMessageRefIndices]);
   const getStreamingMessage = useCallback(() => streamingStore.getState().streamingMessage, [streamingStore]);
   // An extension's dialog, panel or claimed web card waits on the person. In pi's TUI it holds the
   // keys meanwhile, so Esc is its own (cancel, or a long-lived component's own use) and never
