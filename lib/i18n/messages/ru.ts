@@ -279,6 +279,7 @@ export const ruLocale: LocalePlugin = {
     "session.cacheWrite": "Запись кэша",
     "session.cost": "Стоимость",
     "session.context": "Контекст",
+    "session.compactions": "Сжатия",
     "session.cacheHitRate": "Средний процент попаданий кэша",
     "session.copy": "Копировать {value}",
     "session.copied": "Скопировано",

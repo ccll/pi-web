@@ -841,6 +841,7 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
       sessionStats.toolCalls,
       sessionStats.toolResults,
       sessionStats.totalMessages,
+      sessionStats.compactions ?? 0,
       sessionStats.tokens.input,
       sessionStats.tokens.output,
       sessionStats.tokens.cacheRead,

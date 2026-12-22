@@ -2365,6 +2365,7 @@ export function AppShell() {
     const tokens = sessionStats?.tokens;
     const cost = sessionStats?.cost ?? 0;
     const costText = formatCostShort(cost);
+    const compactions = sessionStats?.compactions ?? 0;
 
     let contextColor = "var(--text-muted)";
     let desktopContextText: string | null = null;
@@ -2391,12 +2392,16 @@ export function AppShell() {
       const percent = contextUsage.percent;
       tooltipParts.push(`${translate("session.context")}: ${percent !== null ? `${percent.toFixed(1)}%` : "?"} / ${contextUsage.contextWindow.toLocaleString(locale)}`);
     }
+    if (sessionStats) {
+      tooltipParts.push(`${translate("session.compactions")}: ${compactions.toLocaleString(locale)}`);
+    }
     const tooltip = tooltipParts.join("  |  ");
     const covered = mobile && isNarrowMobile && mobileToolbarMoreOpen;
     const hasMobileValues = Boolean(
       (tokens && (tokens.input > 0 || tokens.output > 0))
       || costText
-      || mobileContextText,
+      || mobileContextText
+      || compactions > 0,
     );
 
     return (
@@ -2466,6 +2471,12 @@ export function AppShell() {
                 {mobileContextText}
               </span>
             )}
+            {compactions > 0 && (
+              <span className="mobile-session-stat-compaction" data-session-compactions={String(compactions)} style={{ display: "flex", alignItems: "center", gap: 2, flexShrink: 0 }}>
+                <span aria-hidden="true">⤓</span>
+                {compactions.toLocaleString(locale)}
+              </span>
+            )}
             {!hasMobileValues && showChat && (
               <span style={{ overflow: "hidden", textOverflow: "ellipsis", color: "var(--text-dim)" }}>
                 {translate("session.title")}
@@ -2509,6 +2520,12 @@ export function AppShell() {
                   <path d="M1 9 L1 5 Q1 1 5 1 Q9 1 9 5 L9 9" /><line x1="1" y1="9" x2="9" y2="9" />
                 </svg>
                 {desktopContextText}
+              </span>
+            )}
+            {compactions > 0 && (
+              <span data-session-compactions={String(compactions)} style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                <span aria-hidden="true">⤓</span>
+                {compactions.toLocaleString(locale)}
               </span>
             )}
           </>

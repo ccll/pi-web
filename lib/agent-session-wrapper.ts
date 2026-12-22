@@ -48,6 +48,7 @@ import { collectLiveAssistantNotices, readNoticeSettings, shownNotices, withSess
 import { readSessionToolSelection } from "./session-tool-selection";
 import { ExtensionUiHost } from "./extension-ui-host";
 import { recordSessionClosed } from "./rpc-session-lifecycle";
+import { countCompactions } from "./session-stats";
 
 // AgentSessionWrapper: one pi AgentSession as pi-web runs it (commands, events,
 // extension UI, idle shutdown). lib/rpc-manager.ts keeps the registry of live
@@ -1636,6 +1637,7 @@ export class AgentSessionWrapper {
       case "get_session_stats": {
         return {
           ...this.inner.getSessionStats(),
+          compactions: countCompactions(this.inner.sessionManager.getEntries()),
           sessionName: this.inner.sessionManager.getSessionName(),
         };
       }

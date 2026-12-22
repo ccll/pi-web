@@ -279,6 +279,7 @@ export const zhTWLocale: LocalePlugin = {
     "session.cacheWrite": "快取寫入",
     "session.cost": "費用",
     "session.context": "上下文",
+    "session.compactions": "壓縮次數",
     "session.cacheHitRate": "平均快取命中率",
     "session.copy": "複製{value}",
     "session.copied": "已複製",

@@ -56,6 +56,8 @@ export interface SessionStatsInfo {
   toolCalls: number;
   toolResults: number;
   totalMessages: number;
+  /** Compaction entries in the session file; the SDK's getSessionStats() omits it and pi-web's wrapper adds it. */
+  compactions?: number;
   tokens: {
     input: number;
     output: number;

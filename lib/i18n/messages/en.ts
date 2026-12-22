@@ -279,6 +279,7 @@ export const enMessages = {
   "session.cacheWrite": "Cache Write",
   "session.cost": "Cost",
   "session.context": "Context",
+  "session.compactions": "Compactions",
   "session.cacheHitRate": "Avg cache hit rate",
   "session.copy": "Copy {value}",
   "session.copied": "Copied",

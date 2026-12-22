@@ -89,6 +89,11 @@
     display: none !important;
   }
 }
+@container (max-width: 104px) {
+  .mobile-session-stat-compaction {
+    display: none !important;
+  }
+}
 @container (max-width: 88px) {
   .mobile-session-stat-cost {
     display: none !important;

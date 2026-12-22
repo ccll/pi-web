@@ -279,6 +279,7 @@ export const koLocale: LocalePlugin = {
     "session.cacheWrite": "캐시 쓰기",
     "session.cost": "비용",
     "session.context": "컨텍스트",
+    "session.compactions": "압축 횟수",
     "session.cacheHitRate": "평균 캐시 히트율",
     "session.copy": "{value} 복사",
     "session.copied": "복사됨",

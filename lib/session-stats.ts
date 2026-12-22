@@ -6,6 +6,7 @@ export interface SessionFileStats {
   toolCalls: number;
   toolResults: number;
   totalMessages: number;
+  compactions: number;
   tokens: {
     input: number;
     output: number;
@@ -38,6 +39,7 @@ function emptyStats(): SessionFileStats {
     toolCalls: 0,
     toolResults: 0,
     totalMessages: 0,
+    compactions: 0,
     tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
     cost: 0,
   };
@@ -108,9 +110,19 @@ export function mergeSessionStats(
     toolCalls: fileStats.toolCalls + delta(current.toolCalls, loaded.toolCalls),
     toolResults: fileStats.toolResults + delta(current.toolResults, loaded.toolResults),
     totalMessages: fileStats.totalMessages + delta(current.totalMessages, loaded.totalMessages),
+    compactions: fileStats.compactions ?? 0,
     tokens,
     cost: fileStats.cost + delta(current.cost, loaded.cost),
   };
+}
+
+/** Compaction entries among `entries`; branch summaries are not compactions. */
+export function countCompactions(entries: readonly SessionEntry[]): number {
+  let compactions = 0;
+  for (const entry of entries) {
+    if (entry.type === "compaction") compactions += 1;
+  }
+  return compactions;
 }
 
 /**
@@ -128,6 +140,7 @@ export function mergeSessionStats(
  */
 export function computeSessionStats(entries: readonly SessionEntry[]): SessionFileStats {
   const stats = emptyStats();
+  stats.compactions = countCompactions(entries);
 
   for (const entry of entries) {
     if (entry.type === "compaction" || entry.type === "branch_summary" || entry.type === "usage") {
