@@ -2473,9 +2473,11 @@ export function AppShell() {
             )}
             {sessionStats && (
               <span className="mobile-session-stat-compaction" data-session-compactions={String(compactions)} style={{ display: "flex", alignItems: "center", gap: 2, flexShrink: 0 }}>
-                <svg width={12} height={12} viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
-                  <path d="M2 2.6 5.4 6 2 9.4Z" />
-                  <path d="M10 2.6 6.6 6 10 9.4Z" />
+                <svg width={13} height={13} viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth={1.3} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M1.4 7h4" />
+                  <polyline points="3.4 5 5.4 7 3.4 9" />
+                  <path d="M12.6 7h-4" />
+                  <polyline points="10.6 5 8.6 7 10.6 9" />
                 </svg>
                 {compactions.toLocaleString(locale)}
               </span>
@@ -2527,9 +2529,11 @@ export function AppShell() {
             )}
             {sessionStats && (
               <span data-session-compactions={String(compactions)} style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                <svg width={12} height={12} viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
-                  <path d="M2 2.6 5.4 6 2 9.4Z" />
-                  <path d="M10 2.6 6.6 6 10 9.4Z" />
+                <svg width={13} height={13} viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth={1.3} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M1.4 7h4" />
+                  <polyline points="3.4 5 5.4 7 3.4 9" />
+                  <path d="M12.6 7h-4" />
+                  <polyline points="10.6 5 8.6 7 10.6 9" />
                 </svg>
                 {compactions.toLocaleString(locale)}
               </span>
