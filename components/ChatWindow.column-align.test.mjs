@@ -48,7 +48,7 @@ test("the composer's column centres in the transcript's box, its scrollbar gutte
   assert.ok(rowStart >= 0 && spacerStart > rowStart && navStart > spacerStart && composerStart > navStart, "the navigation rail lives in the transcript row, after the minimap spacer");
   assert.match(
     chatWindow.slice(spacerStart, composerStart),
-    /position: "absolute",\s*top: "50%",\s*right: isMobile \? 4 : `calc\(\$\{CHAT_MINIMAP_WIDTH\}px \+ var\(--chat-scrollbar, 0px\) \+ \$\{CHAT_COLUMN_PADDING\}px\)`,\s*transform: "translateY\(-50%\)",\s*display: "flex",\s*flexDirection: "column",\s*alignItems: "center",\s*pointerEvents: "none",\s*zIndex: 20,/,
+    /position: "absolute",\s*top: "65%",\s*right: isMobile \? 4 : `calc\(\$\{CHAT_MINIMAP_WIDTH\}px \+ var\(--chat-scrollbar, 0px\) \+ \$\{CHAT_COLUMN_PADDING\}px\)`,\s*transform: "translateY\(-50%\)",\s*display: "flex",\s*flexDirection: "column",\s*alignItems: "center",\s*pointerEvents: "none",\s*zIndex: 20,/,
   );
 });
 
