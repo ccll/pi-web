@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { createJiti } from "jiti";
 
@@ -6,8 +7,9 @@ const jiti = createJiti(import.meta.url, { jsx: { runtime: "automatic" }, tsconf
 const React = await jiti.import("react");
 const { renderToStaticMarkup } = await jiti.import("react-dom/server");
 const { I18nProvider } = await jiti.import("@/hooks/useI18n");
-const { ProgressPanelView, ProgressTaskList, nextProgressPanelMode } = await jiti.import("./ProgressPanel.tsx");
+const { ProgressPanelView, ProgressTaskList, nextProgressPanelModeState } = await jiti.import("./ProgressPanel.tsx");
 const { progressCopy, progressText } = await jiti.import("@/lib/progress-copy.ts");
+const css = await readFile(new URL("../app/progress-panel.css", import.meta.url), "utf8");
 
 const PLAN = {
   version: 1,
@@ -26,7 +28,7 @@ function renderView(progress = PLAN, props = {}) {
     React.createElement(
       I18nProvider,
       null,
-      React.createElement(ProgressPanelView, { progress, mode: "expanded", onCycle: () => {}, ...props }),
+      React.createElement(ProgressPanelView, { progress, mode: "expanded", onToggle: () => {}, onMinimize: () => {}, onRestore: () => {}, ...props }),
     ),
   );
 }
@@ -42,6 +44,9 @@ test("renders the expanded panel in plan order with every task status", () => {
   assert.match(html, /progress-panel-title">Draw the panel</);
   assert.equal(html.match(/class="progress-panel-title"/g)?.length, 1);
   assert.doesNotMatch(html, /progress-panel-subtitle/);
+  assert.match(html, /<div class="progress-panel-header"><button[^>]*class="progress-panel-toggle"[\s\S]*?<\/button><button[^>]*class="progress-panel-minimize"/);
+  assert.match(html, /class="progress-panel-toggle"[^>]*aria-expanded="true"/);
+  assert.match(html, /class="progress-panel-minimize"[^>]*aria-label="Minimize"/);
   assert.deepEqual(
     html.match(/data-progress-status="([^"]+)"/g),
     [
@@ -90,6 +95,8 @@ test("a collapsed panel keeps the header and hides the task list", () => {
   assert.doesNotMatch(html, /progress-panel-body/);
   assert.doesNotMatch(html, /progress-task-list/);
   assert.doesNotMatch(html, /Add the tool/);
+  assert.match(html, /class="progress-panel-toggle"[^>]*aria-expanded="false"/);
+  assert.match(html, /class="progress-panel-minimize"/);
 });
 
 test("an all-completed plan shows the complete state and all-done label", () => {
@@ -114,19 +121,49 @@ test("an all-completed plan shows the complete state and all-done label", () => 
   assert.doesNotMatch(html, /progress-panel-ring is-active/);
 });
 
-test("a minimized panel renders only the circular progress ring and cycles modes", () => {
+test("a minimized panel renders only the circular progress ring control", () => {
   const html = renderView(PLAN, { mode: "minimized" });
   assert.match(html, /data-progress-minimized="true"/);
   assert.match(html, /data-progress-mode="minimized"/);
   assert.match(html, /class="progress-panel is-minimized"/);
   assert.match(html, /progress-panel-ring/);
   assert.doesNotMatch(html, /progress-panel-header/);
+  assert.doesNotMatch(html, /progress-panel-toggle/);
+  assert.doesNotMatch(html, /progress-panel-minimize/);
   assert.doesNotMatch(html, /progress-panel-body/);
   assert.doesNotMatch(html, /progress-task-list/);
   assert.doesNotMatch(html, /progress-panel-count/);
-  assert.equal(nextProgressPanelMode("expanded"), "collapsed");
-  assert.equal(nextProgressPanelMode("collapsed"), "minimized");
-  assert.equal(nextProgressPanelMode("minimized"), "expanded");
+});
+
+test("the header toggle flips expanded and collapsed while minimize restores its previous mode", () => {
+  const expanded = { mode: "expanded", restore: "expanded" };
+  const collapsed = nextProgressPanelModeState(expanded, "toggle");
+  assert.deepEqual(collapsed, { mode: "collapsed", restore: "collapsed" });
+  assert.deepEqual(nextProgressPanelModeState(collapsed, "toggle"), expanded);
+
+  // Minimizing from expanded restores expanded, even if a stale restore target was stored.
+  const minimizedFromExpanded = nextProgressPanelModeState({ mode: "expanded", restore: "collapsed" }, "minimize");
+  assert.deepEqual(minimizedFromExpanded, { mode: "minimized", restore: "expanded" });
+  assert.deepEqual(nextProgressPanelModeState(minimizedFromExpanded, "restore"), expanded);
+
+  // Minimizing from the title bar restores the title bar, not the full panel.
+  const minimizedFromCollapsed = nextProgressPanelModeState(collapsed, "minimize");
+  assert.deepEqual(minimizedFromCollapsed, { mode: "minimized", restore: "collapsed" });
+  assert.deepEqual(nextProgressPanelModeState(minimizedFromCollapsed, "restore"), collapsed);
+
+  // Repeated minimize or toggle while minimized leaves the circle alone; restore on a visible panel is a no-op.
+  assert.deepEqual(nextProgressPanelModeState(minimizedFromExpanded, "minimize"), minimizedFromExpanded);
+  assert.deepEqual(nextProgressPanelModeState(minimizedFromExpanded, "toggle"), minimizedFromExpanded);
+  assert.deepEqual(nextProgressPanelModeState(expanded, "restore"), expanded);
+});
+
+test("the minimized circle and header minimize button share one centre", () => {
+  assert.match(css, /\.progress-panel \{[^}]*border: 1px solid var\(--border\);/);
+  assert.match(css, /\.progress-panel-header \{[^}]*position: relative;[^}]*height: 24px;/);
+  assert.match(css, /\.progress-panel-minimize \{[^}]*position: absolute;[^}]*top: 5px;[^}]*right: 5px;[^}]*width: 18px;[^}]*height: 18px;/);
+  // 1px panel border + 5px offset + half of 18px = 15px; the 30px circle's centre is 15px
+  // from the panel's top and right edges, so its centre lands exactly on the button.
+  assert.match(css, /\.progress-panel\.is-minimized \{[^}]*width: 30px;[^}]*height: 30px;/);
 });
 
 test("an empty plan renders nothing", () => {

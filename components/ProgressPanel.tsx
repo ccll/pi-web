@@ -10,43 +10,64 @@ import {
 import { useProgressCopy } from "@/lib/progress-copy";
 
 export const PROGRESS_MODE_STORAGE_KEY = "pi-web:progress-panel-mode";
+export const PROGRESS_RESTORE_STORAGE_KEY = "pi-web:progress-panel-restore-mode";
 const LEGACY_COLLAPSED_STORAGE_KEY = "pi-web:progress-panel-collapsed";
 
 export type ProgressPanelMode = "expanded" | "collapsed" | "minimized";
+export type ProgressPanelVisibleMode = "expanded" | "collapsed";
+export type ProgressPanelModeAction = "toggle" | "minimize" | "restore";
 
-function isProgressPanelMode(value: string | null): value is ProgressPanelMode {
-  return value === "expanded" || value === "collapsed" || value === "minimized";
+export interface ProgressPanelModeState {
+  mode: ProgressPanelMode;
+  /** The visible mode the circle returns to when restored. */
+  restore: ProgressPanelVisibleMode;
 }
 
-function readModePreference(): ProgressPanelMode {
-  if (typeof window === "undefined") return "expanded";
+function readModePreference(): ProgressPanelModeState {
+  if (typeof window === "undefined") return { mode: "expanded", restore: "expanded" };
   try {
-    const stored = window.localStorage.getItem(PROGRESS_MODE_STORAGE_KEY);
-    if (isProgressPanelMode(stored)) return stored;
-    return window.localStorage.getItem(LEGACY_COLLAPSED_STORAGE_KEY) === "1" ? "collapsed" : "expanded";
+    const storedMode = window.localStorage.getItem(PROGRESS_MODE_STORAGE_KEY);
+    const storedRestore = window.localStorage.getItem(PROGRESS_RESTORE_STORAGE_KEY);
+    const restore: ProgressPanelVisibleMode = storedRestore === "collapsed" ? "collapsed" : "expanded";
+    if (storedMode === "minimized") return { mode: "minimized", restore };
+    if (storedMode === "expanded" || storedMode === "collapsed") return { mode: storedMode, restore: storedMode };
+    const collapsed = window.localStorage.getItem(LEGACY_COLLAPSED_STORAGE_KEY) === "1";
+    return collapsed ? { mode: "collapsed", restore: "collapsed" } : { mode: "expanded", restore: "expanded" };
   } catch {
-    return "expanded";
+    return { mode: "expanded", restore: "expanded" };
   }
 }
 
-function writeModePreference(mode: ProgressPanelMode): void {
+function writeModePreference(state: ProgressPanelModeState): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(PROGRESS_MODE_STORAGE_KEY, mode);
+    window.localStorage.setItem(PROGRESS_MODE_STORAGE_KEY, state.mode);
+    window.localStorage.setItem(PROGRESS_RESTORE_STORAGE_KEY, state.restore);
   } catch {
     // Storage being unavailable leaves the panel's current state in place.
   }
 }
 
-/** One click walks expanded -> title bar -> circle -> expanded. */
-export function nextProgressPanelMode(mode: ProgressPanelMode): ProgressPanelMode {
-  switch (mode) {
-    case "expanded":
-      return "collapsed";
-    case "collapsed":
-      return "minimized";
-    case "minimized":
-      return "expanded";
+/**
+ * Header clicks toggle expanded <-> title bar; the minimize button jumps
+ * straight to the circle; the circle restores the visible mode it came from.
+ */
+export function nextProgressPanelModeState(
+  state: ProgressPanelModeState,
+  action: ProgressPanelModeAction,
+): ProgressPanelModeState {
+  switch (action) {
+    case "toggle": {
+      if (state.mode === "minimized") return state;
+      const mode: ProgressPanelVisibleMode = state.mode === "expanded" ? "collapsed" : "expanded";
+      return { mode, restore: mode };
+    }
+    case "minimize":
+      if (state.mode === "minimized") return state;
+      return { mode: "minimized", restore: state.mode };
+    case "restore":
+      if (state.mode !== "minimized") return state;
+      return { mode: state.restore, restore: state.restore };
   }
 }
 
@@ -137,12 +158,14 @@ function ProgressRing({ percent, active, complete }: { percent: number; active: 
 export interface ProgressPanelViewProps {
   progress: ProgressState;
   mode: ProgressPanelMode;
-  onCycle: () => void;
+  onToggle: () => void;
+  onMinimize: () => void;
+  onRestore: () => void;
   className?: string;
 }
 
 /** The presentational panel: tests render it in any of the three states without storage or timers. */
-export function ProgressPanelView({ progress, mode, onCycle, className }: ProgressPanelViewProps) {
+export function ProgressPanelView({ progress, mode, onToggle, onMinimize, onRestore, className }: ProgressPanelViewProps) {
   const copy = useProgressCopy();
   const bodyId = useId();
   if (progress.tasks.length === 0) return null;
@@ -160,7 +183,7 @@ export function ProgressPanelView({ progress, mode, onCycle, className }: Progre
         data-progress-mode="minimized"
         data-progress-minimized="true"
         data-progress-complete={complete ? "true" : undefined}
-        onClick={onCycle}
+        onClick={onRestore}
       >
         <ProgressRing percent={counts.percent} active={counts.inProgress > 0} complete={complete} />
       </button>
@@ -174,7 +197,7 @@ export function ProgressPanelView({ progress, mode, onCycle, className }: Progre
       || progress.summary
       || progress.tasks.find((task) => task.status === "pending")?.title
       || "";
-  const nextLabel = collapsed ? copy.minimize : copy.collapse;
+  const toggleLabel = collapsed ? copy.expand : copy.collapse;
   return (
     <aside
       className={`progress-panel${collapsed ? " is-collapsed" : ""}${complete ? " is-complete" : ""}${className ? ` ${className}` : ""}`}
@@ -184,34 +207,58 @@ export function ProgressPanelView({ progress, mode, onCycle, className }: Progre
       data-progress-collapsed={collapsed ? "true" : undefined}
       data-progress-complete={complete ? "true" : undefined}
     >
-      <button
-        type="button"
-        className="progress-panel-header"
-        aria-expanded={!collapsed}
-        aria-controls={bodyId}
-        title={`${copy.title} · ${nextLabel}`}
-        onClick={onCycle}
-      >
-        <ProgressRing percent={counts.percent} active={counts.inProgress > 0} complete={complete} />
-        <span className="progress-panel-heading">
-          {heading !== "" && <span className="progress-panel-title">{heading}</span>}
-        </span>
-        <span className="progress-panel-count">{copy.text("count", { done: counts.completed, total: counts.total })}</span>
-        <svg
-          className="progress-panel-chevron"
-          width="9"
-          height="9"
-          viewBox="0 0 12 12"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
+      <div className="progress-panel-header">
+        <button
+          type="button"
+          className="progress-panel-toggle"
+          aria-expanded={!collapsed}
+          aria-controls={bodyId}
+          title={`${copy.title} · ${toggleLabel}`}
+          onClick={onToggle}
         >
-          <polyline points="2.5 4.5 6 8 9.5 4.5" />
-        </svg>
-      </button>
+          <ProgressRing percent={counts.percent} active={counts.inProgress > 0} complete={complete} />
+          <span className="progress-panel-heading">
+            {heading !== "" && <span className="progress-panel-title">{heading}</span>}
+          </span>
+          <span className="progress-panel-count">{copy.text("count", { done: counts.completed, total: counts.total })}</span>
+          <svg
+            className="progress-panel-chevron"
+            width="9"
+            height="9"
+            viewBox="0 0 12 12"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <polyline points="2.5 4.5 6 8 9.5 4.5" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className="progress-panel-minimize"
+          title={copy.minimize}
+          aria-label={copy.minimize}
+          onClick={onMinimize}
+        >
+          <svg
+            className="progress-panel-minimize-icon"
+            width="10"
+            height="10"
+            viewBox="0 0 12 12"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M9.5 2.5L6.5 5.5M6.5 3.8V5.5H8.2M2.5 9.5L5.5 6.5M5.5 8.2V6.5H3.8" />
+          </svg>
+        </button>
+      </div>
       <div className="progress-panel-meter" aria-hidden="true">
         <div className="progress-panel-meter-fill" style={{ width: `${counts.percent}%` }} />
       </div>
@@ -225,26 +272,40 @@ export function ProgressPanelView({ progress, mode, onCycle, className }: Progre
 }
 
 /**
- * The progress panel. Starts expanded when a session has a plan; each click
- * cycles expanded -> title bar -> circle -> expanded, remembered per browser.
- * The panel unmounts once the tool clears the plan, and a new plan adopts the
- * remembered mode.
+ * The progress panel. Starts expanded when a session has a plan; header clicks
+ * toggle expanded <-> title bar, the header's top-right button minimizes to the
+ * circle, and the circle returns to the mode it came from. The mode and the
+ * restore target are remembered per browser. The panel unmounts once the tool
+ * clears the plan, and a new plan adopts the remembered mode.
  */
 export function ProgressPanel({ progress, className }: { progress: ProgressState; className?: string }) {
   // Start expanded so the server-rendered markup matches the first client render,
   // then adopt the browser's remembered mode after mount.
-  const [mode, setMode] = useState<ProgressPanelMode>("expanded");
+  const [state, setState] = useState<ProgressPanelModeState>({ mode: "expanded", restore: "expanded" });
   useEffect(() => {
     const stored = readModePreference();
-    if (stored !== "expanded") setMode(stored);
+    setState((current) => current.mode === stored.mode && current.restore === stored.restore ? current : stored);
   }, []);
-  const cycle = useCallback(() => {
-    setMode((current) => {
-      const next = nextProgressPanelMode(current);
+  const dispatch = useCallback((action: ProgressPanelModeAction) => {
+    setState((current) => {
+      const next = nextProgressPanelModeState(current, action);
+      if (next === current) return current;
       writeModePreference(next);
       return next;
     });
   }, []);
+  const toggle = useCallback(() => dispatch("toggle"), [dispatch]);
+  const minimize = useCallback(() => dispatch("minimize"), [dispatch]);
+  const restore = useCallback(() => dispatch("restore"), [dispatch]);
   if (progress.tasks.length === 0) return null;
-  return <ProgressPanelView progress={progress} mode={mode} onCycle={cycle} className={className} />;
+  return (
+    <ProgressPanelView
+      progress={progress}
+      mode={state.mode}
+      onToggle={toggle}
+      onMinimize={minimize}
+      onRestore={restore}
+      className={className}
+    />
+  );
 }

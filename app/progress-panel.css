@@ -99,29 +99,76 @@
   border-color: color-mix(in srgb, var(--success) 28%, var(--border));
 }
 
+/* The header is a 24px row: the toggle button fills everything except the
+   top-right minimize button. That button is 18px at top: 5px / right: 5px,
+   so its centre sits 15px from the panel's top and right edges — exactly the
+   centre of the 30px minimized circle, which makes the circle land on the
+   button. */
 .progress-panel-header {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
+  flex: 0 0 auto;
   width: 100%;
   min-width: 0;
-  padding: 5px 8px 5px 9px;
-  border: none;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  flex: 0 0 auto;
+  height: 24px;
 }
 
 .progress-panel-header:hover {
   background: var(--bg-hover);
 }
 
-.progress-panel-header:focus-visible {
+.progress-panel-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 5px 27px 5px 9px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.progress-panel-toggle:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+}
+
+.progress-panel-minimize {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  z-index: 1;
+}
+
+.progress-panel-minimize:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.progress-panel-minimize:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.progress-panel-minimize-icon {
+  display: block;
 }
 
 .progress-panel-ring {

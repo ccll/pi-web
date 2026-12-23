@@ -60,7 +60,7 @@ pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `
 
 ### Requirement: 进度面板显示
 
-`ProgressPanel` SHALL 提供三种可循环状态：展开完整面板、单行标题栏（收起）、仅显示环形进度的圆球（最小化）；默认展开，点击头部或圆球按 展开→标题栏→圆球→展开 循环并记住浏览器偏好。桌面端 SHALL 把面板置于转录区滚动消息区右侧的同层停靠列顶部（位于转录区右上角，不覆盖消息内容、不移动转录区滚动条、四周留有空隙、完全不透明，最大宽度 280px，空间不足时停靠列先自适应缩小面板宽度并让任务标题换行）；移动端 SHALL 保持右上角悬浮并可通过手动点击缩成圆球，宽度不超过屏幕一半。展开态显示环形进度、计数、进度条与按计划顺序排列的任务列表（多个 `in_progress` 行各自显示旋转图标，单行标题以进行中任务/摘要/待办任务/全部完成作为标题，不再显示固定的面板名称与副标题两行），标题栏态保留单行标题与计数，圆球态只渲染进度环；全部完成后显示完成态，空计划渲染为空，并且 SHALL 在 `update_progress` 工具卡里复用同一任务列表。面板五种语言文案 SHALL 拥有相同键集合。
+`ProgressPanel` SHALL 提供展开完整面板、单行标题栏（收起）、仅显示环形进度的圆球（最小化）三种状态，默认展开。标题栏右上角 SHALL 有独立最小化按钮，一键进入圆球且圆球中心与按钮中心完全重合；点击圆球 SHALL 恢复最小化前的可见状态；点击标题栏其它区域 SHALL 在展开与标题栏之间切换；状态与恢复目标 SHALL 记住在浏览器偏好中。桌面端 SHALL 置于转录区滚动消息区右侧同层停靠列顶部（不覆盖消息、不移动滚动条、四周留空、完全不透明，最大 280px，空间不足时先缩小面板宽度并让任务标题换行）；移动端 SHALL 保持右上角悬浮且宽度不超过屏幕一半。展开态显示环形进度、计数、进度条与按计划顺序排列的任务列表；标题栏态保留单行标题与计数；圆球态只渲染进度环；全部完成有完成态，空计划不渲染，工具卡复用任务列表，五种语言文案键集合一致。
 
 #### Scenario: SCN-PROGRESS-009 renders the expanded panel in plan order with every task status
 - **WHEN** 面板以一份包含三种状态且有两个 `in_progress` 的任务表渲染
@@ -69,7 +69,7 @@ pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `
 
 #### Scenario: SCN-PROGRESS-010 a collapsed panel keeps the header and hides the task list
 - **WHEN** 面板处于收起状态
-- **THEN** 面板处于单行标题栏状态，头部保留进行中任务标题与计数，`aria-expanded="false"`，任务列表不渲染
+- **THEN** 面板处于单行标题栏状态，头部标题区保留进行中任务标题与计数且 `aria-expanded="false"`，右上角最小化按钮仍在，任务列表不渲染
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "a collapsed panel keeps the header and hides the task list" components/ProgressPanel.test.mjs`
 
 #### Scenario: SCN-PROGRESS-011 an all-completed plan shows the complete state
@@ -93,11 +93,16 @@ pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "every locale copy table has the same keys and interpolates the count" components/ProgressPanel.test.mjs`
 
 #### Scenario: SCN-PROGRESS-015 a minimized panel shows only the circular progress control
-- **WHEN** 面板处于最小化状态或用户连续点击头部
-- **THEN** 只渲染带进度环的圆球按钮，不渲染头部、计数、进度条与任务列表；点击在展开、标题栏、圆球三态间循环
-- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "a minimized panel renders only the circular progress ring and cycles modes" components/ProgressPanel.test.mjs`
+- **WHEN** 面板处于最小化状态
+- **THEN** 只渲染带进度环的圆球按钮，不渲染头部、计数、进度条、任务列表、标题区切换按钮与最小化按钮
+- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "a minimized panel renders only the circular progress ring control" components/ProgressPanel.test.mjs`
 
 #### Scenario: SCN-PROGRESS-016 desktop docks the panel beside the messages while mobile keeps the floating dock
 - **WHEN** 桌面端或移动端渲染带进度计划的会话
 - **THEN** 桌面端面板位于转录区滚动消息区右侧的同层停靠列顶部，不覆盖消息、不移动滚动条且完全不透明，最大宽度 280px、空间不足时先缩小面板宽度并让任务标题换行；移动端面板留在转录区右上角悬浮停靠区且宽度不超过 50vw
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "desktop docks the progress panel beside the messages and mobile keeps the floating dock" components/ChatWindow.progress-panel.test.mjs`
+
+#### Scenario: SCN-PROGRESS-017 the minimize button collapses straight to the circle and the circle restores the previous mode
+- **WHEN** 面板处于展开或标题栏状态，用户点击标题栏右上角最小化按钮后再点击圆球按钮；或点击标题栏其它区域
+- **THEN** 最小化按钮一键直接进入圆球态且圆球与按钮中心重合；点击圆球恢复到最小化前的状态（展开仍回展开，标题栏仍回标题栏）；点击标题栏其它区域只在展开面板与标题栏之间切换
+- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "the header toggle flips expanded and collapsed while minimize restores its previous mode|the minimized circle and header minimize button share one centre" components/ProgressPanel.test.mjs`
