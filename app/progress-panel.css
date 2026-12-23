@@ -177,7 +177,7 @@
   flex: 0 0 auto;
   width: 21px;
   height: 21px;
-  color: var(--accent);
+  color: var(--progress-active);
 }
 
 .progress-panel-ring.is-complete {
@@ -197,7 +197,7 @@
 
 .progress-panel-ring-fill {
   fill: none;
-  stroke: currentColor;
+  stroke: var(--success);
   stroke-width: 2.8;
   stroke-linecap: round;
   transform: rotate(-90deg);
@@ -213,7 +213,7 @@
 
 .progress-panel-ring-active {
   fill: none;
-  stroke: currentColor;
+  stroke: var(--progress-active);
   stroke-width: 2.8;
   stroke-linecap: round;
   transform: rotate(-90deg);
@@ -300,7 +300,7 @@
 .progress-panel-meter-fill {
   height: 100%;
   border-radius: inherit;
-  background: var(--accent);
+  background: var(--success);
 }
 
 .progress-panel-meter.is-active .progress-panel-meter-fill {
@@ -312,7 +312,7 @@
   top: 0;
   height: 100%;
   border-radius: inherit;
-  background: var(--accent);
+  background: var(--progress-active);
   opacity: 0.55;
   transition: left 240ms ease, width 240ms ease;
   animation: progress-panel-active-breathe 1.6s ease-in-out infinite;

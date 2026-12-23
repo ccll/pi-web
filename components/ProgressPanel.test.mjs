@@ -10,6 +10,7 @@ const { I18nProvider } = await jiti.import("@/hooks/useI18n");
 const { ProgressPanelView, ProgressTaskList, nextProgressPanelModeState } = await jiti.import("./ProgressPanel.tsx");
 const { progressCopy, progressText } = await jiti.import("@/lib/progress-copy.ts");
 const css = await readFile(new URL("../app/progress-panel.css", import.meta.url), "utf8");
+const globalsCss = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
 const panelSource = await readFile(new URL("./ProgressPanel.tsx", import.meta.url), "utf8");
 
 const PLAN = {
@@ -562,6 +563,15 @@ test("the ring shows completed progress plus a breathing share for the active ta
   // instead of snapping back to the old completed edge when no next task starts.
   assert.match(css, /\.progress-panel-ring\.is-active \.progress-panel-ring-fill \{\s*transition: stroke-dasharray 240ms ease;/);
   assert.match(css, /\.progress-panel-meter\.is-active \.progress-panel-meter-fill \{\s*transition: width 240ms ease;/);
+  // Completed shares are the same --success green as the circular checks; active
+  // shares are blue in every theme (--progress-active: #245bce light, #60a5fa dark).
+  assert.match(css, /\.progress-panel-ring-fill \{[^}]*stroke: var\(--success\);/);
+  assert.match(css, /\.progress-panel-ring-active \{[^}]*stroke: var\(--progress-active\);/);
+  assert.match(css, /\.progress-panel-ring\.is-complete \{\s*color: var\(--success\);/);
+  assert.match(css, /\.progress-panel-meter-fill \{\s*height: 100%;\s*border-radius: inherit;\s*background: var\(--success\);/);
+  assert.match(css, /\.progress-panel-meter-active \{[^}]*background: var\(--progress-active\);/);
+  assert.match(globalsCss, /:root \{[^}]*--progress-active: #245bce;/);
+  assert.match(globalsCss, /html\.dark \{[^}]*--progress-active: #60a5fa;/);
   const afterCompleted = dashPair(circleTag(ringHtml(afterHtml), "progress-panel-ring-fill"));
   assertClose(afterCompleted[0] / afterCompleted[1], 0.75, "completed share after the task completes");
   assert.match(afterHtml, /class="progress-panel-meter-fill" style="width:75%"/);

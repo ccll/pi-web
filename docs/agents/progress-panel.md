@@ -85,10 +85,12 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   panel's top/right, so its outer circle is tangent to those edges and its centre (19px from each)
   still coincides with the header ring button's centre; the 21px ring inside keeps the header
   ring's exact size and position. Smaller type and a 21px ring. The ring draws completed progress
-  as a solid arc and the active subtasks' combined share as a breathing slice that starts at the
-  completed edge; when the active share is below `PROGRESS_RING_MIN_ACTIVE_SHARE` (0.1), the
+  as a solid green (`--success`, the same green as the circular checks) arc and the active
+  subtasks' combined share as a blue (`--progress-active`: `#245bce` on light themes, `#60a5fa`
+  on dark themes) breathing slice that starts at the completed edge; when the active share is below `PROGRESS_RING_MIN_ACTIVE_SHARE` (0.1), the
   active arc is too short to read and the whole ring breathes instead (no corner pulse dot). The
-  meter draws the completed share as a solid fill and the active share as a pulsing segment, so a
+  meter draws the completed share as a solid green (`--success`) fill and the active share as a
+  blue (`--progress-active`) pulsing segment, so a
   tiny share stays visible across the 1px horizontal track. The completed arc and meter fill
   transition only while a task is active, so completing a task without starting the next one lands
   the arc on its new share at once instead of snapping back to the old completed edge. Completed
