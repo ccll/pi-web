@@ -1195,7 +1195,7 @@ function ToolCallBlock({ block, result, notRun, duration, clock, onOpenSubagent,
   const codemode = codemodeCode === null ? null : { code: codemodeCode, ...codemodeCalls(result?.details) };
   // A running script's progress snapshot has calls but no content yet.
   const codemodeRunning = codemode !== null && result !== undefined && result.content.length === 0;
-  // An update_progress call shows the plan it wrote as the same grouped rows the panel draws.
+  // An update_progress call shows the plan it wrote as the same plan-ordered rows the panel draws.
   const progressCall = block.toolName === PROGRESS_TOOL_NAME && !isStreamingInput
     ? progressStateFromInput(block.input) ?? null
     : null;
@@ -1360,7 +1360,7 @@ function ToolCallBlock({ block, result, notRun, duration, clock, onOpenSubagent,
         <CodemodeCallList calls={codemode.calls} omitted={codemode.omitted} divider={divider} />
       )}
 
-      {/* ── Expanded: the grouped plan an update_progress call wrote ── */}
+      {/* ── Expanded: the plan an update_progress call wrote ── */}
       {expanded && progressCall && progressCall.tasks.length > 0 && (
         <div style={{ borderTop: divider, background: "var(--bg-subtle)", padding: "8px 10px 10px" }}>
           <ProgressTaskList progress={progressCall} className="progress-card-list" />

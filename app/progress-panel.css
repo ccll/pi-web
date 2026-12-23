@@ -215,10 +215,10 @@
   padding: 8px 10px 11px;
 }
 
-.progress-task-sections {
+.progress-tasks {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -228,31 +228,6 @@
   font-size: 11.5px;
   color: var(--text-muted);
   overflow-wrap: anywhere;
-}
-
-.progress-section {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.progress-section-title {
-  margin: 0;
-  padding: 0 2px;
-  font-size: 10.5px;
-  font-weight: 650;
-  letter-spacing: 0.045em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-}
-
-.progress-section[data-progress-group="in_progress"] .progress-section-title {
-  color: var(--accent);
-}
-
-.progress-section[data-progress-group="completed"] .progress-section-title {
-  color: var(--success);
 }
 
 .progress-task-list {
@@ -353,8 +328,8 @@
   border-radius: 50%;
 }
 
-/* The expanded view of an update_progress tool call: the same grouped list,
-   compacted into the transcript card. */
+/* The expanded view of an update_progress tool call: the same plan-ordered
+   list, compacted into the transcript card. */
 .progress-card-list {
   gap: 9px;
   max-height: 320px;

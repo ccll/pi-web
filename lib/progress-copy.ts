@@ -13,9 +13,6 @@ const en = {
   title: "Progress",
   count: "{done} of {total}",
   allDone: "All done",
-  inProgress: "In progress",
-  pending: "Up next",
-  completed: "Completed",
   collapse: "Collapse",
   expand: "Expand",
 };
@@ -26,9 +23,6 @@ const zhCN: ProgressCopy = {
   title: "进度",
   count: "{done}/{total}",
   allDone: "全部完成",
-  inProgress: "正在做",
-  pending: "将要做的",
-  completed: "已完成",
   collapse: "收起",
   expand: "展开",
 };
@@ -37,9 +31,6 @@ const zhTW: ProgressCopy = {
   title: "進度",
   count: "{done}/{total}",
   allDone: "全部完成",
-  inProgress: "正在做",
-  pending: "接下來",
-  completed: "已完成",
   collapse: "收合",
   expand: "展開",
 };
@@ -48,9 +39,6 @@ const ko: ProgressCopy = {
   title: "진행률",
   count: "{done}/{total}",
   allDone: "모두 완료",
-  inProgress: "진행 중",
-  pending: "예정",
-  completed: "완료",
   collapse: "접기",
   expand: "펼치기",
 };
@@ -59,9 +47,6 @@ const ru: ProgressCopy = {
   title: "Прогресс",
   count: "{done} из {total}",
   allDone: "Готово",
-  inProgress: "В работе",
-  pending: "Далее",
-  completed: "Готово",
   collapse: "Свернуть",
   expand: "Развернуть",
 };

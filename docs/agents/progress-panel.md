@@ -12,18 +12,19 @@ scope, so it lives on the fork's `main` line like the context and git history pa
 
 - `lib/progress.ts`: shared browser-safe data model. `PROGRESS_TOOL_NAME` / `PROGRESS_ENTRY_TYPE`,
   `validateProgressInput`, `parseProgressState`, `readSessionProgress` (active branch walk from a
-  leaf or last entry), `progressCounts`, `progressSections` (order: in_progress, pending,
-  completed), `progressPreviewText` and `progressResultText`.
+  leaf or last entry), `progressCounts`, `progressInProgressTasks` (all tasks marked `in_progress`),
+  `progressPreviewText` and `progressResultText`. Tasks keep the submitted plan order.
 - `lib/progress-extension.ts`: hidden inline extension `pi-web-progress` registering
   `update_progress` with TypeBox schema, prompt guidelines and `execute` that validates, appends a
   `pi-web:progress` custom entry (`version: 1`, `tasks`, optional `summary`, `updatedAt`), and
-  returns the completion summary. An empty task array clears the panel.
+  returns the completion summary. An empty task array clears the panel. The guidance asks for the
+  complete list in plan order and allows several tasks to be `in_progress` at once for parallel work.
 - `lib/progress-copy.ts`: the panel's own five-locale copy table (`title`, `count`, `allDone`,
-  `inProgress`, `pending`, `completed`, `collapse`, `expand`), like the context panel's table so
-  upstream message packs stay untouched.
+  `collapse`, `expand`), like the context panel's table so upstream message packs stay untouched.
 - `components/ProgressPanel.tsx`: `ProgressPanel` (collapsed state in `localStorage`
   `pi-web:progress-panel-collapsed`, default expanded), `ProgressPanelView` (controlled shell for
-  tests), `ProgressTaskList` (shared by the panel and an `update_progress` tool card).
+  tests), `ProgressTaskList` (shared by the panel and an `update_progress` tool card, rendered flat
+  in plan order with the status icon per row).
 - `app/progress-panel.css`: theme-token styles, reduced-motion handling, 640px phone width/height
   caps. Imported from `app/layout.tsx`.
 - `hooks/useAgentSession.ts`: `progress` state; applies `context.progress` from session/context
@@ -56,6 +57,9 @@ scope, so it lives on the fork's `main` line like the context and git history pa
 - The plan is a custom entry, not derived from transcript tool calls: it survives reloads,
   forks and branch switches and is not affected by history pagination. A cleared entry (`tasks: []`)
   hides older plans on the branch; malformed entries are skipped.
+- Tasks render in the submitted plan order, never regrouped by status, so the list reads as the
+  plan's progression. Several tasks may be `in_progress` at once: every one gets its own spinner,
+  and the header subtitle, card preview and tool result text join all their titles with `, `.
 - A cleared plan leaves the component returning `null`; the header disappears as soon as the
   `progress_update` (or snapshot) arrives.
 - Side chats request the parent's full tool list for prompt-cache reuse (ADR 0007), so they load

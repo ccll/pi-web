@@ -31,27 +31,46 @@ function renderView(progress = PLAN, props = {}) {
   );
 }
 
-test("renders the expanded panel grouped into in-progress, upcoming and completed sections", () => {
+test("renders the expanded panel in plan order with every task status", () => {
   const html = renderView();
   assert.match(html, /data-progress-panel/);
   assert.match(html, /aria-expanded="true"/);
   assert.doesNotMatch(html, /data-progress-collapsed/);
   assert.match(html, />2 of 5</);
   assert.match(html, /width:40%/);
-  assert.match(html, />Draw the panel<\/span>/);
-  assert.match(html, /Ship the panel/);
-  const active = html.indexOf('data-progress-group="in_progress"');
-  const pending = html.indexOf('data-progress-group="pending"');
-  const completed = html.indexOf('data-progress-group="completed"');
-  assert.ok(active > 0 && pending > active && completed > pending, "sections follow active, upcoming, completed");
-  assert.match(html, /data-progress-group="completed"[^>]*>[\s\S]*?Read the chat/);
-  assert.match(html, /data-progress-group="pending"[^>]*>[\s\S]*?Add the tool/);
-  assert.match(html, /aria-label="In progress"/);
-  assert.match(html, /aria-label="Up next"/);
-  assert.match(html, /aria-label="Completed"/);
+  assert.match(html, />Ship the panel</);
+  assert.match(html, /progress-panel-subtitle">Draw the panel</);
+  assert.deepEqual(
+    html.match(/data-progress-status="([^"]+)"/g),
+    [
+      'data-progress-status="completed"',
+      'data-progress-status="in_progress"',
+      'data-progress-status="pending"',
+      'data-progress-status="pending"',
+      'data-progress-status="completed"',
+    ],
+  );
+  assert.deepEqual(
+    [...html.matchAll(/class="progress-task-title">([^<]+)<\/span>/g)].map((match) => match[1]),
+    ["Read the chat", "Draw the panel", "Add the tool", "Verify it", "Write docs"],
+  );
   assert.equal(html.match(/class="progress-spinner"/g)?.length, 1);
   assert.equal(html.match(/data-progress-status="completed"/g)?.length, 2);
   assert.equal(html.match(/data-progress-status="pending"/g)?.length, 2);
+
+  const parallel = renderView({
+    version: 1,
+    tasks: [
+      { title: "Read the chat", status: "completed" },
+      { title: "Draw the panel", status: "in_progress" },
+      { title: "Add the tool", status: "pending" },
+      { title: "Write docs", status: "in_progress" },
+    ],
+  });
+  assert.equal(parallel.match(/class="progress-spinner"/g)?.length, 2);
+  assert.equal(parallel.match(/data-progress-status="in_progress"/g)?.length, 2);
+  assert.match(parallel, />1 of 4</);
+  assert.match(parallel, /progress-panel-subtitle">Draw the panel, Write docs</);
 });
 
 test("a collapsed panel keeps the header and hides the task list", () => {
@@ -59,8 +78,9 @@ test("a collapsed panel keeps the header and hides the task list", () => {
   assert.match(html, /aria-expanded="false"/);
   assert.match(html, /data-progress-collapsed="true"/);
   assert.match(html, />2 of 5</);
-  assert.doesNotMatch(html, /data-progress-group/);
+  assert.match(html, /progress-panel-subtitle">Draw the panel</);
   assert.doesNotMatch(html, /progress-panel-body/);
+  assert.doesNotMatch(html, /progress-task-list/);
   assert.doesNotMatch(html, /Add the tool/);
 });
 
@@ -77,16 +97,17 @@ test("an all-completed plan shows the complete state and all-done label", () => 
   assert.match(html, /is-complete/);
   assert.match(html, />All done</);
   assert.match(html, /width:100%/);
-  assert.match(html, /aria-label="Completed"/);
-  assert.doesNotMatch(html, /aria-label="In progress"/);
-  assert.doesNotMatch(html, /aria-label="Up next"/);
+  assert.equal(html.match(/data-progress-status="completed"/g)?.length, 2);
+  assert.doesNotMatch(html, /data-progress-status="in_progress"/);
+  assert.doesNotMatch(html, /data-progress-status="pending"/);
+  assert.doesNotMatch(html, /progress-spinner/);
 });
 
 test("an empty plan renders nothing", () => {
   assert.equal(renderView({ version: 1, tasks: [] }), "");
 });
 
-test("the card list draws the same grouped rows for an update_progress call", () => {
+test("the card list draws the same plan-ordered rows for an update_progress call", () => {
   const html = renderToStaticMarkup(
     React.createElement(
       I18nProvider,
@@ -94,11 +115,18 @@ test("the card list draws the same grouped rows for an update_progress call", ()
       React.createElement(ProgressTaskList, { progress: PLAN, className: "progress-card-list" }),
     ),
   );
-  assert.match(html, /progress-task-sections progress-card-list/);
+  assert.match(html, /progress-tasks progress-card-list/);
   assert.match(html, /Ship the panel/);
-  assert.match(html, /data-progress-group="in_progress"/);
-  assert.match(html, /data-progress-group="pending"/);
-  assert.match(html, /data-progress-group="completed"/);
+  assert.deepEqual(
+    html.match(/data-progress-status="([^"]+)"/g),
+    [
+      'data-progress-status="completed"',
+      'data-progress-status="in_progress"',
+      'data-progress-status="pending"',
+      'data-progress-status="pending"',
+      'data-progress-status="completed"',
+    ],
+  );
 });
 
 test("every locale copy table has the same keys and interpolates the count", () => {

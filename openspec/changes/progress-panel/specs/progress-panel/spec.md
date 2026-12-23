@@ -2,22 +2,22 @@
 
 ## Purpose
 
-给会话一个原生进度面板：agent 通过 `update_progress` 写下完整任务列表（已完成、正在做、将要做的），pi-web 在会话右上角悬浮展示，随分支与重载恢复，可收起展开。
+给会话一个原生进度面板：agent 通过 `update_progress` 写下完整任务列表（已完成、正在做、将要做的，可并行多个进行中），pi-web 在会话右上角按计划顺序悬浮展示，随分支与重载恢复，可收起展开。
 
 ## ADDED Requirements
 
 ### Requirement: 进度工具
 
-pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `update_progress`，SHALL 在 description 与 prompt guidelines 中指导模型在多步任务开始时及每次步骤切换时发送完整任务表，并且 SHALL 在写入会话条目前校验参数（任务标题非空且不超过 200 字符、状态为三态之一、任务最多 40 项）。
+pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `update_progress`，SHALL 在 description 与 prompt guidelines 中指导模型在多步任务开始时及每次步骤切换时按计划顺序发送完整任务表（并允许并行标记多个 `in_progress`），并且 SHALL 在写入会话条目前校验参数（任务标题非空且不超过 200 字符、状态为三态之一、任务最多 40 项）。
 
 #### Scenario: SCN-PROGRESS-001 update_progress registers its model guidance
 - **WHEN** 扩展加载并注册工具
-- **THEN** 注册的是 `update_progress`，描述与 prompt guidelines 要求多步任务发送完整任务表并保持 `in_progress` 的指引
+- **THEN** 注册的是 `update_progress`，描述与 prompt guidelines 要求多步任务按计划顺序发送完整任务表、允许多个任务同时处于 `in_progress`
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "registers update_progress with plan guidance for the model" lib/progress-extension.test.mjs`
 
 #### Scenario: SCN-PROGRESS-002 the tool persists the complete plan
-- **WHEN** agent 以 summary 与三个任务（已完成/进行中/待办）调用 `update_progress`
-- **THEN** 工具追加一条 `pi-web:progress` 自定义条目（完整任务表、version、updatedAt）并返回完成计数与当前任务
+- **WHEN** agent 以 summary 与四个任务（一个已完成、两个并行进行中、一个待办）调用 `update_progress`
+- **THEN** 工具按提交顺序追加一条 `pi-web:progress` 自定义条目（完整任务表、version、updatedAt）并返回完成计数与全部进行中任务
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "execute persists the complete plan and returns its summary" lib/progress-extension.test.mjs`
 
 #### Scenario: SCN-PROGRESS-003 invalid progress arguments are rejected before persisting
@@ -46,12 +46,12 @@ pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `
 
 ### Requirement: 任务模型
 
-进度数据模型 SHALL 把任务校验并归一化为 `completed` / `in_progress` / `pending`，SHALL 能统计总数、完成数、进行中数与百分比，按「正在做、将要做的、已完成」分组并生成工具卡预览与工具结果文本；分支读取 SHALL 跳过损坏条目并让清空条目遮蔽更早计划。
+进度数据模型 SHALL 把任务校验并归一化为 `completed` / `in_progress` / `pending`，SHALL 支持多个任务同时处于 `in_progress`，SHALL 能统计总数、完成数、进行中数与百分比，SHALL 保留任务提交时的计划顺序并生成工具卡预览与工具结果文本（列出全部进行中任务）；分支读取 SHALL 跳过损坏条目并让清空条目遮蔽更早计划。
 
-#### Scenario: SCN-PROGRESS-007 counts, groups and previews tasks in active, upcoming and completed order
-- **WHEN** 一份计划包含已完成、进行中与待办任务
-- **THEN** 计数与百分比正确，分组顺序为进行中、待办、已完成，预览显示「完成/总数 · 当前任务」
-- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "counts, groups and previews tasks in active, upcoming and completed order" lib/progress.test.mjs`
+#### Scenario: SCN-PROGRESS-007 counts tasks, keeps plan order and previews parallel in-progress tasks
+- **WHEN** 一份计划包含已完成、两个并行进行中与待办任务
+- **THEN** 计数与百分比正确，任务保持提交时的计划顺序，预览与结果文本列出全部进行中任务
+- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "counts tasks, keeps plan order and previews parallel in-progress tasks" lib/progress.test.mjs`
 
 #### Scenario: SCN-PROGRESS-008 reads the newest progress on the active branch and honours clears
 - **WHEN** 同一分支上有多个进度条目，或最新条目为空任务/损坏条目
@@ -60,21 +60,21 @@ pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `
 
 ### Requirement: 悬浮进度面板
 
-`ProgressPanel` SHALL 作为原生 React 面板悬浮在会话右上角，默认展开，显示环形进度、计数、进度条与分组的任务列表，SHALL 可收起并保留头部摘要，全部完成后显示完成态，空计划渲染为空，并且 SHALL 在 `update_progress` 工具卡里复用同一分组列表。面板五种语言文案 SHALL 拥有相同键集合。
+`ProgressPanel` SHALL 作为原生 React 面板悬浮在会话右上角，默认展开，显示环形进度、计数、进度条与按计划顺序排列的任务列表（多个 `in_progress` 行各自显示旋转图标），SHALL 可收起并保留头部摘要（列出全部进行中任务），全部完成后显示完成态，空计划渲染为空，并且 SHALL 在 `update_progress` 工具卡里复用同一任务列表。面板五种语言文案 SHALL 拥有相同键集合。
 
-#### Scenario: SCN-PROGRESS-009 renders the expanded grouped panel
-- **WHEN** 面板以一份包含三种状态任务的进度渲染
-- **THEN** 面板默认展开，显示计数、进度条宽度与按进行中、待办、已完成排列的三组任务，进行中行有旋转图标
-- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "renders the expanded panel grouped into in-progress, upcoming and completed sections" components/ProgressPanel.test.mjs`
+#### Scenario: SCN-PROGRESS-009 renders the expanded panel in plan order with every task status
+- **WHEN** 面板以一份包含三种状态且有两个 `in_progress` 的任务表渲染
+- **THEN** 面板默认展开，计数与进度条宽度正确，任务按提交顺序排列，每个 `in_progress` 行有旋转图标，头部副标题列出全部进行中任务
+- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "renders the expanded panel in plan order with every task status" components/ProgressPanel.test.mjs`
 
 #### Scenario: SCN-PROGRESS-010 a collapsed panel keeps the header and hides the task list
 - **WHEN** 面板处于收起状态
-- **THEN** 头部保留标题、当前任务与计数，`aria-expanded="false"`，任务分组和列表不渲染
+- **THEN** 头部保留标题、当前进行中任务与计数，`aria-expanded="false"`，任务列表不渲染
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "a collapsed panel keeps the header and hides the task list" components/ProgressPanel.test.mjs`
 
 #### Scenario: SCN-PROGRESS-011 an all-completed plan shows the complete state
 - **WHEN** 所有任务都是 `completed`
-- **THEN** 面板带完成态标记，显示全部完成文案，进度条为 100%，只渲染已完成分组
+- **THEN** 面板带完成态标记，显示全部完成文案，进度条为 100%，所有任务行都是 `completed` 状态且无旋转图标
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "an all-completed plan shows the complete state and all-done label" components/ProgressPanel.test.mjs`
 
 #### Scenario: SCN-PROGRESS-012 an empty plan renders nothing
@@ -82,10 +82,10 @@ pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `
 - **THEN** 面板不渲染任何节点
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "an empty plan renders nothing" components/ProgressPanel.test.mjs`
 
-#### Scenario: SCN-PROGRESS-013 an update_progress card shows its grouped plan
+#### Scenario: SCN-PROGRESS-013 an update_progress card shows its plan in plan order
 - **WHEN** transcript 渲染一个展开的 `update_progress` 工具调用
-- **THEN** 卡片显示任务分组与摘要，不显示原始 JSON 参数
-- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "an update_progress card shows its grouped plan instead of raw JSON" components/MessageView.test.mjs`
+- **THEN** 卡片按计划顺序显示任务行与摘要，不显示原始 JSON 参数
+- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "an update_progress card shows its plan in plan order instead of raw JSON" components/MessageView.test.mjs`
 
 #### Scenario: SCN-PROGRESS-014 every locale copy table has the same keys
 - **WHEN** 面板按五种语言取文案

@@ -3,12 +3,11 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import {
   progressCounts,
-  progressCurrentTask,
-  progressSections,
+  progressInProgressTasks,
   type ProgressState,
   type ProgressTaskStatus,
 } from "@/lib/progress";
-import { useProgressCopy, type ProgressCopy } from "@/lib/progress-copy";
+import { useProgressCopy } from "@/lib/progress-copy";
 
 export const PROGRESS_COLLAPSED_STORAGE_KEY = "pi-web:progress-panel-collapsed";
 
@@ -30,17 +29,6 @@ function writeCollapsedPreference(collapsed: boolean): void {
   }
 }
 
-function sectionTitle(copy: ProgressCopy, status: ProgressTaskStatus): string {
-  switch (status) {
-    case "in_progress":
-      return copy.inProgress;
-    case "pending":
-      return copy.pending;
-    case "completed":
-      return copy.completed;
-  }
-}
-
 function ProgressStatusIcon({ status }: { status: ProgressTaskStatus }) {
   if (status === "completed") {
     return (
@@ -56,7 +44,7 @@ function ProgressStatusIcon({ status }: { status: ProgressTaskStatus }) {
   return <span className="progress-task-dot" aria-hidden="true" />;
 }
 
-/** The grouped task rows shared by the floating panel and an `update_progress` tool card. */
+/** The plan-ordered task rows shared by the floating panel and an `update_progress` tool card. */
 export function ProgressTaskList({
   progress,
   className,
@@ -64,36 +52,24 @@ export function ProgressTaskList({
   progress: Pick<ProgressState, "tasks" | "summary">;
   className?: string;
 }) {
-  const copy = useProgressCopy();
-  const sections = progressSections(progress);
-  if (sections.length === 0) return null;
+  if (progress.tasks.length === 0) return null;
   return (
-    <div className={`progress-task-sections${className ? ` ${className}` : ""}`}>
+    <div className={`progress-tasks${className ? ` ${className}` : ""}`}>
       {progress.summary !== undefined && progress.summary !== "" && (
         <p className="progress-summary">{progress.summary}</p>
       )}
-      {sections.map((section) => (
-        <section
-          key={section.status}
-          className="progress-section"
-          data-progress-group={section.status}
-          aria-label={sectionTitle(copy, section.status)}
-        >
-          <h3 className="progress-section-title">{sectionTitle(copy, section.status)}</h3>
-          <ul className="progress-task-list">
-            {section.tasks.map((task, index) => (
-              <li
-                key={`${section.status}-${index}`}
-                className="progress-task"
-                data-progress-status={section.status}
-              >
-                <ProgressStatusIcon status={section.status} />
-                <span className="progress-task-title">{task.title}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      <ul className="progress-task-list">
+        {progress.tasks.map((task, index) => (
+          <li
+            key={`${task.status}-${index}`}
+            className="progress-task"
+            data-progress-status={task.status}
+          >
+            <ProgressStatusIcon status={task.status} />
+            <span className="progress-task-title">{task.title}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -136,13 +112,13 @@ export function ProgressPanelView({ progress, collapsed, onToggle, className }: 
   if (progress.tasks.length === 0) return null;
   const counts = progressCounts(progress);
   const complete = counts.total > 0 && counts.completed === counts.total;
-  const current = progressCurrentTask(progress);
+  const activeTitles = progressInProgressTasks(progress).map((task) => task.title).join(", ");
   const subtitle = complete
     ? copy.allDone
-    : current?.title
-      ?? progress.summary
-      ?? progress.tasks.find((task) => task.status === "pending")?.title
-      ?? "";
+    : activeTitles
+      || progress.summary
+      || progress.tasks.find((task) => task.status === "pending")?.title
+      || "";
   const toggleLabel = collapsed ? copy.expand : copy.collapse;
   return (
     <aside
@@ -195,8 +171,8 @@ export function ProgressPanelView({ progress, collapsed, onToggle, className }: 
 
 /**
  * The floating top-right progress panel. Expands by default when a session has
- * a plan; a manual collapse is remembered per browser. The panel unmounts
- * (and returns expanded next time) once the tool clears the plan.
+ * a plan; a manual collapse is remembered per browser. The panel unmounts once
+ * the tool clears the plan, and a new plan adopts the remembered preference.
  */
 export function ProgressPanel({ progress, className }: { progress: ProgressState; className?: string }) {
   // Start expanded so the server-rendered markup matches the first client render,

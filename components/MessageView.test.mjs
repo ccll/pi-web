@@ -304,7 +304,7 @@ test("renders write tool content as readable file text", () => {
   }
 });
 
-test("an update_progress card shows its grouped plan instead of raw JSON", () => {
+test("an update_progress card shows its plan in plan order instead of raw JSON", () => {
   const block = {
     type: "toolCall",
     toolCallId: "call-progress-card",
@@ -323,9 +323,14 @@ test("an update_progress card shows its grouped plan instead of raw JSON", () =>
   try {
     const html = renderMessage({ role: "assistant", provider: "anthropic", model: "claude-test", content: [block] });
     assert.ok(textOf(html).includes("1/3 · Draw the panel"));
-    assert.match(html, /data-progress-group="in_progress"/);
-    assert.match(html, /data-progress-group="pending"/);
-    assert.match(html, /data-progress-group="completed"/);
+    assert.deepEqual(
+      html.match(/data-progress-status="([^"]+)"/g),
+      [
+        'data-progress-status="completed"',
+        'data-progress-status="in_progress"',
+        'data-progress-status="pending"',
+      ],
+    );
     assert.ok(textOf(html).includes("Ship the panel"));
     assert.doesNotMatch(textOf(html), /"tasks":/);
   } finally {

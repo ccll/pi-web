@@ -49,8 +49,8 @@ cache。side chat 的 tool policy 仍会拦下对 `update_progress` 的调用，
 工具是 `direct` 暴露、默认激活，不进入 `defaultTools` 设置；`resolveActiveToolNames`
 沿用 `carry` 里的扩展工具，任何工具预设都会保留它。
 
-工具描述与 `promptGuidelines` 明确告诉模型：多步任务开始时调用，切换步骤时调用，每次发送
-完整任务表，工作时最多一个 `in_progress`。`TypeBox` schema 之外，`execute` 仍用
+工具描述与 `promptGuidelines` 明确告诉模型：多步任务开始时调用，切换步骤时调用，每次按计划
+顺序发送完整任务表；允许多个任务同时 `in_progress`（并行推进）。`TypeBox` schema 之外，`execute` 仍用
 `validateProgressInput` 做边界校验（空标题、非法状态、超过 40 项或 200 字符上限都在写条目
 前拒绝）。
 
@@ -62,10 +62,10 @@ cache。side chat 的 tool policy 仍会拦下对 `update_progress` 的调用，
 - 面板 `width: min(328px, calc(100vw - 32px))`，展开时 `max-height: min(62dvh, 480px)`，
   内部列表滚动，任务多也显示得下（解决 rpiv-todo 高度太低的问题）；
 - 默认展开；点击头部按钮收起/展开，收起状态存 `localStorage`（`pi-web:progress-panel-collapsed`）；
-- 展开 header 常驻环形进度（完成比例，全部完成显示对勾）、标题、当前任务/摘要与
-  `2 of 5` 计数；进度条常驻在 header 下方；收起时仍能看到计数和当前任务；
-- 任务按「正在做 / 将要做的 / 已完成」分组显示，每组内保留计划顺序；进行中一行有 accent
-  底色与旋转图标，完成项划线变淡，待办用空心圆；
+- 展开 header 常驻环形进度（完成比例，全部完成显示对勾）、标题、进行中任务/摘要与
+  `2 of 5` 计数；进度条常驻在 header 下方；收起时仍能看到计数和进行中任务；
+- 任务按任务表提交时的自然顺序平铺显示，不按状态重新分组；进行中一行有 accent 底色与
+  旋转图标（可同时多行），完成项划线变淡，待办用空心圆；
 - 全部完成时面板加 `is-complete`，环、进度条与计数切换为 success 色并显示「全部完成」；
 - `prefers-reduced-motion` 下关闭旋转、脉冲与过渡；手机端宽度收窄到
   `min(300px, calc(100vw - 24px))`，高度 `min(52dvh, 380px)`；
@@ -77,18 +77,19 @@ toast 在同一个停靠区排在面板下方，`NoticeShelf` 在浮动模式下
 
 ## 工具卡
 
-`ToolCallBlock` 识别 `update_progress`：折叠时预览显示 `完成数/总数 · 当前任务`，展开时
-用共享的 `ProgressTaskList` 画同样分组列表并带摘要，跳过原始 JSON 与通用字段表；结果文本
+`ToolCallBlock` 识别 `update_progress`：折叠时预览显示 `完成数/总数 · 进行中任务`，展开时
+用共享的 `ProgressTaskList` 画同样的自然顺序任务列表并带摘要，跳过原始 JSON 与通用字段表；结果文本
 仍在展开区显示。这样多次更新不会在 transcript 里留下大段参数字符串。
 
 ## 文案
 
-面板与工具卡的分组标题、计数、收起/展开、全部完成五种语言放在 `lib/progress-copy.ts`。
+面板的计数、收起/展开、全部完成五种语言放在 `lib/progress-copy.ts`。
 上游 i18n 包不动，避免同步冲突。
 
 ## 风险与边界
 
-- 多个 `in_progress` 不会拒绝（模型偶尔会这么发），界面如实列出；guidelines 约束用一个。
+- 允许多个 `in_progress` 同时存在（并行任务）：界面为每个进行中行显示旋转图标，头部副标题、
+  工具卡预览与工具结果文本列出全部进行中任务；guidelines 也明确允许并行，不再约束只能一个。
 - 清空条目后顶部 header 直到下一次进度更新才会消失（组件 `tasks.length === 0` 返回 null）。
 - 分支切换先渲染 `context` 路由返回的进度；`navigate_tree` 后的完整状态读会再覆盖一次，
   两个来源都读同一个分支条目，结果一致。

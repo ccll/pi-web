@@ -5,6 +5,7 @@ import type { SessionEntry } from "./types";
 // `update_progress` tool, which appends a `pi-web:progress` custom entry to the
 // session's active branch; the snapshot, context and state reads rebuild the
 // newest valid entry, so the panel follows reloads, forks and branch switches.
+// Tasks keep the submitted plan order, and several may be in_progress at once.
 
 export const PROGRESS_TOOL_NAME = "update_progress";
 export const PROGRESS_ENTRY_TYPE = "pi-web:progress";
@@ -40,17 +41,6 @@ export interface ProgressCounts {
   pending: number;
   /** Completed share, 0-100. */
   percent: number;
-}
-
-export interface ProgressGroups {
-  inProgress: ProgressTask[];
-  pending: ProgressTask[];
-  completed: ProgressTask[];
-}
-
-export interface ProgressSection {
-  status: ProgressTaskStatus;
-  tasks: ProgressTask[];
 }
 
 type Checked<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -205,40 +195,24 @@ export function progressCounts(state: Pick<ProgressState, "tasks">): ProgressCou
   };
 }
 
-export function groupProgressTasks(tasks: readonly ProgressTask[]): ProgressGroups {
-  const groups: ProgressGroups = { inProgress: [], pending: [], completed: [] };
-  for (const task of tasks) {
-    if (task.status === "in_progress") groups.inProgress.push(task);
-    else if (task.status === "completed") groups.completed.push(task);
-    else groups.pending.push(task);
-  }
-  return groups;
+/** Tasks being worked on now, in plan order; parallel work may mark several. */
+export function progressInProgressTasks(state: Pick<ProgressState, "tasks">): ProgressTask[] {
+  return state.tasks.filter((task) => task.status === "in_progress");
 }
 
-/** Sections in display order: what is being done now, then what comes next, then what is done. */
-export function progressSections(state: Pick<ProgressState, "tasks">): ProgressSection[] {
-  const groups = groupProgressTasks(state.tasks);
-  const sections: ProgressSection[] = [
-    { status: "in_progress", tasks: groups.inProgress },
-    { status: "pending", tasks: groups.pending },
-    { status: "completed", tasks: groups.completed },
-  ];
-  return sections.filter((section) => section.tasks.length > 0);
+function inProgressTitles(state: Pick<ProgressState, "tasks">): string {
+  return progressInProgressTasks(state).map((task) => task.title).join(", ");
 }
 
-export function progressCurrentTask(state: Pick<ProgressState, "tasks">): ProgressTask | undefined {
-  return state.tasks.find((task) => task.status === "in_progress");
-}
-
-/** One-line preview for the tool card header: count and the task being worked on. */
+/** One-line preview for the tool card header: count and the tasks being worked on. */
 export function progressPreviewText(state: Pick<ProgressState, "tasks" | "summary">): string {
   if (state.tasks.length === 0) return "";
   const counts = progressCounts(state);
-  const lead = progressCurrentTask(state)?.title
-    ?? state.summary
-    ?? state.tasks.find((task) => task.status === "pending")?.title
-    ?? state.tasks[0]?.title
-    ?? "";
+  const lead = inProgressTitles(state)
+    || state.summary
+    || state.tasks.find((task) => task.status === "pending")?.title
+    || state.tasks[0]?.title
+    || "";
   return lead === "" ? `${counts.completed}/${counts.total}` : `${counts.completed}/${counts.total} · ${lead}`;
 }
 
@@ -246,6 +220,6 @@ export function progressPreviewText(state: Pick<ProgressState, "tasks" | "summar
 export function progressResultText(state: ProgressState): string {
   if (state.tasks.length === 0) return "Progress panel cleared.";
   const counts = progressCounts(state);
-  const current = progressCurrentTask(state);
-  return `Progress updated: ${counts.completed}/${counts.total} done${current ? `, in progress: ${current.title}` : ""}.`;
+  const inProgress = inProgressTitles(state);
+  return `Progress updated: ${counts.completed}/${counts.total} done${inProgress ? `, in progress: ${inProgress}` : ""}.`;
 }

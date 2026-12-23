@@ -16,7 +16,7 @@ import {
 export const PROGRESS_EXTENSION_NAME = "pi-web-progress";
 
 const STATUS_SCHEMA = Type.Union(PROGRESS_TASK_STATUSES.map((status) => Type.Literal(status)), {
-  description: "completed: finished; in_progress: the task being worked on now; pending: still to do.",
+  description: "completed: finished; in_progress: being worked on now (several tasks may be in_progress at once); pending: still to do.",
 });
 
 const PROGRESS_PARAMETERS = Type.Object({
@@ -36,8 +36,8 @@ const PROGRESS_PARAMETERS = Type.Object({
 const PROGRESS_DESCRIPTION = [
   "Update the progress panel beside the conversation with the complete task list: completed, in progress and upcoming tasks.",
   "Call it at the start of a multi-step task and again whenever a step starts or finishes.",
-  "Always send the whole list, not just the changed task.",
-  "Keep at most one task in_progress while work continues; mark it completed before starting the next.",
+  "Always send the whole list in plan order, not just the changed task.",
+  "Mark tasks in_progress while they are being worked on; several tasks may be in_progress at once when they run in parallel, and mark each completed when it is done.",
   "Pass an empty tasks array to clear the panel.",
 ].join(" ");
 
@@ -59,8 +59,8 @@ export function createProgressExtension(): InlineExtension {
         promptSnippet: "Maintain the session's progress panel with completed, in-progress and upcoming tasks",
         promptGuidelines: [
           "For a multi-step task, call update_progress early with the full plan, then call it again as each step starts or finishes.",
-          "Every update_progress call sends the complete task list; never send only the changed task.",
-          "While work continues, exactly one task is in_progress; mark it completed before starting the next task.",
+          "Every update_progress call sends the complete task list in plan order; never send only the changed task.",
+          "Mark tasks in_progress while they are being worked on; several tasks may be in_progress at once when they run in parallel, and mark each completed as soon as it is done.",
           "Keep update_progress task titles short and concrete, in the user's language.",
         ],
         parameters: PROGRESS_PARAMETERS,
