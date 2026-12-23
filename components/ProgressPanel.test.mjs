@@ -413,7 +413,17 @@ test("an all-completed plan shows the complete state and all-done label", () => 
   assert.match(html, /progress-panel-count">All done</);
   const mainDoneRule = css.match(/\.progress-main-task\[data-progress-main-complete="true"\] \.progress-main-title \{[^}]*\}/)?.[0] ?? "";
   assert.match(mainDoneRule, /color: color-mix\(in srgb, var\(--text-dim\) 60%, transparent\);/);
-  // All subtasks completed fades the current main task title even before mainTask.status catches up.
+  // The completed main task swaps its chevron for the green circular check while
+  // its subtasks stay rendered beneath it.
+  const doneMainRow = html.match(/<div class="progress-main-row">[\s\S]*?<\/div>/)?.[0] ?? "";
+  const doneMainIcon = doneMainRow.match(/<svg class="progress-task-icon is-completed"[^>]*>[\s\S]*?<\/svg>/)?.[0] ?? "";
+  assert.match(doneMainIcon, /class="progress-task-icon-fill"/);
+  assert.match(doneMainIcon, /class="progress-task-icon-check"/);
+  assert.doesNotMatch(doneMainRow, /progress-main-chevron|data-progress-chevron/);
+  assert.doesNotMatch(html, /progress-main-chevron|data-progress-chevron/);
+  assert.deepEqual(subtaskTitles(html), ["One", "Two"]);
+  assert.match(html, /class="progress-task-icon is-completed"/);
+  // All subtasks completed also swaps the icon and fades the title even before mainTask.status catches up.
   const subtasksDone = renderView({
     version: 2,
     mainTask: { title: "Wrap up the panel", status: "in_progress" },
@@ -424,6 +434,10 @@ test("an all-completed plan shows the complete state and all-done label", () => 
     history: [],
   });
   assert.match(subtasksDone, /data-progress-main-complete="true"/);
+  const subtasksDoneMainRow = subtasksDone.match(/<div class="progress-main-row">[\s\S]*?<\/div>/)?.[0] ?? "";
+  assert.match(subtasksDoneMainRow, /class="progress-task-icon is-completed"/);
+  assert.doesNotMatch(subtasksDoneMainRow, /progress-main-chevron/);
+  assert.deepEqual(subtaskTitles(subtasksDone), ["One", "Two"]);
   assert.doesNotMatch(html, /progress-panel-subtitle/);
   assert.match(html, /width:100%/);
   assert.equal(html.match(/data-progress-status="completed"/g)?.length, 2);

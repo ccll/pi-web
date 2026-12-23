@@ -142,8 +142,8 @@ function ProgressHistoryRows({ history }: { history: readonly ProgressHistoryIte
 /**
  * The hierarchical task rows shared by the floating panel and an
  * `update_progress` tool card: archived main tasks first in history order
- * (green check rows), then the current main task row (expanded chevron) with
- * its plan-ordered subtasks indented beneath it.
+ * (green check rows), then the current main task row (down chevron while open,
+ * green check once complete) with its plan-ordered subtasks indented beneath it.
  */
 export function ProgressTaskList({
   progress,
@@ -165,7 +165,7 @@ export function ProgressTaskList({
         data-progress-main-complete={mainComplete ? "true" : undefined}
       >
         <div className="progress-main-row">
-          <ProgressMainChevron />
+          {mainComplete ? <ProgressStatusIcon status="completed" /> : <ProgressMainChevron />}
           <span className="progress-main-title">{progress.mainTask.title}</span>
         </div>
         {progress.tasks.length > 0 && (

@@ -107,3 +107,8 @@
 - [x] 16.1 `components/ProgressPanel.tsx`：`.progress-main-task` 增加 `data-progress-main-complete`（`progressIsComplete` 为真：主任务 completed 或全部子任务 completed）
 - [x] 16.2 `app/progress-panel.css`：新增 `.progress-main-task[data-progress-main-complete="true"] .progress-main-title { color: color-mix(in srgb, var(--text-dim) 60%, transparent); }`，展开箭头颜色不变
 - [x] 16.3 测试与场景：`components/ProgressPanel.test.mjs` 断言完成态属性与 60% 淡色规则、未完成态无属性；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁与真实页面验证后部署 4082/4080
+
+## 17. 当前主任务完成后左侧改绿勾
+
+- [x] 17.1 `components/ProgressPanel.tsx`：当前主任务完成（`progressIsComplete`）时主任务行左侧由 `ProgressMainChevron` 改为 `ProgressStatusIcon status="completed"`（绿色圆形勾），子任务列表继续展开在其下
+- [x] 17.2 测试与场景：`components/ProgressPanel.test.mjs` 断言完成态当前主任务行绿勾（含 `.progress-task-icon-fill`）且无展开箭头、子任务仍渲染；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁与真实页面验证后部署 4082/4080
