@@ -391,7 +391,6 @@
 .progress-history-list + .progress-main-task {
   margin-top: 1px;
   padding-top: 3px;
-  border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
 }
 
 .progress-history-item {

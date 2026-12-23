@@ -91,7 +91,7 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   the arc on its new share at once instead of snapping back to the old completed edge. Completed
   subtask titles fade to 60% with no strike-through and keep the original green circular check
   (success-filled circle with a check); history main task rows are faded collapsed chevron rows above the current main row,
-  separated by a hairline, and the current main row keeps its text color. Main task titles (history
+  separated by a small gap (no divider line), and the current main row keeps its text color. Main task titles (history
   included) are bold (`font-weight: 700`), subtask titles are one size smaller (10.5px, line-height
   1.3), and rows sit tight (2px 5px padding, zero list gap). The in-progress subtask is neither
   bold nor boxed: no background tint, no highlighted border, only the accent spinner and body text

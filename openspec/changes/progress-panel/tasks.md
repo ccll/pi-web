@@ -76,3 +76,7 @@
 
 - [x] 10.1 `components/ProgressPanel.tsx`、`app/progress-panel.css`：子任务完成图标恢复为原来的绿色圆形勾（`--success` + `.progress-task-icon-fill` 实心圆 + 细勾）；子任务列表缩进从 11px 调到 18px，使绿勾左缘与父任务标题文字左缘在 5px 内边距 + 12px 箭头 + 6px gap 下对齐；其余未要求的样式不再改动
 - [x] 10.2 测试与场景：`components/ProgressPanel.test.mjs` 断言恢复 `.progress-task-icon-fill` 绿勾与 18px 对齐缩进；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁与真实页面位置验证后部署 4082
+
+## 11. 去掉历史与当前之间的分隔线
+
+- [x] 11.1 `app/progress-panel.css`：`.progress-history-list + .progress-main-task` 移除 `border-top`，只保留小间距；`components/ProgressPanel.test.mjs` 断言没有分隔线；`spec.md`/`docs/agents/progress-panel.md` 同步

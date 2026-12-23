@@ -291,6 +291,10 @@ test("the main task timeline runs in history order with collapse arrows instead 
   assert.match(css, /\.progress-task-icon \{[^}]*color: var\(--success\);/);
   assert.match(css, /\.progress-task-icon-fill \{[^}]*fill: color-mix\(in srgb, var\(--success\) 16%, transparent\);/);
   assert.doesNotMatch(css, /\.progress-main-task > \.progress-task-list \{[^}]*border-left/);
+  // History rows sit above the current main task with a small gap, never a divider line.
+  const historyCurrentRule = css.match(/\.progress-history-list \+ \.progress-main-task \{[^}]*\}/)?.[0] ?? "";
+  assert.match(historyCurrentRule, /margin-top: 1px;[\s\S]*padding-top: 3px;/);
+  assert.doesNotMatch(historyCurrentRule, /border-top|border-bottom/);
 
   // Typography: bold main tasks, one-size-smaller subtasks, tighter rows, and
   // an active subtask that is neither bold nor boxed with a highlighted frame.
