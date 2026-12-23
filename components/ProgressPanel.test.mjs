@@ -271,16 +271,25 @@ test("the main task timeline runs in history order with collapse arrows instead 
   const mainRow = html.match(/<div class="progress-main-row">[\s\S]*?<\/div>/)?.[0] ?? "";
   assert.match(mainRow, /class="progress-main-chevron is-expanded"[^>]*data-progress-chevron="expanded"/);
   assert.doesNotMatch(mainRow, /progress-task-icon|is-completed|progress-spinner/);
-  // Only the active subtask spins; completed subtasks use a muted single-stroke check.
+  // Only the active subtask spins; completed subtasks keep the green circular check.
   assert.equal(html.match(/class="progress-spinner"/g)?.length, 1);
   assert.equal(html.match(/class="progress-task-icon is-completed"/g)?.length, 1);
-  assert.doesNotMatch(html, /progress-task-icon-fill/);
+  const completedIcon = html.match(/<svg class="progress-task-icon is-completed"[^>]*>[\s\S]*?<\/svg>/)?.[0] ?? "";
+  assert.match(completedIcon, /<circle cx="8" cy="8" r="7" class="progress-task-icon-fill"><\/circle>/);
+  assert.match(completedIcon, /class="progress-task-icon-check"/);
 
-  // Subtasks are indented under the main task with no vertical guide line.
+  // Subtasks are indented under the main task with no vertical guide line; the
+  // 18px indent lines the subtask icon's left edge up with the parent title text
+  // (5px row padding + 12px chevron + 6px gap on the main row).
   const indentRule = css.match(/\.progress-main-task > \.progress-task-list \{[^}]*\}/)?.[0] ?? "";
-  assert.match(indentRule, /margin-left: 11px;/);
-  assert.doesNotMatch(indentRule, /border-left|padding-left: [1-9]/);
-  assert.doesNotMatch(css, /\.progress-task-icon-fill/);
+  assert.match(indentRule, /margin-left: 18px;/);
+  assert.match(indentRule, /padding-left: 0;/);
+  assert.doesNotMatch(indentRule, /border-left/);
+  const mainRowRule = css.match(/\.progress-main-row \{[^}]*\}/)?.[0] ?? "";
+  assert.match(mainRowRule, /gap: 6px;[\s\S]*padding: 2px 5px;/);
+  assert.match(mainRow, /class="progress-main-chevron is-expanded"[^>]*width="12"/);
+  assert.match(css, /\.progress-task-icon \{[^}]*color: var\(--success\);/);
+  assert.match(css, /\.progress-task-icon-fill \{[^}]*fill: color-mix\(in srgb, var\(--success\) 16%, transparent\);/);
   assert.doesNotMatch(css, /\.progress-main-task > \.progress-task-list \{[^}]*border-left/);
 
   // Typography: bold main tasks, one-size-smaller subtasks, tighter rows, and

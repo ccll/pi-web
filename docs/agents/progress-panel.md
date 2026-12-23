@@ -89,13 +89,14 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   tiny share stays visible across the 1px horizontal track. The completed arc and meter fill
   transition only while a task is active, so completing a task without starting the next one lands
   the arc on its new share at once instead of snapping back to the old completed edge. Completed
-  subtask titles fade to 60% with no strike-through and carry a muted thin check (no filled green
-  circle); history main task rows are faded collapsed chevron rows above the current main row,
+  subtask titles fade to 60% with no strike-through and keep the original green circular check
+  (success-filled circle with a check); history main task rows are faded collapsed chevron rows above the current main row,
   separated by a hairline, and the current main row keeps its text color. Main task titles (history
   included) are bold (`font-weight: 700`), subtask titles are one size smaller (10.5px, line-height
   1.3), and rows sit tight (2px 5px padding, zero list gap). The in-progress subtask is neither
   bold nor boxed: no background tint, no highlighted border, only the accent spinner and body text
-  color. Subtasks are indented under the current main task (11px) with no vertical guide line. No mount animation (the panel appears immediately when switching
+  color. Subtasks are indented under the current main task (18px) with no vertical guide line;
+  the indent lines each subtask icon's left edge up with the parent main task title's left edge. No mount animation (the panel appears immediately when switching
   sessions), reduced-motion handling stops both ring animations, the meter active pulse and the
   spinner, and keeps the active slice and meter visible at their static 0.55 opacity so they stay
   distinct from the solid completed arc. The panel caps at `max-height: min(58dvh, 420px)` on

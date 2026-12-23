@@ -71,3 +71,8 @@
 - [x] 9.1 `app/progress-panel.css`：主任务与历史主任务标题 `font-weight: 700`；子任务标题字号 10.5px、行高 1.3；行内边距收到 2px 5px、列表 gap 0、body padding 收紧；当前进行中子任务移除粗体、背景色与高亮边框（仅保留正文色与 accent 旋转环）
 - [x] 9.2 测试与场景：SCN-PROGRESS-031 断言主任务粗体、子任务小一号、紧凑间距与进行中子任务无粗体/背景/边框；`components/ProgressPanel.test.mjs` 更新；`spec.md`/`design.md`/`proposal.md` 同步
 - [x] 9.3 门禁与验证：`tsc --noEmit`、`npm run lint`、`npm test`、`fork/verify-scenarios.sh progress-panel`、`ledger.py --check` 全绿；真实页面验证并部署 4082
+
+## 10. 恢复子任务绿勾与对齐
+
+- [x] 10.1 `components/ProgressPanel.tsx`、`app/progress-panel.css`：子任务完成图标恢复为原来的绿色圆形勾（`--success` + `.progress-task-icon-fill` 实心圆 + 细勾）；子任务列表缩进从 11px 调到 18px，使绿勾左缘与父任务标题文字左缘在 5px 内边距 + 12px 箭头 + 6px gap 下对齐；其余未要求的样式不再改动
+- [x] 10.2 测试与场景：`components/ProgressPanel.test.mjs` 断言恢复 `.progress-task-icon-fill` 绿勾与 18px 对齐缩进；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁与真实页面位置验证后部署 4082

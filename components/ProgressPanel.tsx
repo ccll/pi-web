@@ -93,7 +93,8 @@ function ProgressStatusIcon({ status }: { status: ProgressTaskStatus }) {
   if (status === "completed") {
     return (
       <svg className="progress-task-icon is-completed" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
-        <path className="progress-task-icon-check" d="M3.5 8.4l3 3 6-6.4" />
+        <circle cx="8" cy="8" r="7" className="progress-task-icon-fill" />
+        <path d="M4.8 8.2l2.1 2.1 4.3-4.6" className="progress-task-icon-check" />
       </svg>
     );
   }
