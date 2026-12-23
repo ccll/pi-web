@@ -65,3 +65,9 @@
 - [x] 8.2 `app/progress-panel.css`：去掉子任务缩进的 `border-left` 竖线；历史列表移到当前主任务上方并去掉顶部边线、加分隔线；调整箭头样式、淡色完成勾、1px 进度条轨道；移除 `.progress-task-icon-fill`
 - [x] 8.3 测试与场景：新增 SCN-PROGRESS-031（时间线顺序、折叠/展开箭头、无竖线与无实心绿勾），更新 SCN-PROGRESS-009/011/026 与 `components/ProgressPanel.test.mjs`、证物 `SCN-PROGRESS-026/031`
 - [x] 8.4 文档：`docs/agents/progress-panel.md`、`design.md`、`proposal.md` 更新；`tsc --noEmit`、`npm run lint`、`npm test`、`fork/verify-scenarios.sh progress-panel`、`ledger.py --change progress-panel --check` 全绿；4082 实例部署验证
+
+## 9. 字体与紧凑间距
+
+- [x] 9.1 `app/progress-panel.css`：主任务与历史主任务标题 `font-weight: 700`；子任务标题字号 10.5px、行高 1.3；行内边距收到 2px 5px、列表 gap 0、body padding 收紧；当前进行中子任务移除粗体、背景色与高亮边框（仅保留正文色与 accent 旋转环）
+- [x] 9.2 测试与场景：SCN-PROGRESS-031 断言主任务粗体、子任务小一号、紧凑间距与进行中子任务无粗体/背景/边框；`components/ProgressPanel.test.mjs` 更新；`spec.md`/`design.md`/`proposal.md` 同步
+- [x] 9.3 门禁与验证：`tsc --noEmit`、`npm run lint`、`npm test`、`fork/verify-scenarios.sh progress-panel`、`ledger.py --check` 全绿；真实页面验证并部署 4082

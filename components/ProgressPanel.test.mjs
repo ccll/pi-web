@@ -282,6 +282,25 @@ test("the main task timeline runs in history order with collapse arrows instead 
   assert.doesNotMatch(indentRule, /border-left|padding-left: [1-9]/);
   assert.doesNotMatch(css, /\.progress-task-icon-fill/);
   assert.doesNotMatch(css, /\.progress-main-task > \.progress-task-list \{[^}]*border-left/);
+
+  // Typography: bold main tasks, one-size-smaller subtasks, tighter rows, and
+  // an active subtask that is neither bold nor boxed with a highlighted frame.
+  const mainTitleRule = css.match(/\.progress-main-title \{[^}]*\}/)?.[0] ?? "";
+  const historyTitleRule = css.match(/\.progress-history-title \{[^}]*\}/)?.[0] ?? "";
+  const taskTitleRule = css.match(/\.progress-task-title \{[^}]*\}/)?.[0] ?? "";
+  assert.match(mainTitleRule, /font-size: 11px;[\s\S]*font-weight: 700;/);
+  assert.match(historyTitleRule, /font-weight: 700;/);
+  assert.match(taskTitleRule, /font-size: 10\.5px;[\s\S]*line-height: 1\.3;/);
+  const activeRule = css.match(/\.progress-task\[data-progress-status="in_progress"\] \{[^}]*\}/)?.[0] ?? "";
+  assert.match(activeRule, /^[^{]*\{\s*color: var\(--text\);\s*\}$/);
+  assert.doesNotMatch(activeRule, /font-weight|background|border|padding/);
+  assert.doesNotMatch(css, /\.progress-task\[data-progress-status="in_progress"\] \.progress-task-title/);
+  assert.match(css, /\.progress-tasks \{[^}]*gap: 2px;/);
+  assert.match(css, /\.progress-task-list \{[^}]*gap: 0;/);
+  assert.match(css, /\.progress-task \{[^}]*padding: 2px 5px;/);
+  assert.match(css, /\.progress-main-row \{[^}]*padding: 2px 5px;/);
+  assert.match(css, /\.progress-history-item \{[^}]*padding: 2px 5px;/);
+  assert.match(css, /\.progress-task-title \{[^}]*line-height: 1\.3;/);
 });
 
 test("the panel body scrolls when the plan outgrows its height", () => {
