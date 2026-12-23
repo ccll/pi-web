@@ -58,3 +58,10 @@
 - [x] 7.4 `components/MessageView.tsx`、`hooks/useAgentSession.ts`：工具卡显示主任务行与子任务预览/展开；进度边界解析改用 `parsed ?? null`
 - [x] 7.5 测试与场景：`lib/progress.test.mjs`、`lib/progress-extension.test.mjs`、`lib/progress-extension.integration.test.mjs`、`components/ProgressPanel.test.mjs`、`components/MessageView.test.mjs`、`app/api/sessions/progress-route.test.mjs` 更新并新增 SCN-PROGRESS-025–030；见证物写入 `evidence/`（含 SCN-PROGRESS-020 刷新）
 - [x] 7.6 文档与门禁：`docs/agents/progress-panel.md`、`design.md`、`proposal.md` 更新；`tsc --noEmit`、`npm run lint`、`npm test`、`fork/verify-scenarios.sh progress-panel`、`ledger.py --change progress-panel --check` 全绿
+
+## 8. 主任务时间线视觉整理
+
+- [x] 8.1 `components/ProgressPanel.tsx`：主任务列表按历史顺序排列（历史在前、当前主任务最后）；主任务左侧改为折叠/展开箭头（`ProgressMainChevron`，历史折叠、当前展开，移除主任务绿勾）；子任务完成图标改为淡色单线细勾
+- [x] 8.2 `app/progress-panel.css`：去掉子任务缩进的 `border-left` 竖线；历史列表移到当前主任务上方并去掉顶部边线、加分隔线；调整箭头样式、淡色完成勾、1px 进度条轨道；移除 `.progress-task-icon-fill`
+- [x] 8.3 测试与场景：新增 SCN-PROGRESS-031（时间线顺序、折叠/展开箭头、无竖线与无实心绿勾），更新 SCN-PROGRESS-009/011/026 与 `components/ProgressPanel.test.mjs`、证物 `SCN-PROGRESS-026/031`
+- [x] 8.4 文档：`docs/agents/progress-panel.md`、`design.md`、`proposal.md` 更新；`tsc --noEmit`、`npm run lint`、`npm test`、`fork/verify-scenarios.sh progress-panel`、`ledger.py --change progress-panel --check` 全绿；4082 实例部署验证

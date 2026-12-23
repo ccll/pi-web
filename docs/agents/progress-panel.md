@@ -61,12 +61,14 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   `localStorage` `pi-web:progress-panel-mode` + `pi-web:progress-panel-restore-mode` (legacy
   `pi-web:progress-panel-collapsed` "1" reads as collapsed). `ProgressPanelView` (controlled shell
   for tests) renders all three states; `ProgressTaskList` (shared by the panel and an
-  `update_progress` tool card) renders the hierarchy: a current main task row (status icon and
-  title) with its plan-ordered subtask rows nested beneath it, then the archived main tasks as
-  single completed rows, newest first, with no subtasks. Subtask status icons stay as before: a
-  green check for completed, an eight-dot rotating ring for in-progress (no closed spinner circle),
-  and a hollow dot for pending. The header always shows the current main task title (never the
-  active subtask title, never `allDone`); the count is the current main task's subtask count.
+  `update_progress` tool card) renders a main-task timeline: archived main tasks first in history
+  order (oldest first), each a collapsed single row with a right chevron and title only, then the
+  current main task last as an expanded row with a down chevron and its plan-ordered subtask rows
+  indented beneath it. Main task rows never show a completion check; subtask rows use a muted
+  single-stroke check for completed, an eight-dot rotating ring for in-progress (no closed spinner
+  circle), and a hollow dot for pending. The header always shows the current main task title
+  (never the active subtask title, never `allDone`); the count is the current main task's subtask
+  count.
 - `app/progress-panel.css`: theme-token styles matching the transcript navigation rail (plain
   `--bg-panel` surface, no gradient, no shadow/glow, and completed adds no success-coloured
   border halo); phones are `opacity: 0.7` at rest and `1` on
@@ -84,11 +86,13 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   completed edge; when the active share is below `PROGRESS_RING_MIN_ACTIVE_SHARE` (0.1), the
   active arc is too short to read and the whole ring breathes instead (no corner pulse dot). The
   meter draws the completed share as a solid fill and the active share as a pulsing segment, so a
-  tiny share stays visible across the horizontal track. The completed arc and meter fill transition
-  only while a task is active, so completing a task without starting the next one lands the arc on
-  its new share at once instead of snapping back to the old completed edge. Completed subtask
-  titles fade to 60% with no strike-through; main task and history title rows use the same faded
-  completed treatment when done. No mount animation (the panel appears immediately when switching
+  tiny share stays visible across the 1px horizontal track. The completed arc and meter fill
+  transition only while a task is active, so completing a task without starting the next one lands
+  the arc on its new share at once instead of snapping back to the old completed edge. Completed
+  subtask titles fade to 60% with no strike-through and carry a muted thin check (no filled green
+  circle); history main task rows are faded collapsed chevron rows above the current main row,
+  separated by a hairline, and the current main row keeps its text color. Subtasks are indented
+  under the current main task (11px) with no vertical guide line. No mount animation (the panel appears immediately when switching
   sessions), reduced-motion handling stops both ring animations, the meter active pulse and the
   spinner, and keeps the active slice and meter visible at their static 0.55 opacity so they stay
   distinct from the solid completed arc. The panel caps at `max-height: min(58dvh, 420px)` on
@@ -158,10 +162,11 @@ scope, so it lives on the fork's `main` line like the context and git history pa
 - A cleared plan leaves the component returning `null`; the header disappears as soon as the
   cleared entry (or snapshot) arrives. A main task with zero subtasks still renders its header and
   main task row.
-- The expanded body lists the current main task row (with a nested subtask list) first, then the
-  archived main tasks as completed single rows newest first; a long list scrolls inside the single
-  `.progress-panel-body` capped by the panel's max height. The `update_progress` tool card shows
-  only the current main task and its subtasks (arguments carry no history).
+- The expanded body runs in history order: archived main tasks (collapsed chevron rows) first,
+  oldest first, then the current main task (expanded chevron row) with its nested subtask list
+  last; a long list scrolls inside the single `.progress-panel-body` capped by the panel's max
+  height. The `update_progress` tool card shows only the current main task and its subtasks
+  (arguments carry no history).
 - The header's toggle area (everywhere but the rightmost progress ring button) flips expanded
   <-> title bar. The ring button jumps to the circle in one click, and the circle restores the
   mode it came from — expanded stays expanded, title bar stays title bar; its restored target is
@@ -202,6 +207,7 @@ test; integration:
 The activation/reminder scenarios are SCN-PROGRESS-018–022 (guidance wording, no-plan nudge at 8
 calls, stale-plan echo and reset, compaction resync and failed compaction, reminders disabled).
 `lib/rpc-manager-side-codemode.integration.test.mjs` pins the new tool in a Code mode parent's
-declared tool list. The hierarchy/history scenarios are SCN-PROGRESS-025–030 (header always the
+declared tool list. The hierarchy/history scenarios are SCN-PROGRESS-025–031 (header always the
 main task title, nested subtasks and history rows, rollover keeping counts only, history folded
-from the branch without resending, body scrolling, version 1 migration).
+from the branch without resending, body scrolling, version 1 migration, timeline order with
+collapse arrows and indented subtasks without a guide line).

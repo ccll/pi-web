@@ -74,12 +74,26 @@ export function nextProgressPanelModeState(
   }
 }
 
+function ProgressMainChevron({ expanded }: { expanded: boolean }) {
+  return (
+    <svg
+      className={`progress-main-chevron${expanded ? " is-expanded" : ""}`}
+      width="12"
+      height="12"
+      viewBox="0 0 16 16"
+      aria-hidden="true"
+      data-progress-chevron={expanded ? "expanded" : "collapsed"}
+    >
+      <path d={expanded ? "M3.5 6l4.5 4.5L12.5 6" : "M6 3.5L10.5 8 6 12.5"} />
+    </svg>
+  );
+}
+
 function ProgressStatusIcon({ status }: { status: ProgressTaskStatus }) {
   if (status === "completed") {
     return (
       <svg className="progress-task-icon is-completed" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
-        <circle cx="8" cy="8" r="7" className="progress-task-icon-fill" />
-        <path d="M4.8 8.2l2.1 2.1 4.3-4.6" className="progress-task-icon-check" />
+        <path className="progress-task-icon-check" d="M3.5 8.4l3 3 6-6.4" />
       </svg>
     );
   }
@@ -105,19 +119,19 @@ function ProgressStatusIcon({ status }: { status: ProgressTaskStatus }) {
   return <span className="progress-task-dot" aria-hidden="true" />;
 }
 
-/** Archived main tasks as single rows: completion check and title only, newest first. */
+/** Archived main tasks in history order, collapsed: a right chevron and the title only. */
 function ProgressHistoryRows({ history }: { history: readonly ProgressHistoryItem[] }) {
   if (history.length === 0) return null;
-  const newestFirst = [...history].reverse();
   return (
     <ul className="progress-history-list">
-      {newestFirst.map((item, index) => (
+      {history.map((item, index) => (
         <li
           key={`${item.title}-${index}`}
           className="progress-history-item"
           data-progress-history-status="completed"
+          data-progress-history-expanded="false"
         >
-          <ProgressStatusIcon status="completed" />
+          <ProgressMainChevron expanded={false} />
           <span className="progress-history-title">{item.title}</span>
         </li>
       ))}
@@ -127,8 +141,9 @@ function ProgressHistoryRows({ history }: { history: readonly ProgressHistoryIte
 
 /**
  * The hierarchical task rows shared by the floating panel and an
- * `update_progress` tool card: the current main task with its plan-ordered
- * subtasks beneath it, then archived main tasks as single completed rows.
+ * `update_progress` tool card: archived main tasks first in history order
+ * (collapsed rows), then the current main task row (expanded) with its
+ * plan-ordered subtasks indented beneath it.
  */
 export function ProgressTaskList({
   progress,
@@ -140,13 +155,15 @@ export function ProgressTaskList({
   const history = progress.history ?? [];
   return (
     <div className={`progress-tasks${className ? ` ${className}` : ""}`}>
+      <ProgressHistoryRows history={history} />
       <div
         className="progress-main-task"
         data-progress-main-task
         data-progress-main-status={progress.mainTask.status}
+        data-progress-main-expanded="true"
       >
         <div className="progress-main-row">
-          <ProgressStatusIcon status={progress.mainTask.status} />
+          <ProgressMainChevron expanded />
           <span className="progress-main-title">{progress.mainTask.title}</span>
         </div>
         {progress.tasks.length > 0 && (
@@ -164,7 +181,6 @@ export function ProgressTaskList({
           </ul>
         )}
       </div>
-      <ProgressHistoryRows history={history} />
     </div>
   );
 }
