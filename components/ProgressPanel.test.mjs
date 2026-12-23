@@ -57,6 +57,7 @@ test("renders the expanded panel in plan order with every task status", () => {
   assert.equal(html.match(/class="progress-spinner"/g)?.length, 1);
   assert.equal(html.match(/data-progress-status="completed"/g)?.length, 2);
   assert.equal(html.match(/data-progress-status="pending"/g)?.length, 2);
+  assert.doesNotMatch(html, /progress-section-title|data-progress-group/);
 
   const parallel = renderView({
     version: 1,

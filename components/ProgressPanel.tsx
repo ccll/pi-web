@@ -32,7 +32,7 @@ function writeCollapsedPreference(collapsed: boolean): void {
 function ProgressStatusIcon({ status }: { status: ProgressTaskStatus }) {
   if (status === "completed") {
     return (
-      <svg className="progress-task-icon is-completed" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+      <svg className="progress-task-icon is-completed" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
         <circle cx="8" cy="8" r="7" className="progress-task-icon-fill" />
         <path d="M4.8 8.2l2.1 2.1 4.3-4.6" className="progress-task-icon-check" />
       </svg>
@@ -79,7 +79,7 @@ function ProgressRing({ percent, active, complete }: { percent: number; active: 
   const circumference = 2 * Math.PI * radius;
   return (
     <span className={`progress-panel-ring${complete ? " is-complete" : ""}`} aria-hidden="true">
-      <svg width="26" height="26" viewBox="0 0 24 24">
+      <svg width="22" height="22" viewBox="0 0 24 24">
         <circle className="progress-panel-ring-track" cx="12" cy="12" r={radius} />
         {complete ? (
           <path className="progress-panel-ring-check" d="M7.6 12.3l3 3 5.8-6" />
@@ -144,8 +144,8 @@ export function ProgressPanelView({ progress, collapsed, onToggle, className }: 
         <span className="progress-panel-count">{copy.text("count", { done: counts.completed, total: counts.total })}</span>
         <svg
           className="progress-panel-chevron"
-          width="12"
-          height="12"
+          width="10"
+          height="10"
           viewBox="0 0 12 12"
           fill="none"
           stroke="currentColor"

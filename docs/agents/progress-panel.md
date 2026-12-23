@@ -25,8 +25,10 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   `pi-web:progress-panel-collapsed`, default expanded), `ProgressPanelView` (controlled shell for
   tests), `ProgressTaskList` (shared by the panel and an `update_progress` tool card, rendered flat
   in plan order with the status icon per row).
-- `app/progress-panel.css`: theme-token styles, reduced-motion handling, 640px phone width/height
-  caps. Imported from `app/layout.tsx`.
+- `app/progress-panel.css`: theme-token styles matching the transcript navigation rail (plain
+  `--bg-panel` surface, no gradient, `opacity: 0.45` at rest and `1` on hover/focus-within),
+  compact header/rows with smaller type, reduced-motion handling, 640px phone width/height caps.
+  Imported from `app/layout.tsx`.
 - `hooks/useAgentSession.ts`: `progress` state; applies `context.progress` from session/context
   reads, `state.progress` from `get_state`, and the live `progress_update` event. Re-parses at the
   boundary with `parseProgressState`.
@@ -35,9 +37,9 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   toasts. `NoticeShelf` in floating mode takes the remaining flex height (`flex: 1 1 auto;
   min-height: 0`) so the two stack instead of overlapping. `components/SessionChatPanel.tsx`'s
   right-panel chats pass `panel`, so side chats/subagents never render the panel.
-- `components/MessageView.tsx`: `update_progress` cards preview `completed/total · current task`
-  and expanded view renders `ProgressTaskList` (summary + groups) in place of JSON / generic
-  field rows.
+- `components/MessageView.tsx`: `update_progress` cards preview `completed/total · in-progress
+  tasks` and expanded view renders `ProgressTaskList` (summary + plan-ordered rows) in place of
+  JSON / generic field rows.
 - `lib/agent-session-wrapper.ts`: relays a `progress_update` event when an `entry_appended` entry
   is a progress custom entry (`progressStateFromCustomEntry` returns `null` for a cleared plan),
   includes `progress` in `get_state` from the active branch (with a `getEntries()` fallback for

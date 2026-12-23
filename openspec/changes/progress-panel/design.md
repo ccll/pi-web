@@ -59,16 +59,21 @@ cache。side chat 的 tool policy 仍会拦下对 `update_progress` 的调用，
 面板放在 `ChatWindow` 转录区右上角，与 toast 共用 `.chat-overlay-dock` 纵向停靠区：
 
 - 桌面端在转录区里 `right: CHAT_MINIMAP_WIDTH`，不压 minimap 轨道；
-- 面板 `width: min(328px, calc(100vw - 32px))`，展开时 `max-height: min(62dvh, 480px)`，
+- 面板 `width: min(280px, calc(100vw - 32px))`，展开时 `max-height: min(58dvh, 420px)`，
   内部列表滚动，任务多也显示得下（解决 rpiv-todo 高度太低的问题）；
 - 默认展开；点击头部按钮收起/展开，收起状态存 `localStorage`（`pi-web:progress-panel-collapsed`）；
+- 视觉风格与转录区右侧跳转导航栏一致：朴素 `var(--bg-panel)` 背景、无渐变，
+  `1px solid var(--border)` 边框与同等阴影；静止时 `opacity: 0.45`，悬停或 `focus-within` 时
+  变为 1，过渡 `opacity 0.16s ease`；
+- 头部与收起状态紧凑，字号比旧版小一号（基础 11.5px、任务 11px），header 内边距收窄，
+  环形进度 22px、箭头 10px；
 - 展开 header 常驻环形进度（完成比例，全部完成显示对勾）、标题、进行中任务/摘要与
   `2 of 5` 计数；进度条常驻在 header 下方；收起时仍能看到计数和进行中任务；
-- 任务按任务表提交时的自然顺序平铺显示，不按状态重新分组；进行中一行有 accent 底色与
-  旋转图标（可同时多行），完成项划线变淡，待办用空心圆；
+- 任务按任务表提交时的自然顺序平铺显示，不按状态重新分组，也没有状态分组标题；进行中一行有
+  accent 底色与旋转图标（可同时多行），完成项划线变淡，待办用空心圆；
 - 全部完成时面板加 `is-complete`，环、进度条与计数切换为 success 色并显示「全部完成」；
-- `prefers-reduced-motion` 下关闭旋转、脉冲与过渡；手机端宽度收窄到
-  `min(300px, calc(100vw - 24px))`，高度 `min(52dvh, 380px)`；
+- `prefers-reduced-motion` 下关闭旋转、脉冲、入场动画与过渡；手机端宽度收窄到
+  `min(260px, calc(100vw - 24px))`，高度 `min(50dvh, 340px)`；
 - 只读右栏的 panel chat（side chat / subagent 查看器）不渲染面板，避免继承的父计划误导；
   主会话是唯一显示入口。
 
