@@ -5,6 +5,7 @@ import {
   CHAT_SCROLL_REATTACH_TOLERANCE,
   CHAT_SCROLL_TAIL_TOLERANCE,
   getLiveFollowAttached,
+  isScrollAtTail,
 } from "@/lib/chat-lazy-load";
 import { animateScrollTo, type ScrollAnimation } from "@/lib/scroll-animation";
 import {
@@ -86,9 +87,34 @@ export function useTranscriptScroll({
   const pendingScrollToUserRef = useRef(false);
   const isNearBottomRef = useRef(true);
   const previousScrollTopRef = useRef(0);
+  const previousClientHeightRef = useRef(0);
+  const previousScrollHeightRef = useRef(0);
+  const tailBeforeResizeRef = useRef(false);
+  const deferInitialScrollRef = useRef(deferInitialScroll);
+  deferInitialScrollRef.current = deferInitialScroll;
+  const promptAnchorActiveRef = useRef(promptAnchorActive);
+  promptAnchorActiveRef.current = promptAnchorActive;
   const liveFollowFrameRef = useRef<number | null>(null);
   const scrollAnimationRef = useRef<ScrollAnimation | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const rememberScrollGeometry = useCallback((
+    container: HTMLDivElement,
+    scrollTop: number,
+    atTail: boolean,
+  ) => {
+    previousScrollTopRef.current = scrollTop;
+    previousClientHeightRef.current = container.clientHeight;
+    previousScrollHeightRef.current = container.scrollHeight;
+    tailBeforeResizeRef.current = atTail;
+  }, []);
+  const rememberCurrentGeometry = useCallback((container: HTMLDivElement) => {
+    rememberScrollGeometry(
+      container,
+      container.scrollTop,
+      isScrollAtTail(container.scrollTop, container.clientHeight, container.scrollHeight),
+    );
+  }, [rememberScrollGeometry]);
 
   const updateNavState = useCallback((next: TranscriptNavState) => {
     setNavState((previous) => (
@@ -143,8 +169,8 @@ export function useTranscriptScroll({
     // the keyboard-shifted document layer visibly jumps the whole app while
     // streaming content follows the tail.
     scrollTo(container, container.scrollHeight, behavior);
-    previousScrollTopRef.current = container.scrollTop;
-  }, [scrollTo]);
+    rememberCurrentGeometry(container);
+  }, [rememberCurrentGeometry, scrollTo]);
 
   const detachLiveFollow = useCallback(() => {
     cancelLiveFollow();
@@ -160,10 +186,10 @@ export function useTranscriptScroll({
     if (!container) return;
     const previousTop = container.scrollTop;
     detachLiveFollow();
-    previousScrollTopRef.current = previousTop;
+    rememberScrollGeometry(container, previousTop, false);
     scrollTo(container, 0, "smooth");
     refreshNavState();
-  }, [detachLiveFollow, refreshNavState, scrollTo]);
+  }, [detachLiveFollow, refreshNavState, rememberScrollGeometry, scrollTo]);
 
   const scrollToLatest = useCallback(() => {
     // The reader asked for the tail, so the live follow attaches now, as if they had scrolled
@@ -206,10 +232,15 @@ export function useTranscriptScroll({
       - container.getBoundingClientRect().top
       + container.scrollTop
       - viewportOffset;
-    previousScrollTopRef.current = previousTop;
     scrollTo(container, targetTop, behavior);
+    rememberScrollGeometry(
+      container,
+      previousTop,
+      behavior !== "smooth"
+        && isScrollAtTail(container.scrollTop, container.clientHeight, container.scrollHeight),
+    );
     refreshNavState();
-  }, [cancelLiveFollow, refreshNavState, scrollTo]);
+  }, [cancelLiveFollow, refreshNavState, rememberScrollGeometry, scrollTo]);
 
   const scrollUserMsgToTop = useCallback(() => {
     const container = scrollContainerRef.current;
@@ -222,9 +253,9 @@ export function useTranscriptScroll({
     cancelLiveFollow();
     cancelScrollAnimation();
     isNearBottomRef.current = true;
-    previousScrollTopRef.current = targetTop;
     container.scrollTo({ top: targetTop, behavior: "auto" });
-  }, [cancelLiveFollow, cancelScrollAnimation]);
+    rememberCurrentGeometry(container);
+  }, [cancelLiveFollow, cancelScrollAnimation, rememberCurrentGeometry]);
 
   const handleScrollPositionChange = useCallback(() => {
     const container = scrollContainerRef.current;
@@ -232,9 +263,11 @@ export function useTranscriptScroll({
       const { scrollTop, clientHeight, scrollHeight } = container;
       const isAgentRunning = agentRunningRef.current;
       const wasAttached = isNearBottomRef.current;
-      const isAttached = getLiveFollowAttached(
+      const previousScrollTop = previousScrollTopRef.current;
+      const atTail = isScrollAtTail(scrollTop, clientHeight, scrollHeight);
+      let isAttached = getLiveFollowAttached(
         wasAttached,
-        previousScrollTopRef.current,
+        previousScrollTop,
         scrollTop,
         clientHeight,
         scrollHeight,
@@ -242,8 +275,22 @@ export function useTranscriptScroll({
           ? CHAT_SCROLL_REATTACH_TOLERANCE
           : CHAT_SCROLL_TAIL_TOLERANCE,
       );
+      // A taller viewport or shorter transcript makes the browser clamp a tail
+      // reader upward onto the new tail. That is not the reader scrolling up.
+      const maxScrollDrop = (previousScrollHeightRef.current - previousClientHeightRef.current)
+        - (scrollHeight - clientHeight);
+      if (
+        !isAttached
+        && wasAttached
+        && scrollTop < previousScrollTop
+        && maxScrollDrop > 0
+        && Math.abs((previousScrollTop - scrollTop) - maxScrollDrop) <= 1
+        && atTail
+      ) {
+        isAttached = true;
+      }
       isNearBottomRef.current = isAttached;
-      previousScrollTopRef.current = scrollTop;
+      rememberScrollGeometry(container, scrollTop, atTail);
       updateNavState(getTranscriptNavState(
         scrollTop,
         clientHeight,
@@ -257,17 +304,39 @@ export function useTranscriptScroll({
         cancelLiveFollow();
       }
     }
-  }, [agentRunningRef, cancelLiveFollow, scrollToBottom, updateNavState]);
+  }, [agentRunningRef, cancelLiveFollow, rememberScrollGeometry, scrollToBottom, updateNavState]);
 
   useEffect(() => {
     const container = scrollContainerRef.current;
     if (!container) return;
-    previousScrollTopRef.current = container.scrollTop;
+    rememberCurrentGeometry(container);
     container.addEventListener("scroll", handleScrollPositionChange, { passive: true });
+    const resizeObserver = typeof ResizeObserver === "undefined"
+      ? null
+      : new ResizeObserver(() => {
+        const wasAtTail = isNearBottomRef.current || tailBeforeResizeRef.current;
+        const anchored = promptAnchorActiveRef.current || pendingScrollToUserRef.current;
+        if (!deferInitialScrollRef.current && !anchored && wasAtTail) {
+          // The extension status shelf, the composer growing or a taller window
+          // changed the transcript's viewport: a reader at the tail stays at the
+          // newest message, and a restored anchor that was at the tail follows again.
+          isNearBottomRef.current = true;
+          if (!isScrollAtTail(container.scrollTop, container.clientHeight, container.scrollHeight)) {
+            scrollToBottom("auto");
+          } else {
+            rememberScrollGeometry(container, container.scrollTop, true);
+          }
+        } else {
+          rememberCurrentGeometry(container);
+        }
+        refreshNavState();
+      });
+    resizeObserver?.observe(container);
     return () => {
+      resizeObserver?.disconnect();
       container.removeEventListener("scroll", handleScrollPositionChange);
     };
-  }, [messageCount, loading, handleScrollPositionChange]);
+  }, [handleScrollPositionChange, loading, messageCount, refreshNavState, rememberCurrentGeometry, rememberScrollGeometry, scrollToBottom]);
 
   useEffect(() => {
     if (!agentRunning) setPromptAnchorActive(false);

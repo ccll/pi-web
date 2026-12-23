@@ -51,7 +51,24 @@ function setup(t, {
     return id;
   };
   globalThis.cancelAnimationFrame = (id) => { frames.delete(id); };
-  t.after(() => { delete globalThis.requestAnimationFrame; delete globalThis.cancelAnimationFrame; });
+  const resizeObservers = [];
+  globalThis.ResizeObserver = class {
+    constructor(callback) {
+      this.callback = callback;
+      this.active = true;
+      resizeObservers.push(this);
+    }
+    observe() {}
+    disconnect() { this.active = false; }
+  };
+  t.after(() => {
+    delete globalThis.requestAnimationFrame;
+    delete globalThis.cancelAnimationFrame;
+    delete globalThis.ResizeObserver;
+  });
+  const fireResize = () => {
+    for (const observer of resizeObservers) if (observer.active) observer.callback([]);
+  };
   const agentRunningRef = { current: false };
   const props = {
     messageCount: 0,
@@ -74,7 +91,7 @@ function setup(t, {
     for (const callback of due) callback(timestamp);
   };
   const pendingFrames = () => frames.size;
-  return { hook, container, render, runFrames, pendingFrames, agentRunningRef, anchors };
+  return { hook, container, render, runFrames, pendingFrames, fireResize, agentRunningRef, anchors };
 }
 
 test("the first messages open at the newest one, unless a saved position is restored", (t) => {
@@ -418,6 +435,106 @@ test("a manual scroll cancels a running jump", (t) => {
   runFrames(FAST_SCROLL_DURATION_MS);
   assert.equal(container.scrollTop, 3000);
   assert.equal(pendingFrames(), 0);
+});
+
+test("a status shelf shrinking the viewport keeps a tail reader pinned and following", (t) => {
+  const { hook, container, render, runFrames, fireResize, agentRunningRef } = setup(t);
+  render({ loading: false, messageCount: 20 });
+  container.calls.length = 0;
+
+  // The extension status shelf appears: the transcript loses 36px, scrollTop stays put.
+  container.clientHeight = 764;
+  fireResize();
+  hook.flush();
+  assert.deepEqual(container.calls, [{ top: 5000, behavior: "auto" }]);
+  assert.equal(container.scrollTop, 4236);
+  assert.equal(hook.result.navState.atBottom, true);
+
+  agentRunningRef.current = true;
+  render({ agentRunning: true });
+  container.calls.length = 0;
+  container.scrollHeight = 5600;
+  hook.result.followLiveOutput();
+  runFrames();
+  assert.deepEqual(container.calls, [{ top: 5600, behavior: "auto" }]);
+});
+
+test("a restored anchor that sat at the tail follows again when the viewport shrinks", (t) => {
+  const { hook, container, render, runFrames, fireResize } = setup(t, { deferInitialScroll: true });
+  render({ loading: false, messageCount: 20 });
+  container.calls.length = 0;
+  container.scrollTop = 0;
+  // Restore to the bottom row: its top is the viewport offset plus the scroll height.
+  hook.result.scrollToMessage({ getBoundingClientRect: () => ({ top: 4216 }) });
+  hook.flush();
+  assert.equal(container.scrollTop, 4200);
+  render({ deferInitialScroll: false }); // the restore cleared, as ChatWindow's pendingScrollRestore does
+
+  container.calls.length = 0;
+  container.clientHeight = 764;
+  fireResize();
+  hook.flush();
+  assert.deepEqual(container.calls, [{ top: 5000, behavior: "auto" }]);
+  assert.equal(container.scrollTop, 4236);
+
+  container.calls.length = 0;
+  container.scrollHeight = 5400;
+  hook.result.followLiveOutput();
+  runFrames();
+  assert.deepEqual(container.calls, [{ top: 5400, behavior: "auto" }]);
+});
+
+test("a reader away from the tail keeps their place when the viewport shrinks", (t) => {
+  const { hook, container, render, fireResize } = setup(t);
+  render({ loading: false, messageCount: 20 });
+  container.userScrollTo(1000);
+  hook.flush();
+  container.calls.length = 0;
+
+  container.clientHeight = 764;
+  fireResize();
+  hook.flush();
+  assert.deepEqual(container.calls, []);
+  assert.equal(container.scrollTop, 1000);
+  assert.equal(hook.result.navState.atBottom, false);
+});
+
+test("a taller viewport clamping a tail reader to the new tail keeps the follow attached", (t) => {
+  const { hook, container, render, runFrames, fireResize, agentRunningRef } = setup(t);
+  render({ loading: false, messageCount: 20 });
+  agentRunningRef.current = true;
+  render({ agentRunning: true });
+  container.calls.length = 0;
+
+  // The status shelf hides: the browser clamps scrollTop from 4200 to 4100 and fires scroll.
+  container.clientHeight = 900;
+  container.scrollTop = 4100;
+  container.emitScroll();
+  hook.flush();
+  fireResize();
+  hook.flush();
+  assert.deepEqual(container.calls, []);
+
+  container.calls.length = 0;
+  container.scrollHeight = 5600;
+  hook.result.followLiveOutput();
+  runFrames();
+  assert.deepEqual(container.calls, [{ top: 5600, behavior: "auto" }]);
+});
+
+test("the prompt anchor keeps the viewport change for its spacer", (t) => {
+  const { hook, container, render, fireResize, agentRunningRef } = setup(t);
+  render({ loading: false, messageCount: 20 });
+  hook.result.lastUserMsgRef.current = { getBoundingClientRect: () => ({ top: -1000 }) };
+  agentRunningRef.current = true;
+  hook.result.anchorPrompt();
+  render({ messageCount: 21, agentRunning: true });
+  container.calls.length = 0;
+
+  container.clientHeight = 764;
+  fireResize();
+  hook.flush();
+  assert.deepEqual(container.calls, []);
 });
 
 test("reduced motion jumps at once", (t) => {
