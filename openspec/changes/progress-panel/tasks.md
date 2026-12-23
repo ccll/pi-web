@@ -112,3 +112,8 @@
 
 - [x] 17.1 `components/ProgressPanel.tsx`：当前主任务完成（`progressIsComplete`）时主任务行左侧由 `ProgressMainChevron` 改为 `ProgressStatusIcon status="completed"`（绿色圆形勾），子任务列表继续展开在其下
 - [x] 17.2 测试与场景：`components/ProgressPanel.test.mjs` 断言完成态当前主任务行绿勾（含 `.progress-task-icon-fill`）且无展开箭头、子任务仍渲染；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁与真实页面验证后部署 4082/4080
+
+## 18. 仅最小化圆球允许半透明
+
+- [x] 18.1 `app/progress-panel.css`：`.progress-panel` 基础透明度 0.7→1；透明度规则限定为 `.progress-panel.is-minimized`（静止 0.7，hover/focus-within 1），展开态与标题栏态不再半透明；桌面停靠列保持始终不透明
+- [x] 18.2 测试与说明：`components/ChatWindow.progress-panel.test.mjs` 断言三态透明度规则；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁与真实页面验证后部署 4082/4080

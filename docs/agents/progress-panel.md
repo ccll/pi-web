@@ -72,8 +72,10 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   count.
 - `app/progress-panel.css`: theme-token styles matching the transcript navigation rail (plain
   `--bg-panel` surface, no gradient, no shadow/glow, and completed adds no success-coloured
-  border halo); phones are `opacity: 0.7` at rest and `1` on
-  hover/focus-within, desktop is fully opaque with no fade transition. Compact single-line 36px
+  border halo); expanded and title-bar states are fully opaque everywhere (phones included,
+  so transcript text underneath never bleeds through); only the minimized circle is `opacity: 0.7`
+  at rest and `1` on hover/focus-within, while desktop keeps all states fully opaque with no fade
+  transition. Compact single-line 36px
   header (the current main task title is the heading; the count sits at the right; no fixed panel
   name and subtitle row, no expand/collapse chevron and no separate shrink icon) is a toggle button
   (`padding: 0 35px 0 9px`) plus an absolute 26px button at `top: 5px; right: 5px` holding the

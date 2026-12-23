@@ -41,6 +41,12 @@ test("desktop docks the progress panel beside the messages and mobile keeps the 
   assert.match(css, /\.progress-panel-rail \{[^}]*flex: 0 100 300px;[^}]*min-width: 200px;[^}]*max-width: 300px;[^}]*padding: 0 0 0 20px;/);
   assert.match(css, /\.progress-panel-rail:has\(\.progress-panel\.is-minimized\) \{\s*flex: 0 0 58px;\s*width: 58px;\s*min-width: 58px;\s*max-width: 58px;/);
   assert.match(css, /\.progress-panel-rail \.progress-panel \{\s*position: sticky;\s*top: 16px;\s*width: min\(280px, 100%\);\s*max-width: 100%;\s*opacity: 1;\s*transition: none;/);
+  // Expanded and title-bar states are always opaque; only the minimized circle
+  // is translucent at rest and becomes solid on hover/focus.
+  assert.match(css, /\.progress-panel \{[^}]*opacity: 1;[^}]*transition: opacity 0\.16s ease;/);
+  assert.match(css, /\.progress-panel\.is-minimized \{\s*opacity: 0\.7;\s*\}/);
+  assert.match(css, /\.progress-panel\.is-minimized:hover,\s*\.progress-panel\.is-minimized:focus-within \{\s*opacity: 1;\s*\}/);
+  assert.doesNotMatch(css, /\.progress-panel:hover,\s*\n\.progress-panel:focus-within/);
   assert.match(css, /\.progress-task\[data-progress-status="completed"\] \{\s*color: color-mix\(in srgb, var\(--text-dim\) 60%, transparent\);/);
   assert.doesNotMatch(css, /text-decoration: line-through/);
   assert.match(css, /\.progress-task-title \{[^}]*overflow-wrap: anywhere;[^}]*word-break: break-word;/);

@@ -2,9 +2,11 @@
    in a right rail inside the transcript's scroll layer, beside the messages
    (never over them, scrollbar untouched, fully opaque, spaced from edges, capped
    at 280px and shrinking first when space is tight); phones keep it floating at
-   the transcript's top-right, half the viewport wide, translucent at rest and
-   solid on hover or focus. One click cycles expanded -> title bar -> 38px
-   progress circle -> expanded.
+   the transcript's top-right, half the viewport wide. Expanded and title-bar
+   states are fully opaque so transcript text underneath never shows through;
+   only the 38px minimized circle may be translucent (0.7 at rest, solid on
+   hover or focus). One click cycles expanded -> title bar -> 38px progress
+   circle -> expanded.
    Styled like the transcript navigation rail: plain var(--bg-panel) surface
    with no gradient. Every colour comes from the app theme tokens, so it reads
    on all light and dark themes. */
@@ -26,12 +28,18 @@
   background: var(--bg-panel);
   border: 1px solid var(--border);
   border-radius: 12px;
-  opacity: 0.7;
+  opacity: 1;
   transition: opacity 0.16s ease;
 }
 
-.progress-panel:hover,
-.progress-panel:focus-within {
+/* Only the minimized circle may be translucent; the expanded panel and the
+   title bar stay fully opaque so text underneath them is never mixed in. */
+.progress-panel.is-minimized {
+  opacity: 0.7;
+}
+
+.progress-panel.is-minimized:hover,
+.progress-panel.is-minimized:focus-within {
   opacity: 1;
 }
 
