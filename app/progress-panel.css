@@ -23,7 +23,7 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 16%, transparent);
-  opacity: 0.45;
+  opacity: 0.7;
   transition: opacity 0.16s ease;
 }
 
@@ -45,10 +45,10 @@
 .progress-panel-header {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   width: 100%;
   min-width: 0;
-  padding: 6px 9px 5px 10px;
+  padding: 5px 8px 5px 9px;
   border: none;
   background: transparent;
   color: inherit;
@@ -71,8 +71,8 @@
   position: relative;
   display: inline-flex;
   flex: 0 0 auto;
-  width: 22px;
-  height: 22px;
+  width: 14px;
+  height: 14px;
   color: var(--accent);
 }
 
@@ -88,13 +88,13 @@
 .progress-panel-ring-track {
   fill: color-mix(in srgb, var(--bg-panel) 78%, var(--border) 22%);
   stroke: color-mix(in srgb, var(--border) 88%, transparent);
-  stroke-width: 2.2;
+  stroke-width: 2.8;
 }
 
 .progress-panel-ring-fill {
   fill: none;
   stroke: currentColor;
-  stroke-width: 2.2;
+  stroke-width: 2.8;
   stroke-linecap: round;
   transform: rotate(-90deg);
   transform-origin: 12px 12px;
@@ -104,7 +104,7 @@
 .progress-panel-ring-check {
   fill: none;
   stroke: currentColor;
-  stroke-width: 2.1;
+  stroke-width: 2.7;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -113,11 +113,11 @@
   position: absolute;
   top: 0;
   right: 0;
-  width: 6px;
-  height: 6px;
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 0 2px var(--bg-panel);
+  box-shadow: 0 0 0 1.5px var(--bg-panel);
   animation: progress-panel-pulse 1.6s ease-in-out infinite;
 }
 
@@ -135,28 +135,21 @@
 
 .progress-panel-heading {
   display: flex;
-  flex-direction: column;
-  gap: 0;
+  align-items: center;
   min-width: 0;
   flex: 1 1 auto;
 }
 
 .progress-panel-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 11.5px;
   font-weight: 650;
   line-height: 1.2;
   letter-spacing: 0.01em;
   color: var(--text);
-}
-
-.progress-panel-subtitle {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 10px;
-  line-height: 1.25;
-  color: var(--text-muted);
 }
 
 .progress-panel-count {
@@ -180,7 +173,7 @@
 .progress-panel-meter {
   flex: 0 0 auto;
   height: 2px;
-  margin: 0 10px;
+  margin: 0 9px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--border) 72%, transparent);
   overflow: hidden;
@@ -360,7 +353,7 @@
 
 @media (max-width: 640px) {
   .progress-panel {
-    width: min(260px, calc(100vw - 24px));
+    width: min(280px, 50vw);
     max-height: min(50dvh, 340px);
   }
 }

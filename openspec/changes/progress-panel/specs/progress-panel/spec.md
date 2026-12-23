@@ -60,16 +60,16 @@ pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `
 
 ### Requirement: 悬浮进度面板
 
-`ProgressPanel` SHALL 作为原生 React 面板悬浮在会话右上角，默认展开，显示环形进度、计数、进度条与按计划顺序排列的任务列表（多个 `in_progress` 行各自显示旋转图标），SHALL 可收起并保留头部摘要（列出全部进行中任务），全部完成后显示完成态，空计划渲染为空，并且 SHALL 在 `update_progress` 工具卡里复用同一任务列表。面板五种语言文案 SHALL 拥有相同键集合。
+`ProgressPanel` SHALL 作为原生 React 面板悬浮在会话右上角，默认展开，显示环形进度、计数、进度条与按计划顺序排列的任务列表（多个 `in_progress` 行各自显示旋转图标），SHALL 可收起并保留单行头部标题（以进行中任务/摘要/待办任务/全部完成作为标题，列出全部进行中任务，不再显示固定的面板名称与副标题两行），全部完成后显示完成态，空计划渲染为空，并且 SHALL 在 `update_progress` 工具卡里复用同一任务列表。面板五种语言文案 SHALL 拥有相同键集合。
 
 #### Scenario: SCN-PROGRESS-009 renders the expanded panel in plan order with every task status
 - **WHEN** 面板以一份包含三种状态且有两个 `in_progress` 的任务表渲染
-- **THEN** 面板默认展开，计数与进度条宽度正确，任务按提交顺序排列，每个 `in_progress` 行有旋转图标，头部副标题列出全部进行中任务
+- **THEN** 面板默认展开，计数与进度条宽度正确，任务按提交顺序排列，每个 `in_progress` 行有旋转图标，头部单行标题列出全部进行中任务且不渲染面板名称或副标题
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "renders the expanded panel in plan order with every task status" components/ProgressPanel.test.mjs`
 
 #### Scenario: SCN-PROGRESS-010 a collapsed panel keeps the header and hides the task list
 - **WHEN** 面板处于收起状态
-- **THEN** 头部保留标题、当前进行中任务与计数，`aria-expanded="false"`，任务列表不渲染
+- **THEN** 头部保留单行进行中任务标题与计数，`aria-expanded="false"`，任务列表不渲染
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "a collapsed panel keeps the header and hides the task list" components/ProgressPanel.test.mjs`
 
 #### Scenario: SCN-PROGRESS-011 an all-completed plan shows the complete state

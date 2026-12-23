@@ -26,10 +26,11 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   tests), `ProgressTaskList` (shared by the panel and an `update_progress` tool card, rendered flat
   in plan order with the status icon per row).
 - `app/progress-panel.css`: theme-token styles matching the transcript navigation rail (plain
-  `--bg-panel` surface, no gradient, `opacity: 0.45` at rest and `1` on hover/focus-within),
-  compact header/rows with smaller type, no mount animation (the panel appears immediately when
-  switching sessions), reduced-motion handling, 640px phone width/height caps. Imported from
-  `app/layout.tsx`.
+  `--bg-panel` surface, no gradient, `opacity: 0.7` at rest and `1` on hover/focus-within),
+  compact single-line header (the in-progress task titles, summary or all-done text is the title;
+  no fixed panel name and subtitle row) with smaller type and a 14px ring, no mount animation (the
+  panel appears immediately when switching sessions), reduced-motion handling, 640px phone caps
+  `width: min(280px, 50vw)` and `max-height: min(50dvh, 340px)`. Imported from `app/layout.tsx`.
 - `hooks/useAgentSession.ts`: `progress` state; applies `context.progress` from session/context
   reads, `state.progress` from `get_state`, and the live `progress_update` event. Re-parses at the
   boundary with `parseProgressState`.
@@ -62,7 +63,9 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   hides older plans on the branch; malformed entries are skipped.
 - Tasks render in the submitted plan order, never regrouped by status, so the list reads as the
   plan's progression. Several tasks may be `in_progress` at once: every one gets its own spinner,
-  and the header subtitle, card preview and tool result text join all their titles with `, `.
+  and the header's single-line title, card preview and tool result text join all their titles with
+  `, `. When no task is active the title falls back to the summary, then the first pending task;
+  `copy.title` remains only for the panel's `aria-label` and toggle tooltip.
 - A cleared plan leaves the component returning `null`; the header disappears as soon as the
   `progress_update` (or snapshot) arrives.
 - Side chats request the parent's full tool list for prompt-cache reuse (ADR 0007), so they load

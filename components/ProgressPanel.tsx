@@ -79,7 +79,7 @@ function ProgressRing({ percent, active, complete }: { percent: number; active: 
   const circumference = 2 * Math.PI * radius;
   return (
     <span className={`progress-panel-ring${complete ? " is-complete" : ""}`} aria-hidden="true">
-      <svg width="22" height="22" viewBox="0 0 24 24">
+      <svg width="14" height="14" viewBox="0 0 24 24">
         <circle className="progress-panel-ring-track" cx="12" cy="12" r={radius} />
         {complete ? (
           <path className="progress-panel-ring-check" d="M7.6 12.3l3 3 5.8-6" />
@@ -113,7 +113,7 @@ export function ProgressPanelView({ progress, collapsed, onToggle, className }: 
   const counts = progressCounts(progress);
   const complete = counts.total > 0 && counts.completed === counts.total;
   const activeTitles = progressInProgressTasks(progress).map((task) => task.title).join(", ");
-  const subtitle = complete
+  const heading = complete
     ? copy.allDone
     : activeTitles
       || progress.summary
@@ -138,14 +138,13 @@ export function ProgressPanelView({ progress, collapsed, onToggle, className }: 
       >
         <ProgressRing percent={counts.percent} active={counts.inProgress > 0} complete={complete} />
         <span className="progress-panel-heading">
-          <span className="progress-panel-title">{copy.title}</span>
-          {subtitle !== "" && <span className="progress-panel-subtitle">{subtitle}</span>}
+          {heading !== "" && <span className="progress-panel-title">{heading}</span>}
         </span>
         <span className="progress-panel-count">{copy.text("count", { done: counts.completed, total: counts.total })}</span>
         <svg
           className="progress-panel-chevron"
-          width="10"
-          height="10"
+          width="9"
+          height="9"
           viewBox="0 0 12 12"
           fill="none"
           stroke="currentColor"

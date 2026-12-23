@@ -39,7 +39,9 @@ test("renders the expanded panel in plan order with every task status", () => {
   assert.match(html, />2 of 5</);
   assert.match(html, /width:40%/);
   assert.match(html, />Ship the panel</);
-  assert.match(html, /progress-panel-subtitle">Draw the panel</);
+  assert.match(html, /progress-panel-title">Draw the panel</);
+  assert.equal(html.match(/class="progress-panel-title"/g)?.length, 1);
+  assert.doesNotMatch(html, /progress-panel-subtitle/);
   assert.deepEqual(
     html.match(/data-progress-status="([^"]+)"/g),
     [
@@ -71,7 +73,7 @@ test("renders the expanded panel in plan order with every task status", () => {
   assert.equal(parallel.match(/class="progress-spinner"/g)?.length, 2);
   assert.equal(parallel.match(/data-progress-status="in_progress"/g)?.length, 2);
   assert.match(parallel, />1 of 4</);
-  assert.match(parallel, /progress-panel-subtitle">Draw the panel, Write docs</);
+  assert.match(parallel, /progress-panel-title">Draw the panel, Write docs</);
 });
 
 test("a collapsed panel keeps the header and hides the task list", () => {
@@ -79,7 +81,8 @@ test("a collapsed panel keeps the header and hides the task list", () => {
   assert.match(html, /aria-expanded="false"/);
   assert.match(html, /data-progress-collapsed="true"/);
   assert.match(html, />2 of 5</);
-  assert.match(html, /progress-panel-subtitle">Draw the panel</);
+  assert.match(html, /progress-panel-title">Draw the panel</);
+  assert.doesNotMatch(html, /progress-panel-subtitle/);
   assert.doesNotMatch(html, /progress-panel-body/);
   assert.doesNotMatch(html, /progress-task-list/);
   assert.doesNotMatch(html, /Add the tool/);
@@ -97,6 +100,8 @@ test("an all-completed plan shows the complete state and all-done label", () => 
   assert.match(html, /data-progress-complete="true"/);
   assert.match(html, /is-complete/);
   assert.match(html, />All done</);
+  assert.match(html, /progress-panel-title">All done</);
+  assert.doesNotMatch(html, /progress-panel-subtitle/);
   assert.match(html, /width:100%/);
   assert.equal(html.match(/data-progress-status="completed"/g)?.length, 2);
   assert.doesNotMatch(html, /data-progress-status="in_progress"/);
