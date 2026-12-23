@@ -102,18 +102,18 @@ pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `
 - **THEN** 非空旧任务表迁移为 version 2 的单个当前主任务（标题取 summary，否则进行中或首个任务标题，状态按是否全部完成），空任务表解析为清空 `null`，超长 summary 与未知版本返回 `undefined`
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "migrates version 1 progress entries into a single main task" lib/progress.test.mjs`
 
-#### Scenario: SCN-PROGRESS-031 the main task timeline orders history oldest first with collapse arrows and indents subtasks without a guide line
+#### Scenario: SCN-PROGRESS-031 the main task timeline orders history oldest first with green history checks and an expanded current row
 - **WHEN** 状态含三条历史主任务与一条当前主任务（含进行中子任务与完成子任务）
-- **THEN** 标题与主任务行标题按历史顺序排列为历史 1、历史 2、历史 3、当前主任务；历史行全部带向右折叠箭头且无完成勾或旋转图标，当前主任务行带向下展开箭头且无状态勾；主任务标题粗体（700）、子任务字号 10.5px 更小、行高 1.3 与行间距更紧凑；当前进行中子任务规则只保留文本颜色，无粗体、背景或高亮边框；完成子任务为绿色圆形勾（保留 `.progress-task-icon-fill` 实心圆样式）且仅进行中子任务旋转；旋转环、绿勾与待办空心圆可视外径一致（旋转环 extent 7.55 → 11.33px、绿勾外径 11.48px、空心圆 11.5px）且三者的行内圆心同为 y=7px；子任务列表只有缩进（`margin-left: 18px`，使绿勾左缘与父任务标题文字左缘对齐）没有 `border-left` 竖线
-- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "the main task timeline runs in history order with collapse arrows instead of completion checks" components/ProgressPanel.test.mjs`
+- **THEN** 标题与主任务行标题按历史顺序排列为历史 1、历史 2、历史 3、当前主任务；历史行全部带绿色圆形勾且无折叠箭头或旋转图标，当前主任务行带向下展开箭头且无状态勾；主任务标题常规字重（400）、子任务字号 10.5px 更小、行高 1.3 与行间距更紧凑；当前进行中子任务规则只保留文本颜色，无粗体、背景或高亮边框；完成子任务为绿色圆形勾（保留 `.progress-task-icon-fill` 实心圆样式）且仅进行中子任务旋转；旋转环、绿勾与待办空心圆可视外径一致（旋转环 extent 7.55 → 11.33px、绿勾外径 11.48px、空心圆 11.5px）且三者的行内圆心同为 y=7px；子任务列表只有缩进（`margin-left: 18px`，使绿勾左缘与父任务标题文字左缘对齐）没有 `border-left` 竖线
+- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "the main task timeline runs in history order with green history checks and an expanded current row" components/ProgressPanel.test.mjs`
 
 ### Requirement: 进度面板显示
 
-`ProgressPanel` SHALL 提供展开完整面板、单行标题栏（收起）、仅显示环形进度的圆球（最小化）三种状态，默认展开。标题栏最右侧 SHALL 是不带展开箭头的 21px 环形进度按钮（26px 按钮内嵌于 36px 高标题栏），点击后一键进入圆球：圆球外围为 38px 圆形按钮，其外缘与面板上边和右边相切、圆心与标题栏进度环按钮中心重合（距上边和右边 19px），内部 21px 进度环与标题栏进度环尺寸位置完全一致；点击圆球 SHALL 恢复最小化前的可见状态；点击标题栏其它区域 SHALL 在展开与标题栏之间切换；状态与恢复目标 SHALL 记住在浏览器偏好中。桌面端 SHALL 置于转录区滚动消息区右侧同层停靠列顶部（不覆盖消息、不移动滚动条、四周留空、完全不透明，最大 280px，空间不足时先缩小面板宽度并让任务标题换行，最小化时停靠列收成 58px）；移动端 SHALL 保持右上角悬浮且宽度不超过屏幕一半。展开与收起态的标题栏 SHALL 始终显示当前主任务标题，不得改显子任务标题或全部完成文案；计数 SHALL 只统计当前主任务的子任务，全部完成时计数区显示全部完成文案而标题保持主任务标题。展开态显示环形进度、计数、进度条与层次化任务列表：主任务按历史顺序排列，已完成的历史主任务在前（从最早到最新依次为折叠行，左侧显示向右折叠箭头而不是完成勾，只有标题，不渲染子任务），当前主任务排在最后并展开（左侧显示向下展开箭头），其子任务按计划顺序缩进展开在其下；历史主任务左侧不显示完成勾，当前主任务左侧也不显示状态勾；历史主任务与当前主任务之间和其他主任务行使用一致的间距（行内边距 2px 5px、gap 0，不额外加间距或分隔线）；子任务只用缩进体现父子层级（18px 缩进让子任务图标左缘与父任务标题文字左缘对齐），不画竖向引导线；主任务标题（含历史主任务）用粗体（`font-weight: 700`），子任务字号比主任务小一号（10.5px 对 11px），行高与行间距更紧凑；当前进行的子任务不加粗、不加高亮外框或背景色，仅以 accent 八点旋转环和正文色标识；子任务完成为原来的绿色圆形勾（`--success` 实心圆加细勾）、待办为空心圆，进行中旋转环、完成绿勾与待办空心圆三者的可视外径一致（约 11.3–11.5px）且圆心在同一水平与垂直位置（行内 y=7px）；列表或历史总高度超过面板上限（桌面 `min(58dvh, 420px)`、移动端 `min(50dvh, 340px)`）时 SHALL 在面板主体内纵向滚动；环形进度 SHALL 用实心弧显示已完成比例、从实心弧末端用呼吸切片显示全部进行中任务的合计比例，已完成或进行中比例为 0 时 SHALL 不绘制对应圆弧；进行中合计比例低于 0.1（`PROGRESS_RING_MIN_ACTIVE_SHARE`）时 SHALL 改为整个进度环呼吸；进度条 SHALL 用实心填充显示已完成比例、用呼吸段显示进行中比例；标题栏态保留单行标题与计数；圆球态只渲染进度环；全部完成有完成态，空计划不渲染，工具卡复用任务列表，五种语言文案键集合一致；`prefers-reduced-motion` 下 SHALL 关闭两种呼吸动画、进度条进行中段呼吸与旋转，进行中切片与进度条进行中段保持静态 0.55 透明度。
+`ProgressPanel` SHALL 提供展开完整面板、单行标题栏（收起）、仅显示环形进度的圆球（最小化）三种状态，默认展开。标题栏最右侧 SHALL 是不带展开箭头的 21px 环形进度按钮（26px 按钮内嵌于 36px 高标题栏），点击后一键进入圆球：圆球外围为 38px 圆形按钮，其外缘与面板上边和右边相切、圆心与标题栏进度环按钮中心重合（距上边和右边 19px），内部 21px 进度环与标题栏进度环尺寸位置完全一致；点击圆球 SHALL 恢复最小化前的可见状态；点击标题栏其它区域 SHALL 在展开与标题栏之间切换；状态与恢复目标 SHALL 记住在浏览器偏好中。桌面端 SHALL 置于转录区滚动消息区右侧同层停靠列顶部（不覆盖消息、不移动滚动条、四周留空、完全不透明，最大 280px，空间不足时先缩小面板宽度并让任务标题换行，最小化时停靠列收成 58px）；移动端 SHALL 保持右上角悬浮且宽度不超过屏幕一半。展开与收起态的标题栏 SHALL 始终显示当前主任务标题，不得改显子任务标题或全部完成文案；计数 SHALL 只统计当前主任务的子任务，全部完成时计数区显示全部完成文案而标题保持主任务标题。展开态显示环形进度、计数、进度条与层次化任务列表：主任务按历史顺序排列，已完成的历史主任务在前（从最早到最新依次排列为单行，左侧显示绿色圆形勾，只有标题，不渲染子任务），当前主任务排在最后并展开（左侧显示向下展开箭头），其子任务按计划顺序缩进展开在其下；当前主任务左侧不显示状态勾；历史主任务与当前主任务之间和其他主任务行使用一致的间距（行内边距 2px 5px、gap 0，不额外加间距或分隔线）；子任务只用缩进体现父子层级（18px 缩进让子任务图标左缘与父任务标题文字左缘对齐），不画竖向引导线；主任务标题（含历史主任务）用常规字重（`font-weight: 400`），子任务字号比主任务小一号（10.5px 对 11px），行高与行间距更紧凑；当前进行的子任务不加粗、不加高亮外框或背景色，仅以 accent 八点旋转环和正文色标识；子任务完成为原来的绿色圆形勾（`--success` 实心圆加细勾）、待办为空心圆，进行中旋转环、完成绿勾与待办空心圆三者的可视外径一致（约 11.3–11.5px）且圆心在同一水平与垂直位置（行内 y=7px）；列表或历史总高度超过面板上限（桌面 `min(58dvh, 420px)`、移动端 `min(50dvh, 340px)`）时 SHALL 在面板主体内纵向滚动；环形进度 SHALL 用实心弧显示已完成比例、从实心弧末端用呼吸切片显示全部进行中任务的合计比例，已完成或进行中比例为 0 时 SHALL 不绘制对应圆弧；进行中合计比例低于 0.1（`PROGRESS_RING_MIN_ACTIVE_SHARE`）时 SHALL 改为整个进度环呼吸；进度条 SHALL 用实心填充显示已完成比例、用呼吸段显示进行中比例；标题栏态保留单行标题与计数；圆球态只渲染进度环；全部完成有完成态，空计划不渲染，工具卡复用任务列表，五种语言文案键集合一致；`prefers-reduced-motion` 下 SHALL 关闭两种呼吸动画、进度条进行中段呼吸与旋转，进行中切片与进度条进行中段保持静态 0.55 透明度。
 
 #### Scenario: SCN-PROGRESS-009 renders the expanded panel in plan order with every task status
 - **WHEN** 面板以一份包含三种状态且有两个 `in_progress` 的任务表渲染
-- **THEN** 面板默认展开，计数与进度条宽度正确，标题栏显示当前主任务标题，主任务按历史顺序排列：历史主任务在前作为带折叠箭头的单行（无完成勾），当前主任务在最后并带展开箭头，其子任务按提交顺序缩进展开且绿勾左缘与主任务标题文字左缘对齐，每个 `in_progress` 子任务行有旋转图标，子任务间无竖向引导线，不渲染面板名称、副标题或额外缩放图标，最右侧为环形进度按钮
+- **THEN** 面板默认展开，计数与进度条宽度正确，标题栏显示当前主任务标题，主任务按历史顺序排列：历史主任务在前作为带绿色勾的单行，当前主任务在最后并带展开箭头，其子任务按提交顺序缩进展开且绿勾左缘与主任务标题文字左缘对齐，每个 `in_progress` 子任务行有旋转图标，子任务间无竖向引导线，不渲染面板名称、副标题或额外缩放图标，最右侧为环形进度按钮
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "renders the expanded panel in plan order with every task status" components/ProgressPanel.test.mjs`
 
 #### Scenario: SCN-PROGRESS-010 a collapsed panel keeps the header and hides the task list
@@ -173,7 +173,7 @@ pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `
 
 #### Scenario: SCN-PROGRESS-026 the list nests the current main task's subtasks under it and keeps archived main tasks as single rows
 - **WHEN** 状态含当前主任务（两个子任务）与两条历史主任务
-- **THEN** 历史主任务按最早到最新依次排列在前，各渲染为带向右折叠箭头的标题单行（无完成图标、不渲染其子任务或状态行）；当前主任务排在最后，带向下展开箭头并在其下缩进展开子任务列表；历史与当前主任务行距与其他主任务行一致、不额外加间距或分隔线；子任务缩进不依赖竖向引导线，绿勾左缘与主任务标题文字左缘对齐；工具卡只显示当前主任务行与其子任务
+- **THEN** 历史主任务按最早到最新依次排列在前，各渲染为带绿色圆形勾的标题单行（无折叠箭头、不渲染其子任务或状态行）；当前主任务排在最后，带向下展开箭头并在其下缩进展开子任务列表；历史与当前主任务行距与其他主任务行一致、不额外加间距或分隔线；子任务缩进不依赖竖向引导线，绿勾左缘与主任务标题文字左缘对齐；工具卡只显示当前主任务行与其子任务
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "the list nests the current main task's subtasks and keeps archived main tasks as single rows" components/ProgressPanel.test.mjs`
 
 #### Scenario: SCN-PROGRESS-029 the panel body scrolls when the plan outgrows its height

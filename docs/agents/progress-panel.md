@@ -62,7 +62,7 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   `pi-web:progress-panel-collapsed` "1" reads as collapsed). `ProgressPanelView` (controlled shell
   for tests) renders all three states; `ProgressTaskList` (shared by the panel and an
   `update_progress` tool card) renders a main-task timeline: archived main tasks first in history
-  order (oldest first), each a collapsed single row with a right chevron and title only, then the
+  order (oldest first), each a single row with the green circular check and title only, then the
   current main task last as an expanded row with a down chevron and its plan-ordered subtask rows
   indented beneath it. Main task rows never show a completion check; subtask rows use a muted
   single-stroke check for completed, an eight-dot rotating ring for in-progress (no closed spinner
@@ -91,9 +91,9 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   transition only while a task is active, so completing a task without starting the next one lands
   the arc on its new share at once instead of snapping back to the old completed edge. Completed
   subtask titles fade to 60% with no strike-through and keep the original green circular check
-  (success-filled circle with a check); history main task rows are faded collapsed chevron rows above the current main row,
+  (success-filled circle with a check); history main task rows are faded rows with the same green circular check above the current main row,
   spaced exactly like the other main task rows (2px 5px row padding, gap 0, no extra gap or divider line), and the current main row keeps its text color. Main task titles (history
-  included) are bold (`font-weight: 700`), subtask titles are one size smaller (10.5px, line-height
+  included) use regular weight (`font-weight: 400`), subtask titles are one size smaller (10.5px, line-height
   1.3), and rows sit tight (2px 5px padding, zero list gap). The in-progress subtask is neither
   bold nor boxed: no background tint, no highlighted border, only the accent spinner and body text
   color. Subtasks are indented under the current main task (18px) with no vertical guide line;
@@ -167,7 +167,7 @@ scope, so it lives on the fork's `main` line like the context and git history pa
 - A cleared plan leaves the component returning `null`; the header disappears as soon as the
   cleared entry (or snapshot) arrives. A main task with zero subtasks still renders its header and
   main task row.
-- The expanded body runs in history order: archived main tasks (collapsed chevron rows) first,
+- The expanded body runs in history order: archived main tasks (green-check rows) first,
   oldest first, then the current main task (expanded chevron row) with its nested subtask list
   last; a long list scrolls inside the single `.progress-panel-body` capped by the panel's max
   height. The `update_progress` tool card shows only the current main task and its subtasks

@@ -90,3 +90,10 @@
 
 - [x] 13.1 `app/progress-panel.css`：`.progress-tasks` gap 2px→0，`.progress-history-list` margin-bottom 1px→0，移除 `.progress-history-list + .progress-main-task` 的额外 margin/padding；历史行与当前主任务行统一为 2px 5px 行内边距，行心间距一致
 - [x] 13.2 测试与场景：`components/ProgressPanel.test.mjs` 断言 gap 0、无额外间距规则；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁与真实页面间距验证后部署
+
+## 14. 主任务常规字重与历史主任务绿勾
+
+- [x] 14.1 `components/ProgressPanel.tsx`：历史主任务行左侧改为 `ProgressStatusIcon status="completed"`（原来的绿色圆形勾），移除历史折叠箭头与 `data-progress-history-expanded`；当前主任务保留展开箭头（`ProgressMainChevron` 简化为仅展开态）
+- [x] 14.2 `app/progress-panel.css`：`.progress-main-title` 与 `.progress-history-title` 的 `font-weight` 700→400
+- [x] 14.3 测试与场景：`components/ProgressPanel.test.mjs` 断言历史行绿勾（含 `.progress-task-icon-fill`）、当前行展开箭头、主任务常规字重 400；SCN-PROGRESS-009/026/031 与 SCN-026/031 见证物刷新；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步
+- [x] 14.4 门禁与验证：`tsc --noEmit`、`npm run lint`、`npm test`、`fork/verify-scenarios.sh progress-panel`、`ledger.py --change progress-panel --check` 全绿；真实页面验证并部署 4082/4080

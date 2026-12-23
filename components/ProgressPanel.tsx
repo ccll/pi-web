@@ -74,17 +74,17 @@ export function nextProgressPanelModeState(
   }
 }
 
-function ProgressMainChevron({ expanded }: { expanded: boolean }) {
+function ProgressMainChevron() {
   return (
     <svg
-      className={`progress-main-chevron${expanded ? " is-expanded" : ""}`}
+      className="progress-main-chevron is-expanded"
       width="12"
       height="12"
       viewBox="0 0 16 16"
       aria-hidden="true"
-      data-progress-chevron={expanded ? "expanded" : "collapsed"}
+      data-progress-chevron="expanded"
     >
-      <path d={expanded ? "M3.5 6l4.5 4.5L12.5 6" : "M6 3.5L10.5 8 6 12.5"} />
+      <path d="M3.5 6l4.5 4.5L12.5 6" />
     </svg>
   );
 }
@@ -120,7 +120,7 @@ function ProgressStatusIcon({ status }: { status: ProgressTaskStatus }) {
   return <span className="progress-task-dot" aria-hidden="true" />;
 }
 
-/** Archived main tasks in history order, collapsed: a right chevron and the title only. */
+/** Archived main tasks in history order: the green circular check and the title only. */
 function ProgressHistoryRows({ history }: { history: readonly ProgressHistoryItem[] }) {
   if (history.length === 0) return null;
   return (
@@ -130,9 +130,8 @@ function ProgressHistoryRows({ history }: { history: readonly ProgressHistoryIte
           key={`${item.title}-${index}`}
           className="progress-history-item"
           data-progress-history-status="completed"
-          data-progress-history-expanded="false"
         >
-          <ProgressMainChevron expanded={false} />
+          <ProgressStatusIcon status="completed" />
           <span className="progress-history-title">{item.title}</span>
         </li>
       ))}
@@ -143,8 +142,8 @@ function ProgressHistoryRows({ history }: { history: readonly ProgressHistoryIte
 /**
  * The hierarchical task rows shared by the floating panel and an
  * `update_progress` tool card: archived main tasks first in history order
- * (collapsed rows), then the current main task row (expanded) with its
- * plan-ordered subtasks indented beneath it.
+ * (green check rows), then the current main task row (expanded chevron) with
+ * its plan-ordered subtasks indented beneath it.
  */
 export function ProgressTaskList({
   progress,
@@ -164,7 +163,7 @@ export function ProgressTaskList({
         data-progress-main-expanded="true"
       >
         <div className="progress-main-row">
-          <ProgressMainChevron expanded />
+          <ProgressMainChevron />
           <span className="progress-main-title">{progress.mainTask.title}</span>
         </div>
         {progress.tasks.length > 0 && (
