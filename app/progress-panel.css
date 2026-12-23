@@ -146,23 +146,15 @@
   stroke-linejoin: round;
 }
 
-.progress-panel-ring-pulse {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 1.5px var(--bg-panel);
-  animation: progress-panel-pulse 1.6s ease-in-out infinite;
+.progress-panel-ring.is-active {
+  animation: progress-panel-ring-breathe 1.6s ease-in-out infinite;
 }
 
-@keyframes progress-panel-pulse {
+@keyframes progress-panel-ring-breathe {
   0%,
   100% {
-    opacity: 0.45;
-    transform: scale(0.82);
+    opacity: 0.5;
+    transform: scale(0.92);
   }
   50% {
     opacity: 1;
@@ -279,7 +271,7 @@
 }
 
 .progress-task[data-progress-status="completed"] {
-  color: var(--text-dim);
+  color: color-mix(in srgb, var(--text-dim) 60%, transparent);
 }
 
 .progress-task[data-progress-status="pending"] {
@@ -300,7 +292,8 @@
 
 .progress-task[data-progress-status="completed"] .progress-task-title {
   text-decoration: line-through;
-  text-decoration-color: color-mix(in srgb, var(--text-dim) 55%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: color-mix(in srgb, var(--text-dim) 90%, transparent);
 }
 
 .progress-task-icon {
@@ -323,14 +316,15 @@
   stroke-linejoin: round;
 }
 
+/* An eight-dot ring that turns like a small flower of petals instead of a
+   closed circle. */
 .progress-spinner {
   flex: 0 0 auto;
-  width: 11px;
-  height: 11px;
-  margin-top: 2px;
-  border: 1.5px solid color-mix(in srgb, var(--accent) 24%, transparent);
-  border-top-color: var(--accent);
-  border-radius: 50%;
+  width: 12px;
+  height: 12px;
+  margin-top: 1.5px;
+  color: var(--accent);
+  transform-origin: center;
   animation: progress-panel-spin 0.9s linear infinite;
 }
 
@@ -382,7 +376,7 @@
     transition: none;
   }
 
-  .progress-panel-ring-pulse,
+  .progress-panel-ring.is-active,
   .progress-spinner {
     animation: none;
   }

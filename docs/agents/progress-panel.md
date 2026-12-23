@@ -29,12 +29,15 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   `localStorage` `pi-web:progress-panel-mode` (legacy `pi-web:progress-panel-collapsed` "1" reads
   as collapsed); default expanded. `ProgressPanelView` (controlled shell for tests) renders all
   three states; `ProgressTaskList` (shared by the panel and an `update_progress` tool card) renders
-  flat in plan order with the status icon per row.
+  flat in plan order with the status icon per row: a green check for completed, an
+  eight-dot rotating ring for in-progress (no closed spinner circle), and a hollow dot for pending.
 - `app/progress-panel.css`: theme-token styles matching the transcript navigation rail (plain
   `--bg-panel` surface, no gradient, `opacity: 0.7` at rest and `1` on hover/focus-within),
   compact single-line header (the in-progress task titles, summary or all-done text is the title;
-  no fixed panel name and subtitle row) with smaller type and a 14px ring, no mount animation (the
-  panel appears immediately when switching sessions), reduced-motion handling. Desktop puts the
+  no fixed panel name and subtitle row) with smaller type and a 14px ring. While any task is active
+  the whole ring breathes (no corner pulse dot); completed titles fade to 60% and carry a 1.5px
+  strike-through. No mount animation (the panel appears immediately when switching sessions),
+  reduced-motion handling. Desktop puts the
   panel in `.progress-panel-rail`, a flex sibling of the scrollable transcript at its top-right:
   the rail is `flex: 0 100 292px` (max panel 280px) with `min-width: 192px` (180px panel) and
   shrinks before the message box when space tightens, so task titles wrap; minimized, the rail

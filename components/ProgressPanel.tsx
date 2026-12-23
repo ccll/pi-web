@@ -60,7 +60,23 @@ function ProgressStatusIcon({ status }: { status: ProgressTaskStatus }) {
     );
   }
   if (status === "in_progress") {
-    return <span className="progress-spinner" aria-hidden="true" />;
+    return (
+      <svg className="progress-spinner" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
+        {Array.from({ length: 8 }, (_, index) => {
+          const angle = (index / 8) * Math.PI * 2;
+          return (
+            <circle
+              key={index}
+              cx={8 + Math.sin(angle) * 5.2}
+              cy={8 - Math.cos(angle) * 5.2}
+              r="1.5"
+              fill="currentColor"
+              opacity={0.22 + index * 0.11}
+            />
+          );
+        })}
+      </svg>
+    );
   }
   return <span className="progress-task-dot" aria-hidden="true" />;
 }
@@ -99,7 +115,7 @@ function ProgressRing({ percent, active, complete }: { percent: number; active: 
   const radius = 9;
   const circumference = 2 * Math.PI * radius;
   return (
-    <span className={`progress-panel-ring${complete ? " is-complete" : ""}`} aria-hidden="true">
+    <span className={`progress-panel-ring${complete ? " is-complete" : ""}${active && !complete ? " is-active" : ""}`} aria-hidden="true">
       <svg width="14" height="14" viewBox="0 0 24 24">
         <circle className="progress-panel-ring-track" cx="12" cy="12" r={radius} />
         {complete ? (
@@ -114,7 +130,6 @@ function ProgressRing({ percent, active, complete }: { percent: number; active: 
           />
         )}
       </svg>
-      {active && !complete && <span className="progress-panel-ring-pulse" />}
     </span>
   );
 }

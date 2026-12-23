@@ -57,6 +57,10 @@ test("renders the expanded panel in plan order with every task status", () => {
     ["Read the chat", "Draw the panel", "Add the tool", "Verify it", "Write docs"],
   );
   assert.equal(html.match(/class="progress-spinner"/g)?.length, 1);
+  const spinner = html.match(/<svg class="progress-spinner"[\s\S]*?<\/svg>/)?.[0] ?? "";
+  assert.equal((spinner.match(/<circle/g) ?? []).length, 8, "the spinner is an eight-dot ring");
+  assert.doesNotMatch(html, /progress-panel-ring-pulse/);
+  assert.match(html, /class="progress-panel-ring is-active"/);
   assert.equal(html.match(/data-progress-status="completed"/g)?.length, 2);
   assert.equal(html.match(/data-progress-status="pending"/g)?.length, 2);
   assert.doesNotMatch(html, /progress-section-title|data-progress-group/);
@@ -107,6 +111,7 @@ test("an all-completed plan shows the complete state and all-done label", () => 
   assert.doesNotMatch(html, /data-progress-status="in_progress"/);
   assert.doesNotMatch(html, /data-progress-status="pending"/);
   assert.doesNotMatch(html, /progress-spinner/);
+  assert.doesNotMatch(html, /progress-panel-ring is-active/);
 });
 
 test("a minimized panel renders only the circular progress ring and cycles modes", () => {
