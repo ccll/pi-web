@@ -25,8 +25,6 @@
   box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 16%, transparent);
   opacity: 0.45;
   transition: opacity 0.16s ease;
-  transform-origin: top right;
-  animation: progress-panel-in 180ms ease-out backwards;
 }
 
 .progress-panel:hover,
@@ -42,17 +40,6 @@
 
 .progress-panel.is-complete {
   border-color: color-mix(in srgb, var(--success) 28%, var(--border));
-}
-
-@keyframes progress-panel-in {
-  from {
-    opacity: 0;
-    transform: translateY(-6px) scale(0.97);
-  }
-  to {
-    opacity: 0.45;
-    transform: none;
-  }
 }
 
 .progress-panel-header {
@@ -356,7 +343,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .progress-panel {
-    animation: none;
     transition: none;
   }
 

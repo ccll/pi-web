@@ -27,8 +27,9 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   in plan order with the status icon per row).
 - `app/progress-panel.css`: theme-token styles matching the transcript navigation rail (plain
   `--bg-panel` surface, no gradient, `opacity: 0.45` at rest and `1` on hover/focus-within),
-  compact header/rows with smaller type, reduced-motion handling, 640px phone width/height caps.
-  Imported from `app/layout.tsx`.
+  compact header/rows with smaller type, no mount animation (the panel appears immediately when
+  switching sessions), reduced-motion handling, 640px phone width/height caps. Imported from
+  `app/layout.tsx`.
 - `hooks/useAgentSession.ts`: `progress` state; applies `context.progress` from session/context
   reads, `state.progress` from `get_state`, and the live `progress_update` event. Re-parses at the
   boundary with `parseProgressState`.
