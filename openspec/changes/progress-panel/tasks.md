@@ -117,3 +117,8 @@
 
 - [x] 18.1 `app/progress-panel.css`：`.progress-panel` 基础透明度 0.7→1；透明度规则限定为 `.progress-panel.is-minimized`（静止 0.7，hover/focus-within 1），展开态与标题栏态不再半透明；桌面停靠列保持始终不透明
 - [x] 18.2 测试与说明：`components/ChatWindow.progress-panel.test.mjs` 断言三态透明度规则；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁与真实页面验证后部署 4082/4080
+
+## 19. 移动端面板宽度放宽到 75%
+
+- [x] 19.1 `app/progress-panel.css`：`@media (max-width: 640px)` 下 `.progress-panel` 宽度 `min(280px, 50vw)` → `min(280px, 75vw)`；桌面端停靠列宽度不变
+- [x] 19.2 测试与说明：`components/ChatWindow.progress-panel.test.mjs`、`components/ProgressPanel.test.mjs` 断言 75vw；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁与真实页面验证后部署 4082/4080

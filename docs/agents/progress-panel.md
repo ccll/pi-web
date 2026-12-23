@@ -111,7 +111,7 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   `top: 16px`, is `flex: 0 100 300px` (max panel 280px) with `min-width: 200px` (180px panel),
   shrinks before the message column when space tightens so task titles wrap, and collapses to
   58px via `:has()` when minimized. Phones keep the floating dock capped at
-  `width: min(280px, 50vw)` and `max-height: min(50dvh, 340px)`; the minimized state is the 38px
+  `width: min(280px, 75vw)` and `max-height: min(50dvh, 340px)`; the minimized state is the 38px
   circle with a 21px progress ring. Imported from `app/layout.tsx`.
 - `hooks/useAgentSession.ts`: `progress` state; applies `context.progress` from session/context
   reads, `state.progress` from `get_state`, and the live `progress_update` event. Re-parses at the

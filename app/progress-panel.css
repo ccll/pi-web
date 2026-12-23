@@ -2,7 +2,7 @@
    in a right rail inside the transcript's scroll layer, beside the messages
    (never over them, scrollbar untouched, fully opaque, spaced from edges, capped
    at 280px and shrinking first when space is tight); phones keep it floating at
-   the transcript's top-right, half the viewport wide. Expanded and title-bar
+   the transcript's top-right, up to 75vw wide. Expanded and title-bar
    states are fully opaque so transcript text underneath never shows through;
    only the 38px minimized circle may be translucent (0.7 at rest, solid on
    hover or focus). One click cycles expanded -> title bar -> 38px progress
@@ -558,7 +558,7 @@
 
 @media (max-width: 640px) {
   .progress-panel {
-    width: min(280px, 50vw);
+    width: min(280px, 75vw);
     max-height: min(50dvh, 340px);
   }
 }

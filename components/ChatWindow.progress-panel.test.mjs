@@ -50,5 +50,5 @@ test("desktop docks the progress panel beside the messages and mobile keeps the 
   assert.match(css, /\.progress-task\[data-progress-status="completed"\] \{\s*color: color-mix\(in srgb, var\(--text-dim\) 60%, transparent\);/);
   assert.doesNotMatch(css, /text-decoration: line-through/);
   assert.match(css, /\.progress-task-title \{[^}]*overflow-wrap: anywhere;[^}]*word-break: break-word;/);
-  assert.match(css, /@media \(max-width: 640px\) \{\s*\.progress-panel \{\s*width: min\(280px, 50vw\);/);
+  assert.match(css, /@media \(max-width: 640px\) \{\s*\.progress-panel \{\s*width: min\(280px, 75vw\);/);
 });

@@ -376,7 +376,7 @@ test("the panel body scrolls when the plan outgrows its height", () => {
   // The single body between header and panel bottom scrolls inside the capped panel.
   assert.match(css, /\.progress-panel \{[^}]*max-height: min\(58dvh, 420px\);[^}]*overflow: hidden;/);
   assert.match(css, /\.progress-panel-body \{\s*flex: 1 1 auto;\s*min-height: 0;\s*overflow-y: auto;\s*overscroll-behavior: contain;\s*scrollbar-width: thin;/);
-  assert.match(css, /@media \(max-width: 640px\) \{\s*\.progress-panel \{\s*width: min\(280px, 50vw\);\s*max-height: min\(50dvh, 340px\);/);
+  assert.match(css, /@media \(max-width: 640px\) \{\s*\.progress-panel \{\s*width: min\(280px, 75vw\);\s*max-height: min\(50dvh, 340px\);/);
   assert.match(css, /\.progress-card-list \{\s*gap: 6px;\s*max-height: 260px;\s*overflow-y: auto;/);
 });
 

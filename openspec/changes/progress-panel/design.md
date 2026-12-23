@@ -99,7 +99,7 @@ cache。side chat 的 tool policy 仍会拦下对 `update_progress` 的调用，
   `--chat-progress-rail`，composer 列用它作右 margin，始终与消息列同宽居中（最小化时同步
   收窄）。展开时 `max-height: min(58dvh, 420px)` 内部列表滚动；
 - **移动端**：保持右上角悬浮，放在 `.chat-overlay-dock` 顶部、toast 上方，不压输入框；
-  宽度限制为屏幕一半 `width: min(280px, 50vw)`，高度 `min(50dvh, 340px)`，需要时可手动点击
+  宽度上限放宽到屏幕 75% `width: min(280px, 75vw)`，高度 `min(50dvh, 340px)`，需要时可手动点击
   缩成圆球最小化遮挡；
 - **三种状态**：默认展开；点击标题栏除最右侧进度环按钮外的其它区域，在展开与标题栏（收起）
   之间来回切换；点击标题栏最右侧的进度环按钮（不显示展开/收起箭头，也没有额外的缩放图标），
