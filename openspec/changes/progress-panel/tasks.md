@@ -155,3 +155,8 @@
 
 - [x] 25.1 `app/progress-panel.css`：`.progress-panel::after` 静止 `opacity` 0.85→0.5，悬停/聚焦 1→0.8，白色 2px 双向弧线几何不变
 - [x] 25.2 测试与说明：`components/ProgressPanel.test.mjs` 更新透明度断言；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁与真实页面验证后部署 4082/4080
+
+## 26. 右上角提示亮度降到框线略亮、低于进度环
+
+- [x] 26.1 `app/progress-panel.css`：`.progress-panel::after` 静止 `opacity` 0.5→0.25，悬停/聚焦 0.8→0.35，保持白色 2px 双向圆弧几何
+- [x] 26.2 测试与说明：`components/ProgressPanel.test.mjs` 更新透明度断言；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁与真实页面亮度验证后部署 4082/4080

@@ -84,7 +84,7 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   the original 26px hover/focus halo stays centered via `::before { inset: 6px }`. A `::after`
   hint on the panel draws only a small white arc over the top-right rounded corner (13px outer /
   11px inner radius centred on the 12px panel corner, 2px thick, thickening 1px inward and 1px
-  outward past the edge, 0.5 opacity rising to 0.8 when the corner is hovered/focused; hidden on
+  outward past the edge, 0.25 opacity rising to 0.35 when the corner is hovered/focused (dimmer than the progress ring, only slightly brighter than the adjacent border); hidden on
   the minimized circle) so the corner reads as the minimize control; the panel uses
   `overflow: visible` and the header carries `border-radius: 11px 11px 0 0` to keep its hover
   surface rounded. With the 1px panel border, half the 36px header and the hit target's centre
