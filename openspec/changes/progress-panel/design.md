@@ -58,13 +58,15 @@ cache。side chat 的 tool policy 仍会拦下对 `update_progress` 的调用，
 
 桌面端与移动端采用不同放置，共享同一套三态外观：
 
-- **桌面端**：面板放在转录区滚动容器右侧的同层 flex 停靠列 `.progress-panel-rail`（位于滚动
-  容器与 minimap 占位之间，在转录区右上角），不覆盖消息内容，滚动消息时停靠列保持可见。
-  停靠列 `flex: 0 100 292px`、最大 292px（面板上限 280px），最小 192px（面板 180px）：空间
-  不足时停靠列先于消息区收缩（滚动容器带消息列 flex-basis），面板随之缩小、任务标题自动换行；
-  最小化时停靠列用 `:has()` 收成 42px。停靠列实测宽度写入聊天根的 `--chat-progress-rail`，
-  composer 列用它作右 margin，始终与消息列同宽居中（最小化时同步收窄）。展开时
-  `max-height: min(58dvh, 420px)` 内部列表滚动；
+- **桌面端**：面板放在转录区滚动内容内部的右侧停靠列 `.progress-panel-rail`（与消息列
+  `.progress-panel-messages` 同级，滚动容器保持完整宽度，因此滚动条留在原位不被挤动）。
+  停靠列内的面板 `position: sticky; top: 16px`，随消息滚动保持可见，不覆盖消息内容；上方
+  留 16px、右侧借外层 16px padding 与滚动条槽留出间距、左侧留 12px；桌面端完全不透明
+  （`opacity: 1`，无淡入过渡）。停靠列 `flex: 0 100 292px`、最大 292px（面板上限 280px），
+  最小 192px（面板 180px）：空间不足时停靠列先于消息区收缩，面板随之缩小、任务标题自动
+  换行；最小化时停靠列用 `:has()` 收成 42px。停靠列实测宽度写入聊天根的
+  `--chat-progress-rail`，composer 列用它作右 margin，始终与消息列同宽居中（最小化时同步
+  收窄）。展开时 `max-height: min(58dvh, 420px)` 内部列表滚动；
 - **移动端**：保持右上角悬浮，放在 `.chat-overlay-dock` 顶部、toast 上方，不压输入框；
   宽度限制为屏幕一半 `width: min(280px, 50vw)`，高度 `min(50dvh, 340px)`，需要时可手动点击
   缩成圆球最小化遮挡；
@@ -73,8 +75,9 @@ cache。side chat 的 tool policy 仍会拦下对 `update_progress` 的调用，
   `"1"` 兼容为标题栏）；圆球态只渲染 30px 圆形按钮与 18px 进度环，不显示头部、计数、进度条
   或任务行，点击圆球回到展开；
 - 视觉风格与转录区右侧跳转导航栏一致：朴素 `var(--bg-panel)` 背景、无渐变，
-  `1px solid var(--border)` 边框与同等阴影；静止时 `opacity: 0.7`，悬停或 `focus-within` 时
-  变为 1，过渡 `opacity 0.16s ease`；面板挂载时不播放入场动画，切换会话直接显示；
+  `1px solid var(--border)` 边框与同等阴影；移动端静止时 `opacity: 0.7`，悬停或
+  `focus-within` 时变为 1，过渡 `opacity 0.16s ease`；桌面端面板始终 `opacity: 1` 且无
+  透明度过渡；面板挂载时不播放入场动画，切换会话直接显示；
 - 头部与标题栏状态尽量紧凑：去掉固定的“进度”面板名与副标题两行，把进行中任务/摘要/全部完成
   提升为唯一的单行标题（11.5px/650，超长省略）；header 内边距 `5px 8px 5px 9px`，
   环形进度 14px、箭头 9px；
@@ -90,8 +93,8 @@ cache。side chat 的 tool policy 仍会拦下对 `update_progress` 的调用，
   主会话是唯一显示入口。
 
 移动端 toast 在同一个停靠区排在面板下方，`NoticeShelf` 在浮动模式下 `flex: 1 1 auto;
-min-height: 0` 只占用面板剩余的高度并在内部滚动，避免两者互相遮挡；桌面端面板在消息流内，
-不再与 toast 争用悬浮停靠区。
+min-height: 0` 只占用面板剩余的高度并在内部滚动，避免两者互相遮挡；桌面端面板在消息滚动层
+内的右侧停靠列里吸顶，不再与 toast 争用悬浮停靠区，也不占用滚动容器宽度。
 
 ## 工具卡
 

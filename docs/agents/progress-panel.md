@@ -32,29 +32,33 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   flat in plan order with the status icon per row: a green check for completed, an
   eight-dot rotating ring for in-progress (no closed spinner circle), and a hollow dot for pending.
 - `app/progress-panel.css`: theme-token styles matching the transcript navigation rail (plain
-  `--bg-panel` surface, no gradient, `opacity: 0.7` at rest and `1` on hover/focus-within),
-  compact single-line header (the in-progress task titles, summary or all-done text is the title;
-  no fixed panel name and subtitle row) with smaller type and a 14px ring. While any task is active
-  the whole ring breathes (no corner pulse dot); completed titles fade to 60% and carry a 1.5px
-  strike-through. No mount animation (the panel appears immediately when switching sessions),
-  reduced-motion handling. Desktop puts the
-  panel in `.progress-panel-rail`, a flex sibling of the scrollable transcript at its top-right:
-  the rail is `flex: 0 100 292px` (max panel 280px) with `min-width: 192px` (180px panel) and
-  shrinks before the message box when space tightens, so task titles wrap; minimized, the rail
-  collapses to 42px via `:has()`. Phones keep the floating dock capped at
-  `width: min(280px, 50vw)` and `max-height: min(50dvh, 340px)`; the minimized state is a 30px
-  circular button with an 18px progress ring. Imported from `app/layout.tsx`.
+  `--bg-panel` surface, no gradient); phones are `opacity: 0.7` at rest and `1` on
+  hover/focus-within, desktop is fully opaque with no fade transition. Compact single-line header
+  (the in-progress task titles, summary or all-done text is the title; no fixed panel name and
+  subtitle row) with smaller type and a 14px ring. While any task is active the whole ring breathes
+  (no corner pulse dot); completed titles fade to 60% and carry a 1.5px strike-through. No mount
+  animation (the panel appears immediately when switching sessions), reduced-motion handling.
+  Desktop puts the panel in `.progress-panel-rail`, a right rail inside the transcript's scroll
+  layer beside `.progress-panel-messages`: the rail is spaced by the wrapper's 16px padding, the
+  rail's 12px left padding and the panel's sticky `top: 16px`, is `flex: 0 100 292px` (max panel
+  280px) with `min-width: 192px` (180px panel), shrinks before the message column when space
+  tightens so task titles wrap, and collapses to 42px via `:has()` when minimized. Phones keep
+  the floating dock capped at `width: min(280px, 50vw)` and `max-height: min(50dvh, 340px)`; the
+  minimized state is a 30px circular button with an 18px progress ring. Imported from
+  `app/layout.tsx`.
 - `hooks/useAgentSession.ts`: `progress` state; applies `context.progress` from session/context
   reads, `state.progress` from `get_state`, and the live `progress_update` event. Re-parses at the
   boundary with `parseProgressState`.
 - `components/ChatWindow.tsx`: renders the panel only in the main chat (`!panel`) while
-  `transcriptShown` and `progress` is present. Desktop (`!isMobile`) renders `.progress-panel-rail`
-  as a flex sibling right of the scroll container (before the minimap spacer), at the transcript's
-  top-right beside the messages; the scroll box carries a message-column flex basis so the rail
-  gives way first when space tightens. The rail's measured width is written to the chat root as
-  `--chat-progress-rail` and used as the composer column's right margin, keeping the composer and
-  message column centred together while the rail shrinks or minimizes. Mobile (`isMobile`) keeps it inside the transcript's
-  top-right dock above toasts; `NoticeShelf` in floating mode takes the remaining flex height
+  `transcriptShown` and `progress` is present. Desktop (`!isMobile`) wraps the scroll content in
+  `.progress-panel-layout`: `.progress-panel-messages` (the message column) and an optional
+  `.progress-panel-rail` right beside it inside the scroll container. The scroll container keeps
+  its original full width (`flex-1`, no width-stealing basis), so the transcript scrollbar stays
+  at its old position; the rail's sticky panel stays at the top-right while messages scroll. The
+  rail's measured width is written to the chat root as `--chat-progress-rail` and used as the
+  composer column's right margin, keeping the composer and message column centred together while
+  the rail shrinks or minimizes. Mobile (`isMobile`) keeps it inside the transcript's top-right
+  dock above toasts; `NoticeShelf` in floating mode takes the remaining flex height
   (`flex: 1 1 auto; min-height: 0`) so the two stack instead of overlapping.
   `components/SessionChatPanel.tsx`'s right-panel chats pass `panel`, so side chats/subagents
   never render the panel.
@@ -90,10 +94,11 @@ scope, so it lives on the fork's `main` line like the context and git history pa
 - Each click walks expanded -> title bar -> circle -> expanded and writes
   `pi-web:progress-panel-mode`. The minimized circle renders only the ring (no header, count,
   meter or task rows) and keeps the progress arc/complete check at a touch-friendly 30px.
-- Desktop placement is a flex rail beside the scrollable transcript in the same layer, not an
-  overlay: it stays at the transcript's top-right while messages scroll, never covers message
-  content, caps the panel at 280px on wide screens, and shrinks the rail (down to a 180px panel)
-  before the message box loses width; task titles wrap as it narrows.
+- Desktop placement is a flex rail inside the transcript's scroll layer beside the messages, not
+  an overlay: it sticks at the transcript's top-right while messages scroll, never covers message
+  content or moves the transcript scrollbar, stays opaque and spaced from the top/right/side, caps
+  the panel at 280px on wide screens, and shrinks the rail (down to a 180px panel) before the
+  message column loses width; task titles wrap as it narrows.
 - Side chats request the parent's full tool list for prompt-cache reuse (ADR 0007), so they load
   the extension too; side chat's tool policy blocks calls, so their own branch never gets progress
   entries. `SideChat`/subagent panel chats hide the panel with the `panel` prop.
@@ -101,7 +106,8 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   carry of extension tools.
 - The mobile dock is a column: progress panel first (`flex: 0 0 auto`), notices fill the rest. On
   desktop it stops at `CHAT_MINIMAP_WIDTH`, matching the transcript navigation rail's room; the
-  desktop panel lives in its own rail beside the transcript instead.
+  desktop panel lives inside the scroll layer's right rail instead, leaving the scrollbar where
+  it was.
 
 ## Checks
 

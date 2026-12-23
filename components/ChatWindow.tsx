@@ -1490,16 +1490,11 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
           // A stable gutter keeps the centred column from shifting when a short
           // session grows past one screen.
           className="scrollbar-subtle min-w-0 flex-1 overflow-x-hidden overflow-y-auto pt-4 [scrollbar-gutter:stable]"
-          style={{
-            visibility: pendingScrollRestore ? "hidden" : undefined,
-            // The desktop progress rail beside this box shrinks first
-            // (flex-shrink 100 there) so the message column keeps its width.
-            flexGrow: 1,
-            flexShrink: 1,
-            flexBasis: `calc(var(--chat-content-max-width, 820px) + ${CHAT_COLUMN_PADDING * 2}px)`,
-          }}
+          style={{ visibility: pendingScrollRestore ? "hidden" : undefined }}
         >
           <div style={{ minWidth: 0, padding: `0 ${CHAT_COLUMN_PADDING}px` }}>
+            <div className="progress-panel-layout">
+            <div className="progress-panel-messages">
             <div ref={messageContentRef} style={{ width: "100%", minWidth: 0, maxWidth: "var(--chat-content-max-width, 820px)", margin: "0 auto" }}>
             {/* An extension's header stands where pi's does: above the session's first message. */}
             {!hasEarlierMessages && <ExtensionHeader lines={extensionHeader} />}
@@ -1794,16 +1789,19 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
 
             <div ref={promptAnchorSpacerRef} aria-hidden="true" />
             </div>
+            </div>
+            {/* Desktop: the panel sits in a right rail inside the transcript's
+                own scroll layer, beside the messages in the same layer instead
+                of overlaying them. The scroll box keeps its full width, so the
+                scrollbar stays where it was. */}
+            {showsProgressRail && progress && (
+              <div ref={progressRailRef} className="progress-panel-rail">
+                <ProgressPanel progress={progress} />
+              </div>
+            )}
+            </div>
           </div>
         </div>
-        {/* Desktop: the panel sits in its own flex rail at the transcript's
-            top-right, beside the messages in the same layer instead of
-            overlaying them. */}
-        {showsProgressRail && progress && (
-          <div ref={progressRailRef} className="progress-panel-rail">
-            <ProgressPanel progress={progress} />
-          </div>
-        )}
         {/* The minimap's room is kept while it hides (a transcript that does
             not scroll yet, a scroll restore): the column stays put when it
             shows, and the composer's 52px keeps matching it (#1991). The

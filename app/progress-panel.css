@@ -1,13 +1,13 @@
 /* The native progress panel (components/ProgressPanel.tsx). Desktop docks it
-   in its own flex rail at the transcript's top-right, beside the messages
-   (never over them, capped at 280px and shrinking first when space is tight);
-   phones keep it floating at the transcript's top-right and half the viewport
-   wide. One click cycles expanded -> title bar -> 30px progress circle ->
-   expanded.
+   in a right rail inside the transcript's scroll layer, beside the messages
+   (never over them, scrollbar untouched, fully opaque, spaced from edges, capped
+   at 280px and shrinking first when space is tight); phones keep it floating at
+   the transcript's top-right, half the viewport wide, translucent at rest and
+   solid on hover or focus. One click cycles expanded -> title bar -> 30px
+   progress circle -> expanded.
    Styled like the transcript navigation rail: plain var(--bg-panel) surface
-   with no gradient, translucent at rest and solid on hover or focus. Every
-   colour comes from the app theme tokens, so it reads on all light and dark
-   themes. */
+   with no gradient. Every colour comes from the app theme tokens, so it reads
+   on all light and dark themes. */
 
 .progress-panel {
   box-sizing: border-box;
@@ -36,23 +36,39 @@
   opacity: 1;
 }
 
-/* Desktop: the panel is a flex sibling of the scrollable transcript, at its
-   top-right beside the messages, so it never overlays message content and
-   stays visible while the transcript scrolls. The rail gives way first when
-   space runs out (flex-shrink 100 down to a 192px rail / 180px panel) before
-   the message box shrinks; the panel caps at 280px on wide screens and task
-   titles wrap when it narrows. Minimized, the rail collapses to the circle. */
+/* Desktop: the panel lives in a right rail inside the transcript's own scroll
+   layer, beside the messages, so the scroll box keeps its full width and its
+   scrollbar never moves. The rail's sticky panel stays spaced from the top,
+   right (the wrapper's padding leaves room before the scrollbar gutter) and
+   message column, is fully opaque, caps at 280px, and shrinks first when space
+   runs out (flex-shrink 100 down to a 192px rail / 180px panel) so task titles
+   wrap. Minimized, the rail collapses to the circle. */
+.progress-panel-layout {
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  min-width: 0;
+}
+
+.progress-panel-messages {
+  flex: 1 1 820px;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+
 .progress-panel-rail {
   box-sizing: border-box;
   flex: 0 100 292px;
   width: 292px;
   min-width: 192px;
   max-width: 292px;
+  align-self: stretch;
   display: flex;
-  align-items: flex-start;
-  justify-content: flex-end;
+  flex-direction: column;
+  align-items: flex-end;
   min-height: 0;
-  padding: 12px 0 0 12px;
+  padding: 0 0 0 12px;
   pointer-events: none;
 }
 
@@ -64,8 +80,12 @@
 }
 
 .progress-panel-rail .progress-panel {
+  position: sticky;
+  top: 16px;
   width: min(280px, 100%);
   max-width: 100%;
+  opacity: 1;
+  transition: none;
   pointer-events: auto;
 }
 

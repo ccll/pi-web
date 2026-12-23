@@ -7,21 +7,23 @@ const css = await readFile(new URL("../app/progress-panel.css", import.meta.url)
 
 test("desktop docks the progress panel beside the messages and mobile keeps the floating dock", () => {
   const scrollStart = chatWindow.indexOf("ref={scrollContainerRef}");
-  const scrollClose = chatWindow.indexOf("</div>", chatWindow.indexOf("ref={messageContentRef}", scrollStart));
-  assert.ok(scrollStart >= 0 && scrollClose > scrollStart, "the message content lives inside the scroll container");
-  assert.match(chatWindow.slice(scrollStart, scrollClose), /flexBasis: `calc\(var\(--chat-content-max-width, 820px\) \+ \$\{CHAT_COLUMN_PADDING \* 2\}px\)`,\s*\}\}/);
-
-  // Desktop: a sibling flex rail right of the scroll box, at the transcript's top-right.
   const railStart = chatWindow.indexOf('<div ref={progressRailRef} className="progress-panel-rail">');
   const spacerStart = chatWindow.indexOf("{isMobile ? null : <div aria-hidden=\"true\" style={{ width: CHAT_MINIMAP_WIDTH, flexShrink: 0 }} />}");
-  assert.ok(railStart > scrollStart && spacerStart > railStart, "the desktop rail sits beside the transcript, before the minimap spacer");
+  assert.ok(scrollStart >= 0 && railStart > scrollStart && spacerStart > railStart, "the desktop rail lives inside the scroll container, before the minimap spacer");
+  // The scroll box keeps its full width (flex-1, no width-stealing flex-basis), so
+  // the session scrollbar stays at its original right edge.
+  assert.match(chatWindow.slice(scrollStart, railStart), /className="scrollbar-subtle min-w-0 flex-1 overflow-x-hidden overflow-y-auto pt-4 \[scrollbar-gutter:stable\]"\s*style=\{\{ visibility: pendingScrollRestore \? "hidden" : undefined \}\}/);
+  assert.doesNotMatch(chatWindow.slice(scrollStart, spacerStart), /flexBasis:/);
+
+  // Desktop: a right rail inside the scroll layer, beside the message wrapper.
   assert.match(chatWindow, /const showsProgressRail = !panel && transcriptShown && progress !== null && !isMobile;/);
-  assert.match(chatWindow.slice(railStart, spacerStart), /<div ref=\{progressRailRef\} className="progress-panel-rail">\s*<ProgressPanel progress=\{progress\} \/>\s*<\/div>/);
+  assert.match(chatWindow, /<div className="progress-panel-layout">\s*<div className="progress-panel-messages">\s*<div ref=\{messageContentRef\}/);
+  assert.match(chatWindow, /<div ref=\{progressRailRef\} className="progress-panel-rail">\s*<ProgressPanel progress=\{progress\} \/>\s*<\/div>/);
   // The composer column follows the rail's measured width so it keeps aligning
   // with the message column while the panel is shown and when it resizes.
   assert.match(chatWindow, /root\.style\.setProperty\("--chat-progress-rail", `\$\{rail\.getBoundingClientRect\(\)\.width\}px`\);/);
   assert.match(chatWindow, /className="relative flex min-h-0 flex-col" style=\{\{ marginRight: "var\(--chat-progress-rail, 0px\)" \}\}/);
-  assert.doesNotMatch(chatWindow.slice(scrollStart, railStart), /progress-panel-inline/);
+  assert.doesNotMatch(chatWindow.slice(scrollStart, spacerStart), /progress-panel-inline/);
 
   // Mobile keeps the floating dock above the notices.
   const dockStart = chatWindow.indexOf('className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden"');
@@ -31,11 +33,14 @@ test("desktop docks the progress panel beside the messages and mobile keeps the 
   assert.match(dock, /<ProgressPanel progress=\{progress\} \/>/);
   assert.match(dock, /gap: !panel && transcriptShown && progress && isMobile \? 10 : 0,/);
 
-  // The desktop rail caps the panel at 280px, gives way first as space tightens,
-  // collapses to the minimized circle, and wraps task titles.
-  assert.match(css, /\.progress-panel-rail \{[^}]*flex: 0 100 292px;[^}]*min-width: 192px;[^}]*max-width: 292px;/);
+  // The desktop rail is a flex row inside the scroll content, keeps the panel
+  // opaque and spaced from edges, caps at 280px, shrinks first, collapses to the
+  // minimized circle, and wraps task titles.
+  assert.match(css, /\.progress-panel-layout \{\s*display: flex;\s*align-items: flex-start;\s*width: 100%;\s*min-width: 0;/);
+  assert.match(css, /\.progress-panel-messages \{\s*flex: 1 1 820px;\s*min-width: 0;\s*display: flex;\s*justify-content: center;/);
+  assert.match(css, /\.progress-panel-rail \{[^}]*flex: 0 100 292px;[^}]*min-width: 192px;[^}]*max-width: 292px;[^}]*padding: 0 0 0 12px;/);
   assert.match(css, /\.progress-panel-rail:has\(\.progress-panel\.is-minimized\) \{\s*flex: 0 0 42px;/);
-  assert.match(css, /\.progress-panel-rail \.progress-panel \{\s*width: min\(280px, 100%\);\s*max-width: 100%;/);
+  assert.match(css, /\.progress-panel-rail \.progress-panel \{\s*position: sticky;\s*top: 16px;\s*width: min\(280px, 100%\);\s*max-width: 100%;\s*opacity: 1;\s*transition: none;/);
   assert.match(css, /\.progress-task-title \{[^}]*overflow-wrap: anywhere;[^}]*word-break: break-word;/);
   assert.match(css, /@media \(max-width: 640px\) \{\s*\.progress-panel \{\s*width: min\(280px, 50vw\);/);
 });
