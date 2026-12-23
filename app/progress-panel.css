@@ -39,9 +39,10 @@
    layer, beside the messages, so the scroll box keeps its full width and its
    scrollbar never moves. The rail's sticky panel stays spaced from the top,
    right (the wrapper's padding leaves room before the scrollbar gutter) and
-   message column, is fully opaque, caps at 280px, and shrinks first when space
-   runs out (flex-shrink 100 down to a 192px rail / 180px panel) so task titles
-   wrap. Minimized, the rail collapses to the circle. */
+   message column, leaves a 20px gap from the messages, is fully opaque, caps at
+   280px, and shrinks first when space runs out (flex-shrink 100 down to a 200px
+   rail / 180px panel) so task titles wrap. Minimized, the rail collapses to the
+   30px circle (20px padding + 30px). */
 .progress-panel-layout {
   display: flex;
   align-items: flex-start;
@@ -58,24 +59,24 @@
 
 .progress-panel-rail {
   box-sizing: border-box;
-  flex: 0 100 292px;
-  width: 292px;
-  min-width: 192px;
-  max-width: 292px;
+  flex: 0 100 300px;
+  width: 300px;
+  min-width: 200px;
+  max-width: 300px;
   align-self: stretch;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   min-height: 0;
-  padding: 0 0 0 12px;
+  padding: 0 0 0 20px;
   pointer-events: none;
 }
 
 .progress-panel-rail:has(.progress-panel.is-minimized) {
-  flex: 0 0 30px;
-  width: 30px;
-  min-width: 30px;
-  max-width: 30px;
+  flex: 0 0 50px;
+  width: 50px;
+  min-width: 50px;
+  max-width: 50px;
 }
 
 .progress-panel-rail .progress-panel {
@@ -430,26 +431,22 @@
   }
 }
 
-/* Minimized: the same 18px button and 14px progress ring as the header's
-   ring button, at the same position. The header button's rect starts 1px
-   (panel border) + 5px from the panel's top/right edges; the minimized
-   button is anchored flush to the top/right and translated -6px / +6px, so
-   its 18px rect (and the 14px ring inside it) matches the header ring button
-   exactly. Transparent at rest, same rounded hover/focus highlight, so the
-   ring appears to stay put when the panel collapses. */
+/* Minimized: a 30px circular button around the same 14px ring the header
+   ring button holds. It sits flush to the panel's top and right anchor, so
+   its centre is 15px from those edges — the header ring's centre — and its
+   outer circle is tangent to the panel's top and right edges. The 14px ring
+   inside therefore keeps exactly the header ring's size and position. The
+   circle keeps its plain 1px border and panel surface (no shadow/glow). */
 .progress-panel.is-minimized {
   display: inline-flex;
   flex-direction: row;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 30px;
+  height: 30px;
   max-height: none;
   padding: 0;
-  border: none;
-  border-radius: 5px;
-  background: transparent;
-  transform: translate(-6px, 6px);
+  border-radius: 999px;
   font: inherit;
   color: var(--text);
   cursor: pointer;
@@ -461,7 +458,7 @@
 
 .progress-panel.is-minimized:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 
 .progress-panel.is-minimized .progress-panel-ring {

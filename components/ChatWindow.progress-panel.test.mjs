@@ -38,8 +38,8 @@ test("desktop docks the progress panel beside the messages and mobile keeps the 
   // minimized circle, and wraps task titles.
   assert.match(css, /\.progress-panel-layout \{\s*display: flex;\s*align-items: flex-start;\s*width: 100%;\s*min-width: 0;/);
   assert.match(css, /\.progress-panel-messages \{\s*flex: 1 1 820px;\s*min-width: 0;\s*display: flex;\s*justify-content: center;/);
-  assert.match(css, /\.progress-panel-rail \{[^}]*flex: 0 100 292px;[^}]*min-width: 192px;[^}]*max-width: 292px;[^}]*padding: 0 0 0 12px;/);
-  assert.match(css, /\.progress-panel-rail:has\(\.progress-panel\.is-minimized\) \{\s*flex: 0 0 30px;/);
+  assert.match(css, /\.progress-panel-rail \{[^}]*flex: 0 100 300px;[^}]*min-width: 200px;[^}]*max-width: 300px;[^}]*padding: 0 0 0 20px;/);
+  assert.match(css, /\.progress-panel-rail:has\(\.progress-panel\.is-minimized\) \{\s*flex: 0 0 50px;/);
   assert.match(css, /\.progress-panel-rail \.progress-panel \{\s*position: sticky;\s*top: 16px;\s*width: min\(280px, 100%\);\s*max-width: 100%;\s*opacity: 1;\s*transition: none;/);
   assert.match(css, /\.progress-task\[data-progress-status="completed"\] \{\s*color: color-mix\(in srgb, var\(--text-dim\) 60%, transparent\);/);
   assert.doesNotMatch(css, /text-decoration: line-through/);
