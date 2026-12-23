@@ -216,25 +216,10 @@ export function ProgressPanelView({ progress, mode, onToggle, onMinimize, onRest
           title={`${copy.title} · ${toggleLabel}`}
           onClick={onToggle}
         >
-          <ProgressRing percent={counts.percent} active={counts.inProgress > 0} complete={complete} />
           <span className="progress-panel-heading">
             {heading !== "" && <span className="progress-panel-title">{heading}</span>}
           </span>
           <span className="progress-panel-count">{copy.text("count", { done: counts.completed, total: counts.total })}</span>
-          <svg
-            className="progress-panel-chevron"
-            width="9"
-            height="9"
-            viewBox="0 0 12 12"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <polyline points="2.5 4.5 6 8 9.5 4.5" />
-          </svg>
         </button>
         <button
           type="button"
@@ -243,20 +228,7 @@ export function ProgressPanelView({ progress, mode, onToggle, onMinimize, onRest
           aria-label={copy.minimize}
           onClick={onMinimize}
         >
-          <svg
-            className="progress-panel-minimize-icon"
-            width="10"
-            height="10"
-            viewBox="0 0 12 12"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M9.5 2.5L6.5 5.5M6.5 3.8V5.5H8.2M2.5 9.5L5.5 6.5M5.5 8.2V6.5H3.8" />
-          </svg>
+          <ProgressRing percent={counts.percent} active={counts.inProgress > 0} complete={complete} />
         </button>
       </div>
       <div className="progress-panel-meter" aria-hidden="true">
@@ -273,10 +245,10 @@ export function ProgressPanelView({ progress, mode, onToggle, onMinimize, onRest
 
 /**
  * The progress panel. Starts expanded when a session has a plan; header clicks
- * toggle expanded <-> title bar, the header's top-right button minimizes to the
- * circle, and the circle returns to the mode it came from. The mode and the
- * restore target are remembered per browser. The panel unmounts once the tool
- * clears the plan, and a new plan adopts the remembered mode.
+ * toggle expanded <-> title bar, the header's rightmost progress ring minimizes
+ * to the circle, and the circle returns to the mode it came from. The mode and
+ * the restore target are remembered per browser. The panel unmounts once the
+ * tool clears the plan, and a new plan adopts the remembered mode.
  */
 export function ProgressPanel({ progress, className }: { progress: ProgressState; className?: string }) {
   // Start expanded so the server-rendered markup matches the first client render,

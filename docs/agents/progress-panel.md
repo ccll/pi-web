@@ -26,9 +26,9 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   untouched.
 - `components/ProgressPanel.tsx`: `ProgressPanel` renders expanded, title bar (`collapsed`) and
   the 30px progress circle (`minimized`); default expanded. The header toggle area switches
-  expanded <-> title bar, the header's top-right minimize button jumps straight to the circle,
-  and the circle restores the visible mode it came from (`nextProgressPanelModeState` carries
-  this reducer). State and restore target are remembered in `localStorage`
+  expanded <-> title bar, the header's rightmost progress ring button jumps straight to the
+  circle, and the circle restores the visible mode it came from (`nextProgressPanelModeState`
+  carries this reducer). State and restore target are remembered in `localStorage`
   `pi-web:progress-panel-mode` + `pi-web:progress-panel-restore-mode` (legacy
   `pi-web:progress-panel-collapsed` "1" reads as collapsed). `ProgressPanelView` (controlled
   shell for tests) renders all three states; `ProgressTaskList` (shared by the panel and an
@@ -37,13 +37,14 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   a hollow dot for pending.
 - `app/progress-panel.css`: theme-token styles matching the transcript navigation rail (plain
   `--bg-panel` surface, no gradient); phones are `opacity: 0.7` at rest and `1` on
-  hover/focus-within, desktop is fully opaque with no fade transition. Compact single-line 24px
+  hover/focus-within, desktop is fully opaque with no fade transition. Compact single-line 28px
   header (the in-progress task titles, summary or all-done text is the title; no fixed panel name
-  and subtitle row) is a toggle button (`padding: 5px 27px 5px 9px`) plus an absolute top-right
-  18px minimize button at `top: 5px; right: 5px`: with the 1px panel border its centre sits 15px
-  from the panel's top and right edges, exactly the centre of the 30px minimized circle so the
-  circle lands square on the button. Smaller type and a 14px ring. While any task is active the
-  whole ring breathes
+  and subtitle row, no expand/collapse chevron and no separate shrink icon) is a toggle button
+  (`padding: 0 27px 0 9px`) plus an absolute 18px button at `top: 5px; right: 5px` holding the
+  small status ring itself. With the 1px panel border, half the 28px header and the button's
+  `5px + 9px` both centre it 15px from the panel's top and right edges — exactly the centre of
+  the 30px minimized circle so the circle lands square on the ring button. Smaller type and a
+  14px ring. While any task is active the whole ring breathes
   (no corner pulse dot); completed titles fade to 60% with no strike-through. No mount
   animation (the panel appears immediately when switching sessions), reduced-motion handling.
   Desktop puts the panel in `.progress-panel-rail`, a right rail inside the transcript's scroll
@@ -99,12 +100,12 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   `copy.title` remains only for the panel's `aria-label` and toggle tooltip.
 - A cleared plan leaves the component returning `null`; the header disappears as soon as the
   `progress_update` (or snapshot) arrives.
-- The header's toggle area (everywhere but the top-right minimize button) flips expanded <->
-  title bar. The minimize button jumps to the circle in one click, and the circle restores the
+- The header's toggle area (everywhere but the rightmost progress ring button) flips expanded
+  <-> title bar. The ring button jumps to the circle in one click, and the circle restores the
   mode it came from — expanded stays expanded, title bar stays title bar; its restored target is
   persisted alongside the mode. The minimized circle renders only the ring (no header, count,
   meter or task rows) and keeps the progress arc/complete check at a touch-friendly 30px; its
-  centre matches the minimize button's centre on both desktop and mobile.
+  centre matches the header ring button's centre on both desktop and mobile.
 - Desktop placement is a flex rail inside the transcript's scroll layer beside the messages, not
   an overlay: it sticks at the transcript's top-right while messages scroll, never covers message
   content or moves the transcript scrollbar, stays opaque and spaced from the top/right/side, caps

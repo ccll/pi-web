@@ -47,6 +47,9 @@ test("renders the expanded panel in plan order with every task status", () => {
   assert.match(html, /<div class="progress-panel-header"><button[^>]*class="progress-panel-toggle"[\s\S]*?<\/button><button[^>]*class="progress-panel-minimize"/);
   assert.match(html, /class="progress-panel-toggle"[^>]*aria-expanded="true"/);
   assert.match(html, /class="progress-panel-minimize"[^>]*aria-label="Minimize"/);
+  assert.match(html, /<button[^>]*class="progress-panel-minimize"[^>]*>[\s\S]*?class="progress-panel-ring is-active"/);
+  assert.doesNotMatch(html, /progress-panel-chevron/);
+  assert.doesNotMatch(html, /progress-panel-minimize-icon/);
   assert.deepEqual(
     html.match(/data-progress-status="([^"]+)"/g),
     [
@@ -159,10 +162,10 @@ test("the header toggle flips expanded and collapsed while minimize restores its
 
 test("the minimized circle and header minimize button share one centre", () => {
   assert.match(css, /\.progress-panel \{[^}]*border: 1px solid var\(--border\);/);
-  assert.match(css, /\.progress-panel-header \{[^}]*position: relative;[^}]*height: 24px;/);
+  assert.match(css, /\.progress-panel-header \{[^}]*position: relative;[^}]*height: 28px;/);
   assert.match(css, /\.progress-panel-minimize \{[^}]*position: absolute;[^}]*top: 5px;[^}]*right: 5px;[^}]*width: 18px;[^}]*height: 18px;/);
-  // 1px panel border + 5px offset + half of 18px = 15px; the 30px circle's centre is 15px
-  // from the panel's top and right edges, so its centre lands exactly on the button.
+  // 1px panel border + half of the 28px header = 15px; the button's 1px + 5px + 9px is also
+  // 15px, and the 30px circle's centre is 15px from the panel's top and right edges.
   assert.match(css, /\.progress-panel\.is-minimized \{[^}]*width: 30px;[^}]*height: 30px;/);
 });
 

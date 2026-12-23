@@ -99,11 +99,12 @@
   border-color: color-mix(in srgb, var(--success) 28%, var(--border));
 }
 
-/* The header is a 24px row: the toggle button fills everything except the
-   top-right minimize button. That button is 18px at top: 5px / right: 5px,
-   so its centre sits 15px from the panel's top and right edges — exactly the
-   centre of the 30px minimized circle, which makes the circle land on the
-   button. */
+/* The header is a 28px row: the toggle button fills everything except the
+   top-right 18px ring button (top: 5px / right: 5px). The 1px panel border
+   plus half the header (14px) centres the button 15px from the panel's top,
+   and its right offset plus half its width centres it 15px from the right
+   edge — exactly the centre of the 30px minimized circle, which makes the
+   circle land square on the ring button. */
 .progress-panel-header {
   position: relative;
   display: flex;
@@ -111,7 +112,7 @@
   flex: 0 0 auto;
   width: 100%;
   min-width: 0;
-  height: 24px;
+  height: 28px;
 }
 
 .progress-panel-header:hover {
@@ -125,7 +126,7 @@
   width: 100%;
   min-width: 0;
   height: 100%;
-  padding: 5px 27px 5px 9px;
+  padding: 0 27px 0 9px;
   border: none;
   background: transparent;
   color: inherit;
@@ -152,23 +153,18 @@
   border: none;
   border-radius: 5px;
   background: transparent;
-  color: var(--text-dim);
+  color: inherit;
   cursor: pointer;
   z-index: 1;
 }
 
 .progress-panel-minimize:hover {
   background: var(--bg-hover);
-  color: var(--text);
 }
 
 .progress-panel-minimize:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
-}
-
-.progress-panel-minimize-icon {
-  display: block;
 }
 
 .progress-panel-ring {
@@ -254,16 +250,6 @@
   font-variant-numeric: tabular-nums;
   color: var(--text-dim);
   white-space: nowrap;
-}
-
-.progress-panel-chevron {
-  flex: 0 0 auto;
-  color: var(--text-dim);
-  transition: transform 150ms ease;
-}
-
-.progress-panel.is-collapsed .progress-panel-chevron {
-  transform: rotate(-90deg);
 }
 
 .progress-panel-meter {
@@ -432,8 +418,7 @@
   }
 
   .progress-panel-ring-fill,
-  .progress-panel-meter-fill,
-  .progress-panel-chevron {
+  .progress-panel-meter-fill {
     transition: none;
   }
 
