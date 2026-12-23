@@ -330,6 +330,8 @@ test("the main task timeline runs in history order with green history checks and
 
   // Typography: bold main tasks, one-size-smaller subtasks, tighter rows, and
   // an active subtask that is neither bold nor boxed with a highlighted frame.
+  const headerTitleRule = css.match(/\.progress-panel-title \{[^}]*\}/)?.[0] ?? "";
+  assert.match(headerTitleRule, /font-size: 11\.5px;[\s\S]*font-weight: 400;/);
   const mainTitleRule = css.match(/\.progress-main-title \{[^}]*\}/)?.[0] ?? "";
   const historyTitleRule = css.match(/\.progress-history-title \{[^}]*\}/)?.[0] ?? "";
   const taskTitleRule = css.match(/\.progress-task-title \{[^}]*\}/)?.[0] ?? "";

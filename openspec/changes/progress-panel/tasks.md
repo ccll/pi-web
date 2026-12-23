@@ -97,3 +97,7 @@
 - [x] 14.2 `app/progress-panel.css`：`.progress-main-title` 与 `.progress-history-title` 的 `font-weight` 700→400
 - [x] 14.3 测试与场景：`components/ProgressPanel.test.mjs` 断言历史行绿勾（含 `.progress-task-icon-fill`）、当前行展开箭头、主任务常规字重 400；SCN-PROGRESS-009/026/031 与 SCN-026/031 见证物刷新；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步
 - [x] 14.4 门禁与验证：`tsc --noEmit`、`npm run lint`、`npm test`、`fork/verify-scenarios.sh progress-panel`、`ledger.py --change progress-panel --check` 全绿；真实页面验证并部署 4082/4080
+
+## 15. 标题文字常规字重
+
+- [x] 15.1 `app/progress-panel.css`：`.progress-panel-title` `font-weight` 650→400；`spec.md`/`design.md` 同步；`components/ProgressPanel.test.mjs` 断言标题栏常规字重 400；门禁与真实页面验证后部署
