@@ -1,9 +1,13 @@
-/* The native progress panel (components/ProgressPanel.tsx): a floating plan
-   card anchored at the transcript's top-right, styled like the transcript
-   navigation rail: plain var(--bg-panel) surface with no gradient, translucent
-   at rest and solid on hover or focus. Every colour comes from the app theme
-   tokens, so it reads on all light and dark themes; compact type and spacing,
-   with widths capped for phones. */
+/* The native progress panel (components/ProgressPanel.tsx). Desktop docks it
+   in its own flex rail at the transcript's top-right, beside the messages
+   (never over them, capped at 280px and shrinking first when space is tight);
+   phones keep it floating at the transcript's top-right and half the viewport
+   wide. One click cycles expanded -> title bar -> 30px progress circle ->
+   expanded.
+   Styled like the transcript navigation rail: plain var(--bg-panel) surface
+   with no gradient, translucent at rest and solid on hover or focus. Every
+   colour comes from the app theme tokens, so it reads on all light and dark
+   themes. */
 
 .progress-panel {
   box-sizing: border-box;
@@ -30,6 +34,39 @@
 .progress-panel:hover,
 .progress-panel:focus-within {
   opacity: 1;
+}
+
+/* Desktop: the panel is a flex sibling of the scrollable transcript, at its
+   top-right beside the messages, so it never overlays message content and
+   stays visible while the transcript scrolls. The rail gives way first when
+   space runs out (flex-shrink 100 down to a 192px rail / 180px panel) before
+   the message box shrinks; the panel caps at 280px on wide screens and task
+   titles wrap when it narrows. Minimized, the rail collapses to the circle. */
+.progress-panel-rail {
+  box-sizing: border-box;
+  flex: 0 100 292px;
+  width: 292px;
+  min-width: 192px;
+  max-width: 292px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  min-height: 0;
+  padding: 12px 0 0 12px;
+  pointer-events: none;
+}
+
+.progress-panel-rail:has(.progress-panel.is-minimized) {
+  flex: 0 0 42px;
+  width: 42px;
+  min-width: 42px;
+  max-width: 42px;
+}
+
+.progress-panel-rail .progress-panel {
+  width: min(280px, 100%);
+  max-width: 100%;
+  pointer-events: auto;
 }
 
 .progress-panel *,
@@ -356,4 +393,40 @@
     width: min(280px, 50vw);
     max-height: min(50dvh, 340px);
   }
+}
+
+/* Minimized: a single circular progress control, the smallest state that still
+   shows progress at a glance. */
+.progress-panel.is-minimized {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  max-height: none;
+  padding: 0;
+  border-radius: 999px;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.progress-panel.is-minimized:hover {
+  background: var(--bg-hover);
+}
+
+.progress-panel.is-minimized:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.progress-panel.is-minimized .progress-panel-ring {
+  width: 18px;
+  height: 18px;
+}
+
+.progress-panel.is-minimized .progress-panel-ring svg {
+  width: 18px;
+  height: 18px;
 }

@@ -16,11 +16,13 @@ widget：默认折叠、展开区高度很低、任务显示不全，样式也�
   `pi-web:progress` 自定义会话条目。
 - 会话 wrapper 在 `entry_appended` 时把最新进度作为 `progress_update` 事件推给页面，`get_state`
   返回当前分支最新进度；会话快照与上下文路由也从活跃分支重建进度，重载、fork 与分支切换都一致。
-- 原生 React 进度面板 `components/ProgressPanel.tsx`：悬浮在会话右上角，默认展开、可收起并记住
-  浏览器偏好；按任务提交时的自然顺序显示任务（支持多个任务同时 `in_progress`）、环形进度与进度条，
-  全部完成有完成态；手机端收窄宽度并限高滚动。
-- 面板与右上角的 toast 共用一个纵向停靠区，互不遮挡；`update_progress` 的工具卡直接显示自然顺序任务，
-  不展开原始 JSON。
+- 原生 React 进度面板 `components/ProgressPanel.tsx`：默认展开，点击在 展开/标题栏/圆球三种状态间
+  循环并记住浏览器偏好；按任务提交时的自然顺序显示任务（支持多个任务同时 `in_progress`）、
+  环形进度与进度条，全部完成有完成态。桌面端与消息同层放在转录区右上角的停靠列（不覆盖消息、
+  最大 280px、空间不足时先缩小面板宽度并让任务标题换行）；手机端保持右上角悬浮、宽度不超过
+  屏幕一半并可点击缩成圆球最小化遮挡。
+- 移动端面板与右上角的 toast 共用一个纵向停靠区，互不遮挡；`update_progress` 的工具卡直接显示
+  自然顺序任务，不展开原始 JSON。
 - 五种语言文案放在 fork 自己的 `lib/progress-copy.ts`，跟随 pi-web 的语言设置。
 
 ## Capabilities
@@ -28,7 +30,7 @@ widget：默认折叠、展开区高度很低、任务显示不全，样式也�
 ### New Capabilities
 
 - `progress-panel`: 会话内的原生进度跟踪：`update_progress` 工具、活跃分支的进度持久化与实时事件、
-  右上角悬浮面板与工具卡。
+  三态进度面板（桌面内联/移动端悬浮）与工具卡。
 
 ### Modified Capabilities
 

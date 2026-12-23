@@ -58,9 +58,9 @@ pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `
 - **THEN** 读取最近的合法条目，空任务条目返回 `null`，损坏条目被跳过而继续向上查找，其他分支条目不参与
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "reads the newest progress on the active branch and honours clears" lib/progress.test.mjs`
 
-### Requirement: 悬浮进度面板
+### Requirement: 进度面板显示
 
-`ProgressPanel` SHALL 作为原生 React 面板悬浮在会话右上角，默认展开，显示环形进度、计数、进度条与按计划顺序排列的任务列表（多个 `in_progress` 行各自显示旋转图标），SHALL 可收起并保留单行头部标题（以进行中任务/摘要/待办任务/全部完成作为标题，列出全部进行中任务，不再显示固定的面板名称与副标题两行），全部完成后显示完成态，空计划渲染为空，并且 SHALL 在 `update_progress` 工具卡里复用同一任务列表。面板五种语言文案 SHALL 拥有相同键集合。
+`ProgressPanel` SHALL 提供三种可循环状态：展开完整面板、单行标题栏（收起）、仅显示环形进度的圆球（最小化）；默认展开，点击头部或圆球按 展开→标题栏→圆球→展开 循环并记住浏览器偏好。桌面端 SHALL 把面板置于转录区滚动消息区右侧的同层停靠列顶部（位于转录区右上角，不覆盖消息内容，最大宽度 280px，空间不足时停靠列先自适应缩小面板宽度并让任务标题换行）；移动端 SHALL 保持右上角悬浮并可通过手动点击缩成圆球，宽度不超过屏幕一半。展开态显示环形进度、计数、进度条与按计划顺序排列的任务列表（多个 `in_progress` 行各自显示旋转图标，单行标题以进行中任务/摘要/待办任务/全部完成作为标题，不再显示固定的面板名称与副标题两行），标题栏态保留单行标题与计数，圆球态只渲染进度环；全部完成后显示完成态，空计划渲染为空，并且 SHALL 在 `update_progress` 工具卡里复用同一任务列表。面板五种语言文案 SHALL 拥有相同键集合。
 
 #### Scenario: SCN-PROGRESS-009 renders the expanded panel in plan order with every task status
 - **WHEN** 面板以一份包含三种状态且有两个 `in_progress` 的任务表渲染
@@ -69,7 +69,7 @@ pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `
 
 #### Scenario: SCN-PROGRESS-010 a collapsed panel keeps the header and hides the task list
 - **WHEN** 面板处于收起状态
-- **THEN** 头部保留单行进行中任务标题与计数，`aria-expanded="false"`，任务列表不渲染
+- **THEN** 面板处于单行标题栏状态，头部保留进行中任务标题与计数，`aria-expanded="false"`，任务列表不渲染
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "a collapsed panel keeps the header and hides the task list" components/ProgressPanel.test.mjs`
 
 #### Scenario: SCN-PROGRESS-011 an all-completed plan shows the complete state
@@ -91,3 +91,13 @@ pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `
 - **WHEN** 面板按五种语言取文案
 - **THEN** 每张表的键集合与英文表一致，计数插值在各语言下正确
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "every locale copy table has the same keys and interpolates the count" components/ProgressPanel.test.mjs`
+
+#### Scenario: SCN-PROGRESS-015 a minimized panel shows only the circular progress control
+- **WHEN** 面板处于最小化状态或用户连续点击头部
+- **THEN** 只渲染带进度环的圆球按钮，不渲染头部、计数、进度条与任务列表；点击在展开、标题栏、圆球三态间循环
+- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "a minimized panel renders only the circular progress ring and cycles modes" components/ProgressPanel.test.mjs`
+
+#### Scenario: SCN-PROGRESS-016 desktop docks the panel beside the messages while mobile keeps the floating dock
+- **WHEN** 桌面端或移动端渲染带进度计划的会话
+- **THEN** 桌面端面板位于转录区滚动消息区右侧的同层停靠列顶部，不覆盖消息，最大宽度 280px、空间不足时先缩小面板宽度并让任务标题换行；移动端面板留在转录区右上角悬浮停靠区且宽度不超过 50vw
+- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "desktop docks the progress panel beside the messages and mobile keeps the floating dock" components/ChatWindow.progress-panel.test.mjs`

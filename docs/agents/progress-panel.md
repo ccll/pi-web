@@ -1,7 +1,9 @@
 # Native progress panel (fork-only)
 
-A native floating panel that shows a session's task list (in progress, upcoming and completed) at
-the top-right of the transcript, plus the `update_progress` tool that agents call to maintain it.
+A native progress panel that shows a session's task list (in progress, upcoming and completed),
+plus the `update_progress` tool that agents call to maintain it. On desktop it docks in its own
+top-right rail beside the messages (never overlaying them); on phones it floats at the
+transcript's top-right.
 It replaces the cramped `rpiv-todo` status widget with a native React card over pi-web's theme
 tokens, with the plan persisted on the session branch.
 
@@ -20,25 +22,39 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   returns the completion summary. An empty task array clears the panel. The guidance asks for the
   complete list in plan order and allows several tasks to be `in_progress` at once for parallel work.
 - `lib/progress-copy.ts`: the panel's own five-locale copy table (`title`, `count`, `allDone`,
-  `collapse`, `expand`), like the context panel's table so upstream message packs stay untouched.
-- `components/ProgressPanel.tsx`: `ProgressPanel` (collapsed state in `localStorage`
-  `pi-web:progress-panel-collapsed`, default expanded), `ProgressPanelView` (controlled shell for
-  tests), `ProgressTaskList` (shared by the panel and an `update_progress` tool card, rendered flat
-  in plan order with the status icon per row).
+  `collapse`, `expand`, `minimize`), like the context panel's table so upstream message packs stay
+  untouched.
+- `components/ProgressPanel.tsx`: `ProgressPanel` cycles three modes on click, expanded -> title
+  bar (`collapsed`) -> 30px progress circle (`minimized`) -> expanded, and remembers the mode in
+  `localStorage` `pi-web:progress-panel-mode` (legacy `pi-web:progress-panel-collapsed` "1" reads
+  as collapsed); default expanded. `ProgressPanelView` (controlled shell for tests) renders all
+  three states; `ProgressTaskList` (shared by the panel and an `update_progress` tool card) renders
+  flat in plan order with the status icon per row.
 - `app/progress-panel.css`: theme-token styles matching the transcript navigation rail (plain
   `--bg-panel` surface, no gradient, `opacity: 0.7` at rest and `1` on hover/focus-within),
   compact single-line header (the in-progress task titles, summary or all-done text is the title;
   no fixed panel name and subtitle row) with smaller type and a 14px ring, no mount animation (the
-  panel appears immediately when switching sessions), reduced-motion handling, 640px phone caps
-  `width: min(280px, 50vw)` and `max-height: min(50dvh, 340px)`. Imported from `app/layout.tsx`.
+  panel appears immediately when switching sessions), reduced-motion handling. Desktop puts the
+  panel in `.progress-panel-rail`, a flex sibling of the scrollable transcript at its top-right:
+  the rail is `flex: 0 100 292px` (max panel 280px) with `min-width: 192px` (180px panel) and
+  shrinks before the message box when space tightens, so task titles wrap; minimized, the rail
+  collapses to 42px via `:has()`. Phones keep the floating dock capped at
+  `width: min(280px, 50vw)` and `max-height: min(50dvh, 340px)`; the minimized state is a 30px
+  circular button with an 18px progress ring. Imported from `app/layout.tsx`.
 - `hooks/useAgentSession.ts`: `progress` state; applies `context.progress` from session/context
   reads, `state.progress` from `get_state`, and the live `progress_update` event. Re-parses at the
   boundary with `parseProgressState`.
 - `components/ChatWindow.tsx`: renders the panel only in the main chat (`!panel`) while
-  `transcriptShown` and `progress` is present, inside the transcript's top-right dock above
-  toasts. `NoticeShelf` in floating mode takes the remaining flex height (`flex: 1 1 auto;
-  min-height: 0`) so the two stack instead of overlapping. `components/SessionChatPanel.tsx`'s
-  right-panel chats pass `panel`, so side chats/subagents never render the panel.
+  `transcriptShown` and `progress` is present. Desktop (`!isMobile`) renders `.progress-panel-rail`
+  as a flex sibling right of the scroll container (before the minimap spacer), at the transcript's
+  top-right beside the messages; the scroll box carries a message-column flex basis so the rail
+  gives way first when space tightens. The rail's measured width is written to the chat root as
+  `--chat-progress-rail` and used as the composer column's right margin, keeping the composer and
+  message column centred together while the rail shrinks or minimizes. Mobile (`isMobile`) keeps it inside the transcript's
+  top-right dock above toasts; `NoticeShelf` in floating mode takes the remaining flex height
+  (`flex: 1 1 auto; min-height: 0`) so the two stack instead of overlapping.
+  `components/SessionChatPanel.tsx`'s right-panel chats pass `panel`, so side chats/subagents
+  never render the panel.
 - `components/MessageView.tsx`: `update_progress` cards preview `completed/total · in-progress
   tasks` and expanded view renders `ProgressTaskList` (summary + plan-ordered rows) in place of
   JSON / generic field rows.
@@ -68,20 +84,29 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   `copy.title` remains only for the panel's `aria-label` and toggle tooltip.
 - A cleared plan leaves the component returning `null`; the header disappears as soon as the
   `progress_update` (or snapshot) arrives.
+- Each click walks expanded -> title bar -> circle -> expanded and writes
+  `pi-web:progress-panel-mode`. The minimized circle renders only the ring (no header, count,
+  meter or task rows) and keeps the progress arc/complete check at a touch-friendly 30px.
+- Desktop placement is a flex rail beside the scrollable transcript in the same layer, not an
+  overlay: it stays at the transcript's top-right while messages scroll, never covers message
+  content, caps the panel at 280px on wide screens, and shrinks the rail (down to a 180px panel)
+  before the message box loses width; task titles wrap as it narrows.
 - Side chats request the parent's full tool list for prompt-cache reuse (ADR 0007), so they load
   the extension too; side chat's tool policy blocks calls, so their own branch never gets progress
   entries. `SideChat`/subagent panel chats hide the panel with the `panel` prop.
 - The `update_progress` tool stays active under any tool preset via `resolveActiveToolNames`'s
   carry of extension tools.
-- The dock is a column: progress panel first (`flex: 0 0 auto`), notices fill the rest. On desktop
-  it stops at `CHAT_MINIMAP_WIDTH`, matching the transcript navigation rail's room.
+- The mobile dock is a column: progress panel first (`flex: 0 0 auto`), notices fill the rest. On
+  desktop it stops at `CHAT_MINIMAP_WIDTH`, matching the transcript navigation rail's room; the
+  desktop panel lives in its own rail beside the transcript instead.
 
 ## Checks
 
 `node_modules/.bin/tsc --noEmit`, `npm run lint`, `npm test`, and
 `openspec/changes/progress-panel` scenarios (`fork/verify-scenarios.sh progress-panel`). Unit tests:
 `lib/progress.test.mjs`, `lib/progress-extension.test.mjs`, `components/ProgressPanel.test.mjs`,
-`components/MessageView.test.mjs`'s progress card test; integration:
+`components/ChatWindow.progress-panel.test.mjs`, `components/MessageView.test.mjs`'s progress card
+test; integration:
 `lib/progress-extension.integration.test.mjs` and `app/api/sessions/progress-route.test.mjs`.
 `lib/rpc-manager-side-codemode.integration.test.mjs` pins the new tool in a Code mode parent's
 declared tool list.

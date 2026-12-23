@@ -430,6 +430,7 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
     return entries;
   }, [messages, turnAnchors]);
   const messageContentRef = useRef<HTMLDivElement | null>(null);
+  const progressRailRef = useRef<HTMLDivElement | null>(null);
   const promptAnchorSpacerRef = useRef<HTMLDivElement | null>(null);
   const clearPromptAnchorSpacer = useCallback(() => {
     const spacer = promptAnchorSpacerRef.current;
@@ -1164,6 +1165,7 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
   // content box is the gutter, fractional where zoom makes it so.
   const chatRootRef = useRef<HTMLDivElement | null>(null);
   const showsMinimapRail = !isMobile && !isEmptyNew;
+  const showsProgressRail = !panel && transcriptShown && progress !== null && !isMobile;
   useLayoutEffect(() => {
     const root = chatRootRef.current;
     const container = scrollContainerRef.current;
@@ -1185,6 +1187,27 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
       root.style.removeProperty("--chat-scrollbar");
     };
   }, [scrollContainerRef, transcriptShown]);
+  // The desktop progress rail takes width from both the transcript's scroll
+  // box and the composer column. Measure it into --chat-progress-rail so the
+  // composer keeps centring on the same column as the messages (as
+  // --chat-scrollbar does for the gutter), including when it shrinks or the
+  // panel minimizes to its circle.
+  useLayoutEffect(() => {
+    const root = chatRootRef.current;
+    const rail = progressRailRef.current;
+    if (!showsProgressRail || !root || !rail) return;
+    const update = () => {
+      root.style.setProperty("--chat-progress-rail", `${rail.getBoundingClientRect().width}px`);
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") return () => root.style.removeProperty("--chat-progress-rail");
+    const observer = new ResizeObserver(update);
+    observer.observe(rail);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--chat-progress-rail");
+    };
+  }, [showsProgressRail]);
   const messageCwd = session?.cwd ?? newSessionCwd ?? undefined;
   const webCardSessionId = session?.id;
   const webCards = useWebCards(webCardSessionId, messageCwd, webCardsRevision);
@@ -1431,14 +1454,14 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
             zIndex: 40,
             display: "flex",
             flexDirection: "column",
-            // The progress panel and toasts share the transcript's top-right corner.
+            // The mobile progress panel and toasts share the transcript's top-right corner.
             alignItems: "flex-end",
-            gap: !panel && transcriptShown && progress ? 10 : 0,
+            gap: !panel && transcriptShown && progress && isMobile ? 10 : 0,
             padding: `0 ${CHAT_COLUMN_PADDING}px`,
             pointerEvents: "none",
           }}
         >
-          {!panel && transcriptShown && progress && (
+          {!panel && transcriptShown && progress && isMobile && (
             <div style={{ display: "flex", justifyContent: "flex-end", width: "100%", flex: "0 0 auto", minHeight: 0, pointerEvents: "none" }}>
               <ProgressPanel progress={progress} />
             </div>
@@ -1467,7 +1490,14 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
           // A stable gutter keeps the centred column from shifting when a short
           // session grows past one screen.
           className="scrollbar-subtle min-w-0 flex-1 overflow-x-hidden overflow-y-auto pt-4 [scrollbar-gutter:stable]"
-          style={{ visibility: pendingScrollRestore ? "hidden" : undefined }}
+          style={{
+            visibility: pendingScrollRestore ? "hidden" : undefined,
+            // The desktop progress rail beside this box shrinks first
+            // (flex-shrink 100 there) so the message column keeps its width.
+            flexGrow: 1,
+            flexShrink: 1,
+            flexBasis: `calc(var(--chat-content-max-width, 820px) + ${CHAT_COLUMN_PADDING * 2}px)`,
+          }}
         >
           <div style={{ minWidth: 0, padding: `0 ${CHAT_COLUMN_PADDING}px` }}>
             <div ref={messageContentRef} style={{ width: "100%", minWidth: 0, maxWidth: "var(--chat-content-max-width, 820px)", margin: "0 auto" }}>
@@ -1766,6 +1796,14 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
             </div>
           </div>
         </div>
+        {/* Desktop: the panel sits in its own flex rail at the transcript's
+            top-right, beside the messages in the same layer instead of
+            overlaying them. */}
+        {showsProgressRail && progress && (
+          <div ref={progressRailRef} className="progress-panel-rail">
+            <ProgressPanel progress={progress} />
+          </div>
+        )}
         {/* The minimap's room is kept while it hides (a transcript that does
             not scroll yet, a scroll restore): the column stays put when it
             shows, and the composer's 52px keeps matching it (#1991). The
@@ -1856,7 +1894,7 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
         />
       )}
 
-      <div className="relative flex min-h-0 flex-col">
+      <div className="relative flex min-h-0 flex-col" style={{ marginRight: "var(--chat-progress-rail, 0px)" }}>
         {/* The brand (the logo, "Pi Web" and its versions line), then the
             project/worktree row right above the composer, all on the
             composer's left edge (.new-session-brand, .new-session-meta and

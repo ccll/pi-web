@@ -6,7 +6,7 @@ const jiti = createJiti(import.meta.url, { jsx: { runtime: "automatic" }, tsconf
 const React = await jiti.import("react");
 const { renderToStaticMarkup } = await jiti.import("react-dom/server");
 const { I18nProvider } = await jiti.import("@/hooks/useI18n");
-const { ProgressPanelView, ProgressTaskList } = await jiti.import("./ProgressPanel.tsx");
+const { ProgressPanelView, ProgressTaskList, nextProgressPanelMode } = await jiti.import("./ProgressPanel.tsx");
 const { progressCopy, progressText } = await jiti.import("@/lib/progress-copy.ts");
 
 const PLAN = {
@@ -26,7 +26,7 @@ function renderView(progress = PLAN, props = {}) {
     React.createElement(
       I18nProvider,
       null,
-      React.createElement(ProgressPanelView, { progress, collapsed: false, onToggle: () => {}, ...props }),
+      React.createElement(ProgressPanelView, { progress, mode: "expanded", onCycle: () => {}, ...props }),
     ),
   );
 }
@@ -77,7 +77,7 @@ test("renders the expanded panel in plan order with every task status", () => {
 });
 
 test("a collapsed panel keeps the header and hides the task list", () => {
-  const html = renderView(PLAN, { collapsed: true });
+  const html = renderView(PLAN, { mode: "collapsed" });
   assert.match(html, /aria-expanded="false"/);
   assert.match(html, /data-progress-collapsed="true"/);
   assert.match(html, />2 of 5</);
@@ -107,6 +107,21 @@ test("an all-completed plan shows the complete state and all-done label", () => 
   assert.doesNotMatch(html, /data-progress-status="in_progress"/);
   assert.doesNotMatch(html, /data-progress-status="pending"/);
   assert.doesNotMatch(html, /progress-spinner/);
+});
+
+test("a minimized panel renders only the circular progress ring and cycles modes", () => {
+  const html = renderView(PLAN, { mode: "minimized" });
+  assert.match(html, /data-progress-minimized="true"/);
+  assert.match(html, /data-progress-mode="minimized"/);
+  assert.match(html, /class="progress-panel is-minimized"/);
+  assert.match(html, /progress-panel-ring/);
+  assert.doesNotMatch(html, /progress-panel-header/);
+  assert.doesNotMatch(html, /progress-panel-body/);
+  assert.doesNotMatch(html, /progress-task-list/);
+  assert.doesNotMatch(html, /progress-panel-count/);
+  assert.equal(nextProgressPanelMode("expanded"), "collapsed");
+  assert.equal(nextProgressPanelMode("collapsed"), "minimized");
+  assert.equal(nextProgressPanelMode("minimized"), "expanded");
 });
 
 test("an empty plan renders nothing", () => {
@@ -142,6 +157,7 @@ test("every locale copy table has the same keys and interpolates the count", () 
     assert.deepEqual(Object.keys(table).sort(), Object.keys(base).sort(), locale);
     assert.equal(progressText(table)("count", { done: 2, total: 5 }).includes("2"), true, locale);
     assert.equal(progressText(table)("title").length > 0, true, locale);
+    assert.equal(progressText(table)("minimize").length > 0, true, locale);
   }
   assert.equal(progressText(progressCopy("zh-CN"))("count", { done: 2, total: 5 }), "2/5");
   assert.equal(progressText(progressCopy("en"))("count", { done: 2, total: 5 }), "2 of 5");

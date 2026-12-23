@@ -44,7 +44,7 @@ test("the composer's column centres in the transcript's box, its scrollbar gutte
   const rowStart = chatWindow.indexOf('<div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">');
   const spacerStart = chatWindow.indexOf('{isMobile ? null : <div aria-hidden="true" style={{ width: CHAT_MINIMAP_WIDTH, flexShrink: 0 }} />}');
   const navStart = chatWindow.indexOf('<div className={`chat-transcript-nav');
-  const composerStart = chatWindow.indexOf('<div className="relative flex min-h-0 flex-col">');
+  const composerStart = chatWindow.indexOf('<div className="relative flex min-h-0 flex-col"');
   assert.ok(rowStart >= 0 && spacerStart > rowStart && navStart > spacerStart && composerStart > navStart, "the navigation rail lives in the transcript row, after the minimap spacer");
   assert.match(
     chatWindow.slice(spacerStart, composerStart),

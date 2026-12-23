@@ -15,6 +15,7 @@ const en = {
   allDone: "All done",
   collapse: "Collapse",
   expand: "Expand",
+  minimize: "Minimize",
 };
 
 export type ProgressCopy = typeof en;
@@ -25,6 +26,7 @@ const zhCN: ProgressCopy = {
   allDone: "全部完成",
   collapse: "收起",
   expand: "展开",
+  minimize: "最小化",
 };
 
 const zhTW: ProgressCopy = {
@@ -33,6 +35,7 @@ const zhTW: ProgressCopy = {
   allDone: "全部完成",
   collapse: "收合",
   expand: "展開",
+  minimize: "最小化",
 };
 
 const ko: ProgressCopy = {
@@ -41,6 +44,7 @@ const ko: ProgressCopy = {
   allDone: "모두 완료",
   collapse: "접기",
   expand: "펼치기",
+  minimize: "최소화",
 };
 
 const ru: ProgressCopy = {
@@ -49,6 +53,7 @@ const ru: ProgressCopy = {
   allDone: "Готово",
   collapse: "Свернуть",
   expand: "Развернуть",
+  minimize: "Минимизировать",
 };
 
 const COPY: Record<Locale, ProgressCopy> = {

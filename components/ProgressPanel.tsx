@@ -9,23 +9,44 @@ import {
 } from "@/lib/progress";
 import { useProgressCopy } from "@/lib/progress-copy";
 
-export const PROGRESS_COLLAPSED_STORAGE_KEY = "pi-web:progress-panel-collapsed";
+export const PROGRESS_MODE_STORAGE_KEY = "pi-web:progress-panel-mode";
+const LEGACY_COLLAPSED_STORAGE_KEY = "pi-web:progress-panel-collapsed";
 
-function readCollapsedPreference(): boolean {
-  if (typeof window === "undefined") return false;
+export type ProgressPanelMode = "expanded" | "collapsed" | "minimized";
+
+function isProgressPanelMode(value: string | null): value is ProgressPanelMode {
+  return value === "expanded" || value === "collapsed" || value === "minimized";
+}
+
+function readModePreference(): ProgressPanelMode {
+  if (typeof window === "undefined") return "expanded";
   try {
-    return window.localStorage.getItem(PROGRESS_COLLAPSED_STORAGE_KEY) === "1";
+    const stored = window.localStorage.getItem(PROGRESS_MODE_STORAGE_KEY);
+    if (isProgressPanelMode(stored)) return stored;
+    return window.localStorage.getItem(LEGACY_COLLAPSED_STORAGE_KEY) === "1" ? "collapsed" : "expanded";
   } catch {
-    return false;
+    return "expanded";
   }
 }
 
-function writeCollapsedPreference(collapsed: boolean): void {
+function writeModePreference(mode: ProgressPanelMode): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(PROGRESS_COLLAPSED_STORAGE_KEY, collapsed ? "1" : "0");
+    window.localStorage.setItem(PROGRESS_MODE_STORAGE_KEY, mode);
   } catch {
     // Storage being unavailable leaves the panel's current state in place.
+  }
+}
+
+/** One click walks expanded -> title bar -> circle -> expanded. */
+export function nextProgressPanelMode(mode: ProgressPanelMode): ProgressPanelMode {
+  switch (mode) {
+    case "expanded":
+      return "collapsed";
+    case "collapsed":
+      return "minimized";
+    case "minimized":
+      return "expanded";
   }
 }
 
@@ -100,18 +121,37 @@ function ProgressRing({ percent, active, complete }: { percent: number; active: 
 
 export interface ProgressPanelViewProps {
   progress: ProgressState;
-  collapsed: boolean;
-  onToggle: () => void;
+  mode: ProgressPanelMode;
+  onCycle: () => void;
   className?: string;
 }
 
-/** The presentational panel: tests render it in either state without storage or timers. */
-export function ProgressPanelView({ progress, collapsed, onToggle, className }: ProgressPanelViewProps) {
+/** The presentational panel: tests render it in any of the three states without storage or timers. */
+export function ProgressPanelView({ progress, mode, onCycle, className }: ProgressPanelViewProps) {
   const copy = useProgressCopy();
   const bodyId = useId();
   if (progress.tasks.length === 0) return null;
   const counts = progressCounts(progress);
   const complete = counts.total > 0 && counts.completed === counts.total;
+  if (mode === "minimized") {
+    const countLabel = copy.text("count", { done: counts.completed, total: counts.total });
+    return (
+      <button
+        type="button"
+        className={`progress-panel is-minimized${complete ? " is-complete" : ""}${className ? ` ${className}` : ""}`}
+        aria-label={`${copy.title} ${countLabel} · ${copy.expand}`}
+        title={`${copy.title} ${countLabel} · ${copy.expand}`}
+        data-progress-panel
+        data-progress-mode="minimized"
+        data-progress-minimized="true"
+        data-progress-complete={complete ? "true" : undefined}
+        onClick={onCycle}
+      >
+        <ProgressRing percent={counts.percent} active={counts.inProgress > 0} complete={complete} />
+      </button>
+    );
+  }
+  const collapsed = mode === "collapsed";
   const activeTitles = progressInProgressTasks(progress).map((task) => task.title).join(", ");
   const heading = complete
     ? copy.allDone
@@ -119,12 +159,13 @@ export function ProgressPanelView({ progress, collapsed, onToggle, className }: 
       || progress.summary
       || progress.tasks.find((task) => task.status === "pending")?.title
       || "";
-  const toggleLabel = collapsed ? copy.expand : copy.collapse;
+  const nextLabel = collapsed ? copy.minimize : copy.collapse;
   return (
     <aside
       className={`progress-panel${collapsed ? " is-collapsed" : ""}${complete ? " is-complete" : ""}${className ? ` ${className}` : ""}`}
       aria-label={copy.title}
       data-progress-panel
+      data-progress-mode={mode}
       data-progress-collapsed={collapsed ? "true" : undefined}
       data-progress-complete={complete ? "true" : undefined}
     >
@@ -133,8 +174,8 @@ export function ProgressPanelView({ progress, collapsed, onToggle, className }: 
         className="progress-panel-header"
         aria-expanded={!collapsed}
         aria-controls={bodyId}
-        title={`${copy.title} · ${toggleLabel}`}
-        onClick={onToggle}
+        title={`${copy.title} · ${nextLabel}`}
+        onClick={onCycle}
       >
         <ProgressRing percent={counts.percent} active={counts.inProgress > 0} complete={complete} />
         <span className="progress-panel-heading">
@@ -169,24 +210,26 @@ export function ProgressPanelView({ progress, collapsed, onToggle, className }: 
 }
 
 /**
- * The floating top-right progress panel. Expands by default when a session has
- * a plan; a manual collapse is remembered per browser. The panel unmounts once
- * the tool clears the plan, and a new plan adopts the remembered preference.
+ * The progress panel. Starts expanded when a session has a plan; each click
+ * cycles expanded -> title bar -> circle -> expanded, remembered per browser.
+ * The panel unmounts once the tool clears the plan, and a new plan adopts the
+ * remembered mode.
  */
 export function ProgressPanel({ progress, className }: { progress: ProgressState; className?: string }) {
   // Start expanded so the server-rendered markup matches the first client render,
-  // then adopt the browser's remembered preference after mount.
-  const [collapsed, setCollapsed] = useState(false);
+  // then adopt the browser's remembered mode after mount.
+  const [mode, setMode] = useState<ProgressPanelMode>("expanded");
   useEffect(() => {
-    if (readCollapsedPreference()) setCollapsed(true);
+    const stored = readModePreference();
+    if (stored !== "expanded") setMode(stored);
   }, []);
-  const toggle = useCallback(() => {
-    setCollapsed((current) => {
-      const next = !current;
-      writeCollapsedPreference(next);
+  const cycle = useCallback(() => {
+    setMode((current) => {
+      const next = nextProgressPanelMode(current);
+      writeModePreference(next);
       return next;
     });
   }, []);
   if (progress.tasks.length === 0) return null;
-  return <ProgressPanelView progress={progress} collapsed={collapsed} onToggle={toggle} className={className} />;
+  return <ProgressPanelView progress={progress} mode={mode} onCycle={cycle} className={className} />;
 }

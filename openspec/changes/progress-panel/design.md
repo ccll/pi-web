@@ -54,32 +54,42 @@ cache。side chat 的 tool policy 仍会拦下对 `update_progress` 的调用，
 `validateProgressInput` 做边界校验（空标题、非法状态、超过 40 项或 200 字符上限都在写条目
 前拒绝）。
 
-## 面板布局
+## 面板布局与三态
 
-面板放在 `ChatWindow` 转录区右上角，与 toast 共用 `.chat-overlay-dock` 纵向停靠区：
+桌面端与移动端采用不同放置，共享同一套三态外观：
 
-- 桌面端在转录区里 `right: CHAT_MINIMAP_WIDTH`，不压 minimap 轨道；
-- 面板 `width: min(280px, calc(100vw - 32px))`，展开时 `max-height: min(58dvh, 420px)`，
-  内部列表滚动，任务多也显示得下（解决 rpiv-todo 高度太低的问题）；
-- 默认展开；点击头部按钮收起/展开，收起状态存 `localStorage`（`pi-web:progress-panel-collapsed`）；
+- **桌面端**：面板放在转录区滚动容器右侧的同层 flex 停靠列 `.progress-panel-rail`（位于滚动
+  容器与 minimap 占位之间，在转录区右上角），不覆盖消息内容，滚动消息时停靠列保持可见。
+  停靠列 `flex: 0 100 292px`、最大 292px（面板上限 280px），最小 192px（面板 180px）：空间
+  不足时停靠列先于消息区收缩（滚动容器带消息列 flex-basis），面板随之缩小、任务标题自动换行；
+  最小化时停靠列用 `:has()` 收成 42px。停靠列实测宽度写入聊天根的 `--chat-progress-rail`，
+  composer 列用它作右 margin，始终与消息列同宽居中（最小化时同步收窄）。展开时
+  `max-height: min(58dvh, 420px)` 内部列表滚动；
+- **移动端**：保持右上角悬浮，放在 `.chat-overlay-dock` 顶部、toast 上方，不压输入框；
+  宽度限制为屏幕一半 `width: min(280px, 50vw)`，高度 `min(50dvh, 340px)`，需要时可手动点击
+  缩成圆球最小化遮挡；
+- **三种状态**：默认展开；每次点击在 展开 → 标题栏（收起）→ 圆球（最小化）→ 展开 循环，
+  状态存 `localStorage` `pi-web:progress-panel-mode`（旧键 `pi-web:progress-panel-collapsed` 的
+  `"1"` 兼容为标题栏）；圆球态只渲染 30px 圆形按钮与 18px 进度环，不显示头部、计数、进度条
+  或任务行，点击圆球回到展开；
 - 视觉风格与转录区右侧跳转导航栏一致：朴素 `var(--bg-panel)` 背景、无渐变，
   `1px solid var(--border)` 边框与同等阴影；静止时 `opacity: 0.7`，悬停或 `focus-within` 时
   变为 1，过渡 `opacity 0.16s ease`；面板挂载时不播放入场动画，切换会话直接显示；
-- 头部与收起状态尽量紧凑：去掉固定的“进度”面板名与副标题两行，把进行中任务/摘要/全部完成
+- 头部与标题栏状态尽量紧凑：去掉固定的“进度”面板名与副标题两行，把进行中任务/摘要/全部完成
   提升为唯一的单行标题（11.5px/650，超长省略）；header 内边距 `5px 8px 5px 9px`，
   环形进度 14px、箭头 9px；
 - 展开 header 常驻环形进度（完成比例，全部完成显示对勾）、单行标题、`2 of 5` 计数与箭头；
-  进度条常驻在 header 下方；收起时只保留这一行标题、计数与进度条；
+  进度条常驻在 header 下方；标题栏态只保留这一行标题、计数与进度条；
 - 任务按任务表提交时的自然顺序平铺显示，不按状态重新分组，也没有状态分组标题；进行中一行有
   accent 底色与旋转图标（可同时多行），完成项划线变淡，待办用空心圆；
 - 全部完成时面板加 `is-complete`，环、进度条与计数切换为 success 色并显示「全部完成」；
-- `prefers-reduced-motion` 下关闭旋转、脉冲与过渡；手机端宽度限制为屏幕一半
-  `min(280px, 50vw)`，高度 `min(50dvh, 340px)`；
+- `prefers-reduced-motion` 下关闭旋转、脉冲与过渡；
 - 只读右栏的 panel chat（side chat / subagent 查看器）不渲染面板，避免继承的父计划误导；
   主会话是唯一显示入口。
 
-toast 在同一个停靠区排在面板下方，`NoticeShelf` 在浮动模式下 `flex: 1 1 auto; min-height: 0`
-只占用面板剩余的高度并在内部滚动，避免两者互相遮挡。
+移动端 toast 在同一个停靠区排在面板下方，`NoticeShelf` 在浮动模式下 `flex: 1 1 auto;
+min-height: 0` 只占用面板剩余的高度并在内部滚动，避免两者互相遮挡；桌面端面板在消息流内，
+不再与 toast 争用悬浮停靠区。
 
 ## 工具卡
 
@@ -89,12 +99,12 @@ toast 在同一个停靠区排在面板下方，`NoticeShelf` 在浮动模式下
 
 ## 文案
 
-面板的计数、收起/展开、全部完成五种语言放在 `lib/progress-copy.ts`。
+面板的计数、收起/展开/最小化、全部完成五种语言放在 `lib/progress-copy.ts`。
 上游 i18n 包不动，避免同步冲突。
 
 ## 风险与边界
 
-- 允许多个 `in_progress` 同时存在（并行任务）：界面为每个进行中行显示旋转图标，头部副标题、
+- 允许多个 `in_progress` 同时存在（并行任务）：界面为每个进行中行显示旋转图标，头部标题、
   工具卡预览与工具结果文本列出全部进行中任务；guidelines 也明确允许并行，不再约束只能一个。
 - 清空条目后顶部 header 直到下一次进度更新才会消失（组件 `tasks.length === 0` 返回 null）。
 - 分支切换先渲染 `context` 路由返回的进度；`navigate_tree` 后的完整状态读会再覆盖一次，
