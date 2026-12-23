@@ -3,7 +3,7 @@
    (never over them, scrollbar untouched, fully opaque, spaced from edges, capped
    at 280px and shrinking first when space is tight); phones keep it floating at
    the transcript's top-right, half the viewport wide, translucent at rest and
-   solid on hover or focus. One click cycles expanded -> title bar -> 30px
+   solid on hover or focus. One click cycles expanded -> title bar -> 38px
    progress circle -> expanded.
    Styled like the transcript navigation rail: plain var(--bg-panel) surface
    with no gradient. Every colour comes from the app theme tokens, so it reads
@@ -42,7 +42,7 @@
    message column, leaves a 20px gap from the messages, is fully opaque, caps at
    280px, and shrinks first when space runs out (flex-shrink 100 down to a 200px
    rail / 180px panel) so task titles wrap. Minimized, the rail collapses to the
-   30px circle (20px padding + 30px). */
+   38px circle (20px padding + 38px). */
 .progress-panel-layout {
   display: flex;
   align-items: flex-start;
@@ -73,10 +73,10 @@
 }
 
 .progress-panel-rail:has(.progress-panel.is-minimized) {
-  flex: 0 0 50px;
-  width: 50px;
-  min-width: 50px;
-  max-width: 50px;
+  flex: 0 0 58px;
+  width: 58px;
+  min-width: 58px;
+  max-width: 58px;
 }
 
 .progress-panel-rail .progress-panel {
@@ -95,11 +95,11 @@
   box-sizing: border-box;
 }
 
-/* The header is a 28px row: the toggle button fills everything except the
-   top-right 18px ring button (top: 5px / right: 5px). The 1px panel border
-   plus half the header (14px) centres the button 15px from the panel's top,
-   and its right offset plus half its width centres it 15px from the right
-   edge — exactly the centre of the 30px minimized circle, which makes the
+/* The header is a 36px row: the toggle button fills everything except the
+   top-right 26px ring button (top: 5px / right: 5px). The 1px panel border
+   plus half the header (18px) centres the button 19px from the panel's top,
+   and its right offset plus half its width centres it 19px from the right
+   edge, exactly the centre of the 38px minimized circle, which makes the
    circle land square on the ring button. */
 .progress-panel-header {
   position: relative;
@@ -108,7 +108,7 @@
   flex: 0 0 auto;
   width: 100%;
   min-width: 0;
-  height: 28px;
+  height: 36px;
 }
 
 .progress-panel-header:hover {
@@ -122,7 +122,7 @@
   width: 100%;
   min-width: 0;
   height: 100%;
-  padding: 0 27px 0 9px;
+  padding: 0 35px 0 9px;
   border: none;
   background: transparent;
   color: inherit;
@@ -143,8 +143,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 26px;
+  height: 26px;
   padding: 0;
   border: none;
   border-radius: 5px;
@@ -167,8 +167,8 @@
   position: relative;
   display: inline-flex;
   flex: 0 0 auto;
-  width: 14px;
-  height: 14px;
+  width: 21px;
+  height: 21px;
   color: var(--accent);
 }
 
@@ -194,7 +194,24 @@
   stroke-linecap: round;
   transform: rotate(-90deg);
   transform-origin: 12px 12px;
+}
+
+/* Only animate while the task stays active: when the active slice disappears
+   the completed arc lands on its new share at once, so it never snaps back to
+   the old completed edge before growing. */
+.progress-panel-ring.is-active .progress-panel-ring-fill {
   transition: stroke-dasharray 240ms ease;
+}
+
+.progress-panel-ring-active {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 12px 12px;
+  opacity: 0.55;
+  transition: stroke-dasharray 240ms ease, stroke-dashoffset 240ms ease;
 }
 
 .progress-panel-ring-check {
@@ -205,7 +222,11 @@
   stroke-linejoin: round;
 }
 
-.progress-panel-ring.is-active {
+.progress-panel-ring.is-active-slice .progress-panel-ring-active {
+  animation: progress-panel-active-breathe 1.6s ease-in-out infinite;
+}
+
+.progress-panel-ring.is-active-ring {
   animation: progress-panel-ring-breathe 1.6s ease-in-out infinite;
 }
 
@@ -218,6 +239,16 @@
   50% {
     opacity: 1;
     transform: scale(1);
+  }
+}
+
+@keyframes progress-panel-active-breathe {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
   }
 }
 
@@ -249,6 +280,7 @@
 }
 
 .progress-panel-meter {
+  position: relative;
   flex: 0 0 auto;
   height: 2px;
   margin: 0 9px;
@@ -261,7 +293,21 @@
   height: 100%;
   border-radius: inherit;
   background: var(--accent);
+}
+
+.progress-panel-meter.is-active .progress-panel-meter-fill {
   transition: width 240ms ease;
+}
+
+.progress-panel-meter-active {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  opacity: 0.55;
+  transition: left 240ms ease, width 240ms ease;
+  animation: progress-panel-active-breathe 1.6s ease-in-out infinite;
 }
 
 .progress-panel.is-complete .progress-panel-meter-fill {
@@ -413,14 +459,23 @@
     transition: none;
   }
 
-  .progress-panel-ring-fill,
-  .progress-panel-meter-fill {
+  .progress-panel-ring.is-active .progress-panel-ring-fill,
+  .progress-panel-ring-active,
+  .progress-panel-meter.is-active .progress-panel-meter-fill,
+  .progress-panel-meter-active {
     transition: none;
   }
 
-  .progress-panel-ring.is-active,
+  .progress-panel-ring.is-active-ring,
+  .progress-panel-ring.is-active-slice .progress-panel-ring-active,
+  .progress-panel-meter-active,
   .progress-spinner {
     animation: none;
+  }
+
+  .progress-panel-ring-active,
+  .progress-panel-meter-active {
+    opacity: 0.55;
   }
 }
 
@@ -431,10 +486,10 @@
   }
 }
 
-/* Minimized: a 30px circular button around the same 14px ring the header
+/* Minimized: a 38px circular button around the same 21px ring the header
    ring button holds. It sits flush to the panel's top and right anchor, so
-   its centre is 15px from those edges — the header ring's centre — and its
-   outer circle is tangent to the panel's top and right edges. The 14px ring
+   its centre is 19px from those edges, the header ring's centre, and its
+   outer circle is tangent to the panel's top and right edges. The 21px ring
    inside therefore keeps exactly the header ring's size and position. The
    circle keeps its plain 1px border and panel surface (no shadow/glow). */
 .progress-panel.is-minimized {
@@ -442,8 +497,8 @@
   flex-direction: row;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 38px;
+  height: 38px;
   max-height: none;
   padding: 0;
   border-radius: 999px;
@@ -462,11 +517,11 @@
 }
 
 .progress-panel.is-minimized .progress-panel-ring {
-  width: 14px;
-  height: 14px;
+  width: 21px;
+  height: 21px;
 }
 
 .progress-panel.is-minimized .progress-panel-ring svg {
-  width: 14px;
-  height: 14px;
+  width: 21px;
+  height: 21px;
 }

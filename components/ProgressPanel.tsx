@@ -12,6 +12,8 @@ import { useProgressCopy } from "@/lib/progress-copy";
 export const PROGRESS_MODE_STORAGE_KEY = "pi-web:progress-panel-mode";
 export const PROGRESS_RESTORE_STORAGE_KEY = "pi-web:progress-panel-restore-mode";
 const LEGACY_COLLAPSED_STORAGE_KEY = "pi-web:progress-panel-collapsed";
+/** Below this active share the active arc is too short to read, so the whole ring breathes instead. */
+export const PROGRESS_RING_MIN_ACTIVE_SHARE = 0.1;
 
 export type ProgressPanelMode = "expanded" | "collapsed" | "minimized";
 export type ProgressPanelVisibleMode = "expanded" | "collapsed";
@@ -132,23 +134,55 @@ export function ProgressTaskList({
   );
 }
 
-function ProgressRing({ percent, active, complete }: { percent: number; active: boolean; complete: boolean }) {
+function ProgressRing({
+  completedShare,
+  activeShare,
+  complete,
+}: {
+  completedShare: number;
+  activeShare: number;
+  complete: boolean;
+}) {
   const radius = 9;
   const circumference = 2 * Math.PI * radius;
+  const active = activeShare > 0 && !complete;
+  const activeSlice = activeShare >= PROGRESS_RING_MIN_ACTIVE_SHARE;
+  const ringClass = [
+    "progress-panel-ring",
+    complete ? "is-complete" : "",
+    active ? "is-active" : "",
+    active ? (activeSlice ? "is-active-slice" : "is-active-ring") : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
-    <span className={`progress-panel-ring${complete ? " is-complete" : ""}${active && !complete ? " is-active" : ""}`} aria-hidden="true">
-      <svg width="14" height="14" viewBox="0 0 24 24">
+    <span className={ringClass} aria-hidden="true">
+      <svg width="21" height="21" viewBox="0 0 24 24">
         <circle className="progress-panel-ring-track" cx="12" cy="12" r={radius} />
         {complete ? (
           <path className="progress-panel-ring-check" d="M7.6 12.3l3 3 5.8-6" />
         ) : (
-          <circle
-            className="progress-panel-ring-fill"
-            cx="12"
-            cy="12"
-            r={radius}
-            strokeDasharray={`${(percent / 100) * circumference} ${circumference}`}
-          />
+          <>
+            {completedShare > 0 && (
+              <circle
+                className="progress-panel-ring-fill"
+                cx="12"
+                cy="12"
+                r={radius}
+                strokeDasharray={`${completedShare * circumference} ${circumference}`}
+              />
+            )}
+            {active && (
+              <circle
+                className="progress-panel-ring-active"
+                cx="12"
+                cy="12"
+                r={radius}
+                strokeDasharray={`${activeShare * circumference} ${circumference}`}
+                strokeDashoffset={-completedShare * circumference}
+              />
+            )}
+          </>
         )}
       </svg>
     </span>
@@ -170,7 +204,10 @@ export function ProgressPanelView({ progress, mode, onToggle, onMinimize, onRest
   const bodyId = useId();
   if (progress.tasks.length === 0) return null;
   const counts = progressCounts(progress);
+  const completedShare = counts.total === 0 ? 0 : counts.completed / counts.total;
+  const activeShare = counts.total === 0 ? 0 : counts.inProgress / counts.total;
   const complete = counts.total > 0 && counts.completed === counts.total;
+  const active = activeShare > 0 && !complete;
   if (mode === "minimized") {
     const countLabel = copy.text("count", { done: counts.completed, total: counts.total });
     return (
@@ -185,7 +222,7 @@ export function ProgressPanelView({ progress, mode, onToggle, onMinimize, onRest
         data-progress-complete={complete ? "true" : undefined}
         onClick={onRestore}
       >
-        <ProgressRing percent={counts.percent} active={counts.inProgress > 0} complete={complete} />
+        <ProgressRing completedShare={completedShare} activeShare={activeShare} complete={complete} />
       </button>
     );
   }
@@ -228,11 +265,17 @@ export function ProgressPanelView({ progress, mode, onToggle, onMinimize, onRest
           aria-label={copy.minimize}
           onClick={onMinimize}
         >
-          <ProgressRing percent={counts.percent} active={counts.inProgress > 0} complete={complete} />
+          <ProgressRing completedShare={completedShare} activeShare={activeShare} complete={complete} />
         </button>
       </div>
-      <div className="progress-panel-meter" aria-hidden="true">
-        <div className="progress-panel-meter-fill" style={{ width: `${counts.percent}%` }} />
+      <div className={`progress-panel-meter${active ? " is-active" : ""}`} aria-hidden="true">
+        <div className="progress-panel-meter-fill" style={{ width: `${completedShare * 100}%` }} />
+        {active && (
+          <div
+            className="progress-panel-meter-active"
+            style={{ left: `${completedShare * 100}%`, width: `${activeShare * 100}%` }}
+          />
+        )}
       </div>
       {!collapsed && (
         <div id={bodyId} className="progress-panel-body">

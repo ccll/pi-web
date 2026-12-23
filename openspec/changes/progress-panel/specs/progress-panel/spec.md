@@ -89,7 +89,7 @@ pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `
 
 ### Requirement: 进度面板显示
 
-`ProgressPanel` SHALL 提供展开完整面板、单行标题栏（收起）、仅显示环形进度的圆球（最小化）三种状态，默认展开。标题栏最右侧 SHALL 是不带展开箭头的环形进度按钮，点击后一键进入圆球：圆球外围为 30px 圆形按钮，其外缘与面板上边和右边相切、圆心与标题栏进度环按钮中心重合，内部 14px 进度环与标题栏进度环尺寸位置完全一致；点击圆球 SHALL 恢复最小化前的可见状态；点击标题栏其它区域 SHALL 在展开与标题栏之间切换；状态与恢复目标 SHALL 记住在浏览器偏好中。桌面端 SHALL 置于转录区滚动消息区右侧同层停靠列顶部（不覆盖消息、不移动滚动条、四周留空、完全不透明，最大 280px，空间不足时先缩小面板宽度并让任务标题换行）；移动端 SHALL 保持右上角悬浮且宽度不超过屏幕一半。展开态显示环形进度、计数、进度条与按计划顺序排列的任务列表；标题栏态保留单行标题与计数；圆球态只渲染进度环；全部完成有完成态，空计划不渲染，工具卡复用任务列表，五种语言文案键集合一致。
+`ProgressPanel` SHALL 提供展开完整面板、单行标题栏（收起）、仅显示环形进度的圆球（最小化）三种状态，默认展开。标题栏最右侧 SHALL 是不带展开箭头的 21px 环形进度按钮（26px 按钮内嵌于 36px 高标题栏），点击后一键进入圆球：圆球外围为 38px 圆形按钮，其外缘与面板上边和右边相切、圆心与标题栏进度环按钮中心重合（距上边和右边 19px），内部 21px 进度环与标题栏进度环尺寸位置完全一致；点击圆球 SHALL 恢复最小化前的可见状态；点击标题栏其它区域 SHALL 在展开与标题栏之间切换；状态与恢复目标 SHALL 记住在浏览器偏好中。桌面端 SHALL 置于转录区滚动消息区右侧同层停靠列顶部（不覆盖消息、不移动滚动条、四周留空、完全不透明，最大 280px，空间不足时先缩小面板宽度并让任务标题换行，最小化时停靠列收成 58px）；移动端 SHALL 保持右上角悬浮且宽度不超过屏幕一半。展开态显示环形进度、计数、进度条与按计划顺序排列的任务列表；环形进度 SHALL 用实心弧显示已完成比例、从实心弧末端用呼吸切片显示全部进行中任务的合计比例，已完成或进行中比例为 0 时 SHALL 不绘制对应圆弧；进行中合计比例低于 0.1（`PROGRESS_RING_MIN_ACTIVE_SHARE`）时 SHALL 改为整个进度环呼吸；进度条 SHALL 用实心填充显示已完成比例、用呼吸段显示进行中比例；标题栏态保留单行标题与计数；圆球态只渲染进度环；全部完成有完成态，空计划不渲染，工具卡复用任务列表，五种语言文案键集合一致；`prefers-reduced-motion` 下 SHALL 关闭两种呼吸动画、进度条进行中段呼吸与旋转，进行中切片与进度条进行中段保持静态 0.55 透明度。
 
 #### Scenario: SCN-PROGRESS-009 renders the expanded panel in plan order with every task status
 - **WHEN** 面板以一份包含三种状态且有两个 `in_progress` 的任务表渲染
@@ -133,5 +133,15 @@ pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `
 
 #### Scenario: SCN-PROGRESS-017 the minimize button collapses straight to the circle and the circle restores the previous mode
 - **WHEN** 面板处于展开或标题栏状态，用户点击标题栏最右侧进度环按钮后再点击圆球按钮；或点击标题栏其它区域
-- **THEN** 进度环按钮一键直接进入圆球态：30px 圆球外缘与面板上边和右边相切、圆心与标题栏进度环按钮中心重合，内部 14px 进度环与标题栏进度环尺寸位置完全一致；点击圆球恢复到最小化前的状态（展开仍回展开，标题栏仍回标题栏）；点击标题栏其它区域只在展开面板与标题栏之间切换
+- **THEN** 进度环按钮一键直接进入圆球态：38px 圆球外缘与面板上边和右边相切、圆心与标题栏进度环按钮中心重合（距上边和右边 19px），内部 21px 进度环与标题栏进度环尺寸位置完全一致；点击圆球恢复到最小化前的状态（展开仍回展开，标题栏仍回标题栏）；点击标题栏其它区域只在展开面板与标题栏之间切换
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "the header toggle flips expanded and collapsed while minimize restores its previous mode|the minimized circle and header minimize button share one centre" components/ProgressPanel.test.mjs`
+
+#### Scenario: SCN-PROGRESS-023 the ring and meter show completed progress plus the active share
+- **WHEN** 面板渲染一份 4 任务计划（2 个 `completed`、1 个 `in_progress`、1 个 `pending`），以及多个任务并行 `in_progress` 或当前任务完成后的计划
+- **THEN** 环形进度以 50% 实心弧加 25% 从实心弧末端开始的呼吸切片（类 `is-active is-active-slice`，切片 dash 为 25% 周长、偏移等于实心弧长度），进度条为 50% 实心填充加 left 50% width 25% 的进行中段；多个进行中任务合并为一个切片比例；任务完成后进行中切片消失、实心弧变为 75%
+- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "the ring shows completed progress plus a breathing share for the active task" components/ProgressPanel.test.mjs`
+
+#### Scenario: SCN-PROGRESS-024 a tiny active share breathes the whole ring and stays distinct at rest
+- **WHEN** 进行中任务的合计比例为 10%（10 个任务中的 1 个）、1/11 或 5%（20 个任务中的 1 个）
+- **THEN** 10% 仍使用进行中切片呼吸（`is-active-slice`）；低于 0.1 的 1/11 与 5% 改用整环呼吸（`is-active-ring`），但仍绘制与比例相符的进行中圆弧和进度条进行中段；进度条进行中段始终呼吸；`prefers-reduced-motion` 下关闭整环呼吸、切片呼吸、进度条进行中段呼吸与旋转，进行中切片与进度条进行中段保持 0.55 透明度，仍可与实心完成弧区分，且不绘制比例为 0 的圆弧
+- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "a tiny active share falls back to breathing the whole ring" components/ProgressPanel.test.mjs`

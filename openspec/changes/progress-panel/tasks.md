@@ -29,7 +29,7 @@
 - [x] 4.3 17 条反证见证物（破坏一处 → 目标红 → 还原复绿）写入 `evidence/`
 - [x] 4.4 `openspec` 账本 `--check` 退出 0，`fork/verify-scenarios.sh progress-panel` 全绿
 - [x] 4.5 `tsc --noEmit`、`npm run lint` 通过；`npm test` 除既有基线失败（`a project .npmrc cannot send the web password to the registry it names`）外全绿
-- [x] 4.6 真实页面验证：fixture 会话里 `update_progress` 工具卡与进度条目渲染面板；桌面右上停靠列不覆盖消息、与输入区列居中对齐且随列宽缩小换行，移动端保持悬浮且宽度为半屏；标题区点击在展开/标题栏间切换，最右侧进度环按钮一键进入圆球，30px 圆球与面板上/右边相切且内部 14px 进度环与标题栏进度环尺寸位置一致（桌面与移动端），无展开箭头与缩放图标，消息与面板间距 20px，圆球恢复最小化前状态并持久化；全部完成与清空状态正确
+- [x] 4.6 真实页面验证：fixture 会话里 `update_progress` 工具卡与进度条目渲染面板；桌面右上停靠列不覆盖消息、与输入区列居中对齐且随列宽缩小换行，移动端保持悬浮且宽度为半屏；标题区点击在展开/标题栏间切换，最右侧进度环按钮一键进入圆球，38px 圆球与面板上/右边相切且内部 21px 进度环与标题栏进度环尺寸位置一致（桌面与移动端），无展开箭头与缩放图标，消息与面板间距 20px，圆球恢复最小化前状态并持久化；全部完成与清空状态正确
 
 ## 5. 激活率与运行时提醒
 
@@ -40,3 +40,12 @@
 - [x] 5.5 文档与 OpenSpec：`docs/agents/progress-panel.md`、spec 场景 SCN-PROGRESS-018–022、design.md 与 proposal.md
 - [x] 5.6 门禁：22 条 `VERIFY` 逐条通过并生成 SCN-018–022 见证物（5 条反证），`ledger.py --check` 退出 0，`fork/verify-scenarios.sh progress-panel` 全绿；`tsc --noEmit`、`npm run lint` 全绿；全量 `npm test` 4464 项，仅 3 项与 main 基线相同的环境失败（`lib/plugin-updates.test.mjs` 的 npm registry 用例、fish 下 `lib/terminal-manager.test.mjs` 2 项），其余 4454 通过
 - [x] 5.7 真实会话验证（dev server + 默认模型）：多步建 Node 项目任务在首个 `write` 前建立进度表并在步骤切换更新到全部完成；10 个文件逐个 `read` 的单目标调查任务在首个 `read` 前建表并在读取阶段更新（第 8 次 read 触发一次陈旧提醒后正常更新）；12 条独立 `echo` 机械任务未建表，第 8 次 bash 结果里出现一次 `No progress list yet` 提醒；侧聊不提醒由 `reminders: false` 单测覆盖；合并回 main
+
+## 6. 圆环当前任务份额、呼吸兜底与 1.5 倍放大
+
+- [x] 6.1 `components/ProgressPanel.tsx`：圆环按精确比例绘制已完成实心弧与从完成弧末端开始的进行中合计弧（`stroke-dashoffset`，零份额不绘制）；`PROGRESS_RING_MIN_ACTIVE_SHARE = 0.1` 以下改为整环呼吸；进度条同步已完成填充与进行中呼吸段；过渡只在 `.is-active` 下启用，任务完成且无下一进行中任务时直接落到新完成比例而不回弹
+- [x] 6.2 `app/progress-panel.css`：圆环 21px（1.5 倍）、标题栏 36px、环按钮 26px（`top/right 5px`，中心距上/右 19px）、toggle 右内边距 35px、圆球 38px（相切上/右且共享中心）、折叠停靠列 58px；新增 active slice/meter 呼吸 keyframes（0.35↔1），静态透明度 0.55；`prefers-reduced-motion` 关闭两种环呼吸、进度条 active 呼吸和过渡并保留 0.55 区分
+- [x] 6.3 `components/ProgressPanel.test.mjs`、`components/ChatWindow.progress-panel.test.mjs`：更新 21px/36px/26px/38px/58px 几何与类名断言，新增 SCN-023（4 任务 50%+25%、并行合计、完成后 75%、进度条同步与过渡门控）和 SCN-024（10% 临界切片、1/11 与 5% 整环兜底、进度条 active 仍呼吸、reduced-motion 静态 0.55）
+- [x] 6.4 文档与 OpenSpec：`docs/agents/progress-panel.md`、`design.md`、`proposal.md`、`spec.md` 更新并新增 SCN-PROGRESS-023/024；见证物 `evidence/SCN-PROGRESS-023.json`（删除 `stroke-dashoffset`，仅目标测试红）与 `SCN-PROGRESS-024.json`（阈值 0.1→0.2，仅目标测试红）；`ledger.py --change progress-panel --check` 24/24 proven，`bash fork/verify-scenarios.sh progress-panel` 24/24 green
+- [x] 6.5 门禁：`tsc --noEmit`、`npm run lint` 通过；全量 `npm test` 4471 项，4461 通过，仅 3 项与 main 基线相同的环境失败（`lib/plugin-updates.test.mjs` 的 npm registry 用例、fish 下 `lib/terminal-manager.test.mjs` 2 项）
+- [x] 6.6 真实页面验证（dev server + Playwright，高转录 fixture）：4 任务计划（2 完成、1 进行中、1 待办）环形进度为 50% 实心弧加 25% 呼吸切片，进度条 50% 填充加 left 50%/width 25% 呼吸段；20 任务计划 5% 份额使用整环呼吸且进行中弧与进度条 active 段仍绘制；标题栏高 36px、环 21px、按钮 26px；最小化 38px 圆球贴齐面板上/右且环中心与标题栏环按钮中心重合（1199,85）；移动端同为 36px/21px/38px；全部完成仅对勾无弧；`prefers-reduced-motion` 下无动画且 active 保持 0.55；临时 fixture 与 dev server 已清理

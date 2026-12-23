@@ -33,6 +33,40 @@ function renderView(progress = PLAN, props = {}) {
   );
 }
 
+function ringClassName(html) {
+  return html.match(/<span class="(progress-panel-ring[^"]*)"/)?.[1] ?? "";
+}
+
+function ringHtml(html) {
+  return html.match(/<span class="progress-panel-ring[^"]*"[^>]*>[\s\S]*?<\/span>/)?.[0] ?? "";
+}
+
+function circleTag(html, className) {
+  return html.match(new RegExp(`<circle class="${className}"[^>]*>`))?.[0] ?? "";
+}
+
+function attr(tag, name) {
+  return tag.match(new RegExp(`${name}="([^"]*)"`))?.[1] ?? "";
+}
+
+function dashPair(tag) {
+  return attr(tag, "stroke-dasharray").split(/\s+/).map(Number);
+}
+
+function meterActiveStyle(html) {
+  const tag = html.match(/<div class="progress-panel-meter-active"[^>]*>/)?.[0] ?? "";
+  const style = attr(tag, "style");
+  return {
+    tag,
+    left: Number(style.match(/left:([^;]+)%/)?.[1]),
+    width: Number(style.match(/width:([^;]+)%/)?.[1]),
+  };
+}
+
+function assertClose(actual, expected, label) {
+  assert.ok(Math.abs(actual - expected) < 1e-6, `${label}: expected ${expected}, got ${actual}`);
+}
+
 test("renders the expanded panel in plan order with every task status", () => {
   const html = renderView();
   assert.match(html, /data-progress-panel/);
@@ -40,6 +74,7 @@ test("renders the expanded panel in plan order with every task status", () => {
   assert.doesNotMatch(html, /data-progress-collapsed/);
   assert.match(html, />2 of 5</);
   assert.match(html, /width:40%/);
+  assert.match(html, /class="progress-panel-meter-active" style="left:40%;width:20%"/);
   assert.match(html, />Ship the panel</);
   assert.match(html, /progress-panel-title">Draw the panel</);
   assert.equal(html.match(/class="progress-panel-title"/g)?.length, 1);
@@ -47,7 +82,7 @@ test("renders the expanded panel in plan order with every task status", () => {
   assert.match(html, /<div class="progress-panel-header"><button[^>]*class="progress-panel-toggle"[\s\S]*?<\/button><button[^>]*class="progress-panel-minimize"/);
   assert.match(html, /class="progress-panel-toggle"[^>]*aria-expanded="true"/);
   assert.match(html, /class="progress-panel-minimize"[^>]*aria-label="Minimize"/);
-  assert.match(html, /<button[^>]*class="progress-panel-minimize"[^>]*>[\s\S]*?class="progress-panel-ring is-active"/);
+  assert.match(html, /<button[^>]*class="progress-panel-minimize"[^>]*>[\s\S]*?class="progress-panel-ring is-active is-active-slice"/);
   assert.doesNotMatch(html, /progress-panel-chevron/);
   assert.doesNotMatch(html, /progress-panel-minimize-icon/);
   assert.deepEqual(
@@ -68,7 +103,8 @@ test("renders the expanded panel in plan order with every task status", () => {
   const spinner = html.match(/<svg class="progress-spinner"[\s\S]*?<\/svg>/)?.[0] ?? "";
   assert.equal((spinner.match(/<circle/g) ?? []).length, 8, "the spinner is an eight-dot ring");
   assert.doesNotMatch(html, /progress-panel-ring-pulse/);
-  assert.match(html, /class="progress-panel-ring is-active"/);
+  assert.match(html, /class="progress-panel-ring is-active is-active-slice"/);
+  assert.doesNotMatch(html, /progress-panel-ring is-active-ring/);
   assert.equal(html.match(/data-progress-status="completed"/g)?.length, 2);
   assert.equal(html.match(/data-progress-status="pending"/g)?.length, 2);
   assert.doesNotMatch(html, /progress-section-title|data-progress-group/);
@@ -122,6 +158,10 @@ test("an all-completed plan shows the complete state and all-done label", () => 
   assert.doesNotMatch(html, /data-progress-status="pending"/);
   assert.doesNotMatch(html, /progress-spinner/);
   assert.doesNotMatch(html, /progress-panel-ring is-active/);
+  assert.doesNotMatch(html, /progress-panel-ring-active/);
+  assert.doesNotMatch(html, /progress-panel-meter-active/);
+  assert.doesNotMatch(html, /progress-panel-ring-fill/);
+  assert.match(html, /progress-panel-ring-check/);
   // Completed adds no outer glow/shadow or success-coloured halo border.
   assert.doesNotMatch(css, /box-shadow/);
   assert.doesNotMatch(css, /\.progress-panel\.is-complete \{\s*border-color:/);
@@ -165,17 +205,140 @@ test("the header toggle flips expanded and collapsed while minimize restores its
 
 test("the minimized circle and header minimize button share one centre", () => {
   assert.match(css, /\.progress-panel \{[^}]*border: 1px solid var\(--border\);/);
-  assert.match(css, /\.progress-panel-header \{[^}]*position: relative;[^}]*height: 28px;/);
-  assert.match(css, /\.progress-panel-minimize \{[^}]*position: absolute;[^}]*top: 5px;[^}]*right: 5px;[^}]*width: 18px;[^}]*height: 18px;/);
-  // Header ring button: 1px border + 5px offset -> 18x18 at 6px from the outer top/right,
-  // ring 14px centred 15px from the edges. Minimized: 30px circle flush to the panel's
-  // top/right edges (centre 15px from those edges, outer circle tangent to the top/right
-  // edges) holding the same 14px ring at the same position.
-  assert.match(css, /\.progress-panel\.is-minimized \{[^}]*width: 30px;[^}]*height: 30px;/);
+  assert.match(css, /\.progress-panel-header \{[^}]*position: relative;[^}]*height: 36px;/);
+  assert.match(css, /\.progress-panel-toggle \{[^}]*padding: 0 35px 0 9px;/);
+  assert.match(css, /\.progress-panel-minimize \{[^}]*position: absolute;[^}]*top: 5px;[^}]*right: 5px;[^}]*width: 26px;[^}]*height: 26px;/);
+  // Header ring button: 1px border + 5px offset -> 26x26 at 6px from the outer top/right,
+  // ring 21px centred 19px from the edges. Minimized: 38px circle flush to the panel's
+  // top/right edges (centre 19px from those edges, outer circle tangent to the top/right
+  // edges) holding the same 21px ring at the same position.
+  assert.match(css, /\.progress-panel-ring \{\s*position: relative;\s*display: inline-flex;\s*flex: 0 0 auto;\s*width: 21px;\s*height: 21px;/);
+  assert.match(css, /\.progress-panel\.is-minimized \{[^}]*width: 38px;[^}]*height: 38px;/);
   assert.match(css, /\.progress-panel\.is-minimized \{[^}]*border-radius: 999px;/);
   assert.doesNotMatch(css, /\.progress-panel\.is-minimized \{[^}]*transform:/);
-  assert.match(css, /\.progress-panel\.is-minimized \.progress-panel-ring \{\s*width: 14px;\s*height: 14px;/);
-  assert.match(css, /\.progress-panel\.is-minimized \.progress-panel-ring svg \{\s*width: 14px;\s*height: 14px;/);
+  assert.match(css, /\.progress-panel\.is-minimized \.progress-panel-ring \{\s*width: 21px;\s*height: 21px;/);
+  assert.match(css, /\.progress-panel\.is-minimized \.progress-panel-ring svg \{\s*width: 21px;\s*height: 21px;/);
+  for (const mode of ["expanded", "collapsed", "minimized"]) {
+    assert.match(renderView(PLAN, { mode }), /<svg width="21" height="21" viewBox="0 0 24 24">/, mode);
+  }
+});
+
+test("the ring shows completed progress plus a breathing share for the active task", () => {
+  const fourTasks = {
+    version: 1,
+    tasks: [
+      { title: "Read the chat", status: "completed" },
+      { title: "Draw the panel", status: "completed" },
+      { title: "Add the tool", status: "in_progress" },
+      { title: "Verify it", status: "pending" },
+    ],
+  };
+  const html = renderView(fourTasks);
+  assert.equal(ringClassName(html), "progress-panel-ring is-active is-active-slice");
+  const ring = ringHtml(html);
+  const completedCircle = circleTag(ring, "progress-panel-ring-fill");
+  const activeCircle = circleTag(ring, "progress-panel-ring-active");
+  assert.notEqual(completedCircle, "");
+  assert.notEqual(activeCircle, "");
+  const completedDash = dashPair(completedCircle);
+  const activeDash = dashPair(activeCircle);
+  assertClose(completedDash[0] / completedDash[1], 0.5, "completed share");
+  assertClose(activeDash[0] / activeDash[1], 0.25, "active share");
+  assertClose(activeDash[1], completedDash[1], "both arcs use the same circumference");
+  assertClose(Number(attr(activeCircle, "stroke-dashoffset")), -completedDash[0], "active arc starts at the completed edge");
+  assert.match(html, /class="progress-panel-meter is-active"/);
+  assert.match(html, /class="progress-panel-meter-fill" style="width:50%"/);
+  assert.match(html, /class="progress-panel-meter-active" style="left:50%;width:25%"/);
+
+  // After the active task completes, the active slice disappears and 3/4 is solid.
+  const doneOne = {
+    version: 1,
+    tasks: fourTasks.tasks.map((task, index) => (index === 2 ? { ...task, status: "completed" } : task)),
+  };
+  const afterHtml = renderView(doneOne);
+  assert.equal(ringClassName(afterHtml), "progress-panel-ring");
+  assert.doesNotMatch(afterHtml, /progress-panel-ring-active/);
+  assert.match(afterHtml, /class="progress-panel-meter"/);
+  assert.doesNotMatch(afterHtml, /progress-panel-meter-active/);
+  // Growth transitions run only while active, so a completed task settles at once
+  // instead of snapping back to the old completed edge when no next task starts.
+  assert.match(css, /\.progress-panel-ring\.is-active \.progress-panel-ring-fill \{\s*transition: stroke-dasharray 240ms ease;/);
+  assert.match(css, /\.progress-panel-meter\.is-active \.progress-panel-meter-fill \{\s*transition: width 240ms ease;/);
+  const afterCompleted = dashPair(circleTag(ringHtml(afterHtml), "progress-panel-ring-fill"));
+  assertClose(afterCompleted[0] / afterCompleted[1], 0.75, "completed share after the task completes");
+  assert.match(afterHtml, /class="progress-panel-meter-fill" style="width:75%"/);
+
+  // Several in-progress tasks combine into one active share.
+  const parallel = {
+    version: 1,
+    tasks: [
+      { title: "One", status: "completed" },
+      { title: "Two", status: "in_progress" },
+      { title: "Three", status: "in_progress" },
+      { title: "Four", status: "pending" },
+    ],
+  };
+  const parallelHtml = renderView(parallel);
+  assert.equal(ringClassName(parallelHtml), "progress-panel-ring is-active is-active-slice");
+  const parallelRing = ringHtml(parallelHtml);
+  const parallelCompleted = dashPair(circleTag(parallelRing, "progress-panel-ring-fill"));
+  const parallelActive = dashPair(circleTag(parallelRing, "progress-panel-ring-active"));
+  assertClose(parallelCompleted[0] / parallelCompleted[1], 0.25, "completed share with parallel work");
+  assertClose(parallelActive[0] / parallelActive[1], 0.5, "combined active share");
+  assertClose(Number(attr(circleTag(parallelRing, "progress-panel-ring-active"), "stroke-dashoffset")), -parallelCompleted[0], "parallel active arc starts at the completed edge");
+  assert.match(parallelHtml, /class="progress-panel-meter-fill" style="width:25%"/);
+  assert.match(parallelHtml, /class="progress-panel-meter-active" style="left:25%;width:50%"/);
+});
+
+test("a tiny active share falls back to breathing the whole ring", () => {
+  const makePlan = (total, activeIndex = 0) => ({
+    version: 1,
+    tasks: Array.from({ length: total }, (_, index) => ({
+      title: `Task ${index + 1}`,
+      status: index === activeIndex ? "in_progress" : "pending",
+    })),
+  });
+
+  // 1 of 10 is exactly the 0.1 threshold, so the active slice still breathes.
+  const ten = renderView(makePlan(10));
+  assert.equal(ringClassName(ten), "progress-panel-ring is-active is-active-slice");
+  const tenRing = ringHtml(ten);
+  assert.equal(circleTag(tenRing, "progress-panel-ring-fill"), "", "no completed arc at 0 share");
+  const tenActive = dashPair(circleTag(tenRing, "progress-panel-ring-active"));
+  assertClose(tenActive[0] / tenActive[1], 0.1, "threshold active share");
+  assert.match(ten, /class="progress-panel-meter-active" style="left:0%;width:10%"/);
+
+  const eleven = renderView(makePlan(11));
+  assert.equal(ringClassName(eleven), "progress-panel-ring is-active is-active-ring");
+  const elevenRing = ringHtml(eleven);
+  assert.notEqual(circleTag(elevenRing, "progress-panel-ring-active"), "", "the active arc is still drawn");
+  const elevenActive = dashPair(circleTag(elevenRing, "progress-panel-ring-active"));
+  assertClose(elevenActive[0] / elevenActive[1], 1 / 11, "1/11 active share");
+  assertClose(meterActiveStyle(eleven).width, (1 / 11) * 100, "1/11 meter active width");
+  assertClose(meterActiveStyle(eleven).left, 0, "1/11 meter active left");
+  assert.notEqual(meterActiveStyle(eleven).tag, "", "the meter still shows the active share");
+
+  const twenty = renderView(makePlan(20));
+  assert.equal(ringClassName(twenty), "progress-panel-ring is-active is-active-ring");
+  const twentyRing = ringHtml(twenty);
+  assert.notEqual(circleTag(twentyRing, "progress-panel-ring-active"), "", "the active arc is still drawn");
+  const twentyActive = dashPair(circleTag(twentyRing, "progress-panel-ring-active"));
+  assertClose(twentyActive[0] / twentyActive[1], 0.05, "5% active share");
+  assertClose(meterActiveStyle(twenty).width, 5, "5% meter active width");
+  assert.notEqual(meterActiveStyle(twenty).tag, "", "the meter still pulses for a tiny share");
+
+  // CSS: the slice breathes on its own arc, the fallback breathes the whole ring,
+  // the meter active segment always pulses, and reduced motion keeps both visible at 0.55.
+  assert.match(css, /\.progress-panel-ring\.is-active-slice \.progress-panel-ring-active \{\s*animation: progress-panel-active-breathe 1\.6s ease-in-out infinite;/);
+  assert.match(css, /@keyframes progress-panel-active-breathe \{\s*0%,\s*100% \{\s*opacity: 0\.35;\s*\}\s*50% \{\s*opacity: 1;\s*\}\s*\}/);
+  assert.match(css, /\.progress-panel-ring\.is-active-ring \{\s*animation: progress-panel-ring-breathe 1\.6s ease-in-out infinite;/);
+  assert.match(css, /\.progress-panel-ring-active \{[^}]*opacity: 0\.55;[^}]*transition: stroke-dasharray 240ms ease, stroke-dashoffset 240ms ease;/);
+  assert.match(css, /\.progress-panel-meter \{[^}]*position: relative;/);
+  assert.match(css, /\.progress-panel-meter-active \{[^}]*opacity: 0\.55;[^}]*transition: left 240ms ease, width 240ms ease;[^}]*animation: progress-panel-active-breathe 1\.6s ease-in-out infinite;/);
+  const reducedMotion = css.match(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\n\}/)?.[0] ?? "";
+  assert.match(reducedMotion, /\.progress-panel-ring\.is-active-ring,\s*\.progress-panel-ring\.is-active-slice \.progress-panel-ring-active,\s*\.progress-panel-meter-active,\s*\.progress-spinner \{\s*animation: none;/);
+  assert.match(reducedMotion, /\.progress-panel-ring\.is-active \.progress-panel-ring-fill,\s*\.progress-panel-ring-active,\s*\.progress-panel-meter\.is-active \.progress-panel-meter-fill,\s*\.progress-panel-meter-active \{\s*transition: none;/);
+  assert.match(reducedMotion, /\.progress-panel-ring-active,\s*\.progress-panel-meter-active \{\s*opacity: 0\.55;/);
 });
 
 test("an empty plan renders nothing", () => {

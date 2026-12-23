@@ -39,7 +39,7 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   `collapse`, `expand`, `minimize`), like the context panel's table so upstream message packs stay
   untouched.
 - `components/ProgressPanel.tsx`: `ProgressPanel` renders expanded, title bar (`collapsed`) and
-  the minimized progress circle (`minimized`, a 30px circle around the same 14px ring as the header
+  the minimized progress circle (`minimized`, a 38px circle around the same 21px ring as the header
   ring button, its edges tangent to the panel's top and right edges); default expanded. The header toggle area switches
   expanded <-> title bar, the header's rightmost progress ring button jumps straight to the
   circle, and the circle restores the visible mode it came from (`nextProgressPanelModeState`
@@ -53,26 +53,36 @@ scope, so it lives on the fork's `main` line like the context and git history pa
 - `app/progress-panel.css`: theme-token styles matching the transcript navigation rail (plain
   `--bg-panel` surface, no gradient, no shadow/glow, and completed adds no success-coloured
   border halo); phones are `opacity: 0.7` at rest and `1` on
-  hover/focus-within, desktop is fully opaque with no fade transition. Compact single-line 28px
+  hover/focus-within, desktop is fully opaque with no fade transition. Compact single-line 36px
   header (the in-progress task titles, summary or all-done text is the title; no fixed panel name
   and subtitle row, no expand/collapse chevron and no separate shrink icon) is a toggle button
-  (`padding: 0 27px 0 9px`) plus an absolute 18px button at `top: 5px; right: 5px` holding the
-  small status ring itself. With the 1px panel border, half the 28px header and the button's
-  `5px + 9px` both centre it 15px from the panel's top and right edges. Minimized is a 30px
+  (`padding: 0 35px 0 9px`) plus an absolute 26px button at `top: 5px; right: 5px` holding the
+  21px status ring itself. With the 1px panel border, half the 36px header and the button's
+  `5px + 13px` both centre it 19px from the panel's top and right edges. Minimized is a 38px
   circular button (plain 1px border and panel surface, no shadow/glow) anchored flush to the
-  panel's top/right, so its outer circle is tangent to those edges and its centre (15px from each)
-  still coincides with the header ring button's centre; the 14px ring inside keeps the header
-  ring's exact size and position. Smaller type and a 14px ring. While any task is active the whole ring breathes
-  (no corner pulse dot); completed titles fade to 60% with no strike-through. No mount
-  animation (the panel appears immediately when switching sessions), reduced-motion handling.
-  Desktop puts the panel in `.progress-panel-rail`, a right rail inside the transcript's scroll
+  panel's top/right, so its outer circle is tangent to those edges and its centre (19px from each)
+  still coincides with the header ring button's centre; the 21px ring inside keeps the header
+  ring's exact size and position. Smaller type and a 21px ring. The ring draws completed progress
+  as a solid arc and the active tasks' combined share as a breathing slice that starts at the
+  completed edge; when the active share is below `PROGRESS_RING_MIN_ACTIVE_SHARE` (0.1), the
+  active arc is too short to read and the whole ring breathes instead (no corner pulse dot). The
+  meter draws the completed share as a solid fill and the active share as a pulsing segment, so a
+  tiny share stays visible across the horizontal track. The completed arc and meter fill transition
+  only while a task is active, so completing a task without starting the next one lands the arc on
+  its new share at once instead of snapping back to the old completed edge. Completed titles fade
+  to 60% with no strike-through. No mount animation (the panel appears immediately when switching
+  sessions),
+  reduced-motion handling stops both ring animations, the meter active pulse and the spinner, and
+  keeps the active slice and meter visible at their static 0.55 opacity so they stay distinct from
+  the solid completed arc. Desktop puts the panel in `.progress-panel-rail`, a right rail inside
+  the transcript's scroll
   layer beside `.progress-panel-messages`: the rail is spaced by the wrapper's 16px padding, the
   rail's 20px left padding (a 20px gap from the message column) and the panel's sticky
   `top: 16px`, is `flex: 0 100 300px` (max panel 280px) with `min-width: 200px` (180px panel),
   shrinks before the message column when space tightens so task titles wrap, and collapses to
-  50px via `:has()` when minimized. Phones keep the floating dock capped at
-  `width: min(280px, 50vw)` and `max-height: min(50dvh, 340px)`; the minimized state is the 30px
-  circle with a 14px progress ring. Imported from `app/layout.tsx`.
+  58px via `:has()` when minimized. Phones keep the floating dock capped at
+  `width: min(280px, 50vw)` and `max-height: min(50dvh, 340px)`; the minimized state is the 38px
+  circle with a 21px progress ring. Imported from `app/layout.tsx`.
 - `hooks/useAgentSession.ts`: `progress` state; applies `context.progress` from session/context
   reads, `state.progress` from `get_state`, and the live `progress_update` event. Re-parses at the
   boundary with `parseProgressState`.
@@ -123,9 +133,9 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   <-> title bar. The ring button jumps to the circle in one click, and the circle restores the
   mode it came from — expanded stays expanded, title bar stays title bar; its restored target is
   persisted alongside the mode. The minimized circle renders only the ring (no header, count,
-  meter or task rows) in a 30px circle (1px border + panel surface, no shadow) flush to the
+  meter or task rows) in a 38px circle (1px border + panel surface, no shadow) flush to the
   panel's top/right edges, so the outer circle is tangent to those edges; its centre coincides
-  with the header ring button and the 14px ring/complete check inside matches the header ring's
+  with the header ring button and the 21px ring/complete check inside matches the header ring's
   size and position exactly on both desktop and mobile.
 - Desktop placement is a flex rail inside the transcript's scroll layer beside the messages, not
   an overlay: it sticks at the transcript's top-right while messages scroll, never covers message
