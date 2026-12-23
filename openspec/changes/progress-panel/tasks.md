@@ -122,3 +122,10 @@
 
 - [x] 19.1 `app/progress-panel.css`：`@media (max-width: 640px)` 下 `.progress-panel` 宽度 `min(280px, 50vw)` → `min(280px, 75vw)`；桌面端停靠列宽度不变
 - [x] 19.2 测试与说明：`components/ChatWindow.progress-panel.test.mjs`、`components/ProgressPanel.test.mjs` 断言 75vw；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁与真实页面验证后部署 4082/4080
+
+## 20. 完成态淡色比例、面板高度上限/自动滚动、转圈外径
+
+- [x] 20.1 `app/progress-panel.css`：完成态文字（完成子任务、历史主任务、完成态当前主任务标题）`color-mix(... var(--text-dim) 60% ...)` → `80%`；面板 `max-height` 改为 `min(420px, calc(var(--chat-scroll-height, 100dvh) / 2))`，移动端 `min(340px, calc(var(--chat-scroll-height, 100dvh) / 2))`
+- [x] 20.2 `components/ChatWindow.tsx`：在测量滚动容器的 `ResizeObserver` 中把 `container.clientHeight` 写入聊天根 `--chat-scroll-height`（清理时移除）
+- [x] 20.3 `components/ProgressPanel.tsx`：进行中旋转环外径参数 `5.95`→`6.0667`（可视外径 11.5px 与空心圆一致）；面板主体加 `bodyRef`，任务状态 key 或模式变化时 `body.scrollTop = body.scrollHeight` 自动滚到最新任务区域
+- [x] 20.4 测试与说明：`ProgressPanel.test.mjs`/`ChatWindow.progress-panel.test.mjs` 断言 80% 淡色、高度上限、自动滚动源码结构与转圈外径 11.5px；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁与真实页面验证后部署 4082/4080

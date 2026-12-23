@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   progressCounts,
   progressIsComplete,
@@ -106,8 +106,8 @@ function ProgressStatusIcon({ status }: { status: ProgressTaskStatus }) {
           return (
             <circle
               key={index}
-              cx={8 + Math.sin(angle) * 5.95}
-              cy={8 - Math.cos(angle) * 5.95}
+              cx={8 + Math.sin(angle) * 6.0667}
+              cy={8 - Math.cos(angle) * 6.0667}
               r="1.6"
               fill="currentColor"
               opacity={0.22 + index * 0.11}
@@ -255,6 +255,22 @@ export interface ProgressPanelViewProps {
 export function ProgressPanelView({ progress, mode, onToggle, onMinimize, onRestore, className }: ProgressPanelViewProps) {
   const copy = useProgressCopy();
   const bodyId = useId();
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const scrollKey = progress?.mainTask
+    ? [
+        progress.mainTask.status,
+        progress.mainTask.title,
+        ...progress.tasks.map((task) => `${task.status}:${task.title}`),
+        ...(progress.history ?? []).map((item) => `${item.title}:${item.completed}/${item.total}`),
+      ].join("\u0000")
+    : "";
+  // On every task-state change (and when reopening), keep the newest part of
+  // the plan (the current main task and its latest subtasks) in view.
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    body.scrollTop = body.scrollHeight;
+  }, [scrollKey, mode]);
   if (!progress?.mainTask) return null;
   const counts = progressCounts(progress);
   const complete = progressIsComplete(progress);
@@ -327,7 +343,7 @@ export function ProgressPanelView({ progress, mode, onToggle, onMinimize, onRest
         )}
       </div>
       {!collapsed && (
-        <div id={bodyId} className="progress-panel-body">
+        <div id={bodyId} ref={bodyRef} className="progress-panel-body">
           <ProgressTaskList progress={progress} />
         </div>
       )}

@@ -1171,9 +1171,21 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
     const container = scrollContainerRef.current;
     if (!transcriptShown || !root || !container || typeof ResizeObserver === "undefined") return;
     let width: string | null = null;
+    let height: string | null = null;
+    const updateHeight = () => {
+      const nextHeight = container.clientHeight;
+      // A hidden tab has no box to measure; keep the last height.
+      if (nextHeight <= 0) return;
+      const next = `${nextHeight}px`;
+      if (next === height) return;
+      height = next;
+      root.style.setProperty("--chat-scroll-height", next);
+    };
+    updateHeight();
     const observer = new ResizeObserver(([entry]) => {
       const border = entry?.borderBoxSize?.[0]?.inlineSize;
       const content = entry?.contentBoxSize?.[0]?.inlineSize;
+      updateHeight();
       // A hidden tab has no box to measure; keep the last width.
       if (!border || content === undefined) return;
       const next = `${Math.max(0, border - content)}px`;
@@ -1185,6 +1197,7 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
     return () => {
       observer.disconnect();
       root.style.removeProperty("--chat-scrollbar");
+      root.style.removeProperty("--chat-scroll-height");
     };
   }, [scrollContainerRef, transcriptShown]);
   // The desktop progress rail takes width from both the transcript's scroll

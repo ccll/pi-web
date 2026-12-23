@@ -22,6 +22,12 @@ test("desktop docks the progress panel beside the messages and mobile keeps the 
   // The composer column follows the rail's measured width so it keeps aligning
   // with the message column while the panel is shown and when it resizes.
   assert.match(chatWindow, /root\.style\.setProperty\("--chat-progress-rail", `\$\{rail\.getBoundingClientRect\(\)\.width\}px`\);/);
+  // The transcript scroll box height is measured into --chat-scroll-height so
+  // the panel's max height never exceeds half of the scrollable area.
+  assert.match(chatWindow, /root\.style\.setProperty\("--chat-scroll-height", next\);/);
+  assert.match(chatWindow, /root\.style\.removeProperty\("--chat-scroll-height"\);/);
+  assert.match(css, /\.progress-panel \{[^}]*max-height: min\(420px, calc\(var\(--chat-scroll-height, 100dvh\) \/ 2\)\);/);
+  assert.match(css, /@media \(max-width: 640px\) \{\s*\.progress-panel \{\s*width: min\(280px, 75vw\);\s*max-height: min\(340px, calc\(var\(--chat-scroll-height, 100dvh\) \/ 2\)\);/);
   assert.match(chatWindow, /className="relative flex min-h-0 flex-col" style=\{\{ marginRight: "var\(--chat-progress-rail, 0px\)" \}\}/);
   assert.doesNotMatch(chatWindow.slice(scrollStart, spacerStart), /progress-panel-inline/);
 
@@ -47,7 +53,7 @@ test("desktop docks the progress panel beside the messages and mobile keeps the 
   assert.match(css, /\.progress-panel\.is-minimized \{\s*opacity: 0\.7;\s*\}/);
   assert.match(css, /\.progress-panel\.is-minimized:hover,\s*\.progress-panel\.is-minimized:focus-within \{\s*opacity: 1;\s*\}/);
   assert.doesNotMatch(css, /\.progress-panel:hover,\s*\n\.progress-panel:focus-within/);
-  assert.match(css, /\.progress-task\[data-progress-status="completed"\] \{\s*color: color-mix\(in srgb, var\(--text-dim\) 60%, transparent\);/);
+  assert.match(css, /\.progress-task\[data-progress-status="completed"\] \{\s*color: color-mix\(in srgb, var\(--text-dim\) 80%, transparent\);/);
   assert.doesNotMatch(css, /text-decoration: line-through/);
   assert.match(css, /\.progress-task-title \{[^}]*overflow-wrap: anywhere;[^}]*word-break: break-word;/);
   assert.match(css, /@media \(max-width: 640px\) \{\s*\.progress-panel \{\s*width: min\(280px, 75vw\);/);

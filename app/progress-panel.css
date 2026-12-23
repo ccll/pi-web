@@ -18,7 +18,7 @@
   width: min(280px, calc(100vw - 32px));
   min-width: 0;
   max-width: 100%;
-  max-height: min(58dvh, 420px);
+  max-height: min(420px, calc(var(--chat-scroll-height, 100dvh) / 2));
   overflow: hidden;
   pointer-events: auto;
   color: var(--text);
@@ -366,7 +366,7 @@
 /* Once the current block is done, its title fades like completed subtasks and
    history rows; the chevron keeps its own colour. */
 .progress-main-task[data-progress-main-complete="true"] .progress-main-title {
-  color: color-mix(in srgb, var(--text-dim) 60%, transparent);
+  color: color-mix(in srgb, var(--text-dim) 80%, transparent);
 }
 
 .progress-main-chevron {
@@ -408,7 +408,7 @@
   gap: 6px;
   min-width: 0;
   padding: 2px 5px;
-  color: color-mix(in srgb, var(--text-dim) 60%, transparent);
+  color: color-mix(in srgb, var(--text-dim) 80%, transparent);
 }
 
 .progress-history-title {
@@ -445,7 +445,7 @@
 }
 
 .progress-task[data-progress-status="completed"] {
-  color: color-mix(in srgb, var(--text-dim) 60%, transparent);
+  color: color-mix(in srgb, var(--text-dim) 80%, transparent);
 }
 
 .progress-task[data-progress-status="pending"] {
@@ -559,7 +559,7 @@
 @media (max-width: 640px) {
   .progress-panel {
     width: min(280px, 75vw);
-    max-height: min(50dvh, 340px);
+    max-height: min(340px, calc(var(--chat-scroll-height, 100dvh) / 2));
   }
 }
 

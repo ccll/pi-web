@@ -10,6 +10,7 @@ const { I18nProvider } = await jiti.import("@/hooks/useI18n");
 const { ProgressPanelView, ProgressTaskList, nextProgressPanelModeState } = await jiti.import("./ProgressPanel.tsx");
 const { progressCopy, progressText } = await jiti.import("@/lib/progress-copy.ts");
 const css = await readFile(new URL("../app/progress-panel.css", import.meta.url), "utf8");
+const panelSource = await readFile(new URL("./ProgressPanel.tsx", import.meta.url), "utf8");
 
 const PLAN = {
   version: 2,
@@ -257,7 +258,7 @@ test("the main task timeline runs in history order with green history checks and
   assert.equal(headerTitle(html), "Current block");
   // The current main task is still running, so its title is not faded.
   assert.doesNotMatch(html, /data-progress-main-complete/);
-  assert.match(css, /\.progress-main-task\[data-progress-main-complete="true"\] \.progress-main-title \{[^}]*color: color-mix\(in srgb, var\(--text-dim\) 60%, transparent\);/);
+  assert.match(css, /\.progress-main-task\[data-progress-main-complete="true"\] \.progress-main-title \{[^}]*color: color-mix\(in srgb, var\(--text-dim\) 80%, transparent\);/);
 
   // History runs oldest -> newest and the current main task comes last.
   const sequence = [
@@ -300,7 +301,7 @@ test("the main task timeline runs in history order with green history checks and
   assert.doesNotMatch(css, /\.progress-main-task > \.progress-task-list \{[^}]*border-left/);
 
   // The three subtask status icons share one visual size and one centre: the
-  // spinner ring matches the completed green circle (~11.4px) and the pending
+  // spinner ring matches the completed green circle (~11.48px) and the pending
   // hollow dot (11.5px), and all three centre on the same y inside the row.
   const spinnerSvg = html.match(/<svg class="progress-spinner"[\s\S]*?<\/svg>/)?.[0] ?? "";
   const spinnerDots = [...spinnerSvg.matchAll(/<circle cx="([^"]+)" cy="([^"]+)" r="([^"]+)"/g)]
@@ -309,8 +310,9 @@ test("the main task timeline runs in history order with green history checks and
   const spinnerExtent = Math.max(...spinnerDots.map((dot) => Math.hypot(dot.cx - 8, dot.cy - 8) + dot.r));
   const spinnerDiameter = spinnerExtent * 2 * (12 / 16);
   const completedOuterDiameter = (7 + 1.3 / 2) * 2 * (12 / 16);
-  assert.ok(Math.abs(spinnerExtent - 7.55) < 0.02, `spinner extent ${spinnerExtent}`);
-  assert.ok(Math.abs(spinnerDiameter - completedOuterDiameter) < 0.2, `spinner ${spinnerDiameter} vs check ${completedOuterDiameter}`);
+  assert.ok(Math.abs(spinnerExtent - 7.6667) < 0.01, `spinner extent ${spinnerExtent}`);
+  assert.ok(Math.abs(spinnerDiameter - 11.5) < 0.05, `spinner ${spinnerDiameter} vs dot 11.5`);
+  assert.ok(Math.abs(spinnerDiameter - completedOuterDiameter) < 0.05, `spinner ${spinnerDiameter} vs check ${completedOuterDiameter}`);
   const spinnerRule = css.match(/\.progress-spinner \{[^}]*\}/)?.[0] ?? "";
   assert.match(spinnerRule, /width: 12px;[\s\S]*height: 12px;[\s\S]*margin-top: 1px;/);
   const taskIconRule = css.match(/\.progress-task-icon \{[^}]*\}/)?.[0] ?? "";
@@ -374,9 +376,15 @@ test("the panel body scrolls when the plan outgrows its height", () => {
   assert.equal(historyTitles(html).length, 30);
   assert.equal(html.match(/class="progress-panel-body"/g)?.length, 1);
   // The single body between header and panel bottom scrolls inside the capped panel.
-  assert.match(css, /\.progress-panel \{[^}]*max-height: min\(58dvh, 420px\);[^}]*overflow: hidden;/);
+  assert.match(css, /\.progress-panel \{[^}]*max-height: min\(420px, calc\(var\(--chat-scroll-height, 100dvh\) \/ 2\)\);[^}]*overflow: hidden;/);
   assert.match(css, /\.progress-panel-body \{\s*flex: 1 1 auto;\s*min-height: 0;\s*overflow-y: auto;\s*overscroll-behavior: contain;\s*scrollbar-width: thin;/);
-  assert.match(css, /@media \(max-width: 640px\) \{\s*\.progress-panel \{\s*width: min\(280px, 75vw\);\s*max-height: min\(50dvh, 340px\);/);
+  assert.match(css, /@media \(max-width: 640px\) \{\s*\.progress-panel \{\s*width: min\(280px, 75vw\);\s*max-height: min\(340px, calc\(var\(--chat-scroll-height, 100dvh\) \/ 2\)\);/);
+  // A task-state change (or reopening the expanded body) scrolls the body to
+  // the newest task area at the bottom.
+  assert.match(panelSource, /const bodyRef = useRef<HTMLDivElement \| null>\(null\);/);
+  assert.match(panelSource, /<div id=\{bodyId\} ref=\{bodyRef\} className="progress-panel-body">/);
+  assert.match(panelSource, /body\.scrollTop = body\.scrollHeight;/);
+  assert.match(panelSource, /\}, \[scrollKey, mode\]\);/);
   assert.match(css, /\.progress-card-list \{\s*gap: 6px;\s*max-height: 260px;\s*overflow-y: auto;/);
 });
 
@@ -412,7 +420,7 @@ test("an all-completed plan shows the complete state and all-done label", () => 
   assert.equal(headerTitle(html), "Wrap up the panel");
   assert.match(html, /progress-panel-count">All done</);
   const mainDoneRule = css.match(/\.progress-main-task\[data-progress-main-complete="true"\] \.progress-main-title \{[^}]*\}/)?.[0] ?? "";
-  assert.match(mainDoneRule, /color: color-mix\(in srgb, var\(--text-dim\) 60%, transparent\);/);
+  assert.match(mainDoneRule, /color: color-mix\(in srgb, var\(--text-dim\) 80%, transparent\);/);
   // The completed main task swaps its chevron for the green circular check while
   // its subtasks stay rendered beneath it.
   const doneMainRow = html.match(/<div class="progress-main-row">[\s\S]*?<\/div>/)?.[0] ?? "";

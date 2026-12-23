@@ -92,9 +92,9 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   tiny share stays visible across the 1px horizontal track. The completed arc and meter fill
   transition only while a task is active, so completing a task without starting the next one lands
   the arc on its new share at once instead of snapping back to the old completed edge. Completed
-  subtask titles fade to 60% with no strike-through and keep the original green circular check
+  subtask titles fade to 80% with no strike-through and keep the original green circular check
   (success-filled circle with a check); history main task rows are faded rows with the same green circular check above the current main row,
-  spaced exactly like the other main task rows (2px 5px row padding, gap 0, no extra gap or divider line), and the current main row keeps its text color while work is open; once its subtasks are all completed (or its status is completed) it carries `data-progress-main-complete="true"`, swaps the chevron for the green circular check, and its title fades to 60% like the completed subtasks and history rows. Main task titles (history
+  spaced exactly like the other main task rows (2px 5px row padding, gap 0, no extra gap or divider line), and the current main row keeps its text color while work is open; once its subtasks are all completed (or its status is completed) it carries `data-progress-main-complete="true"`, swaps the chevron for the green circular check, and its title fades to 80% like the completed subtasks and history rows. Main task titles (history
   included) use regular weight (`font-weight: 400`), subtask titles are one size smaller (10.5px, line-height
   1.3), and rows sit tight (2px 5px padding, zero list gap). The in-progress subtask is neither
   bold nor boxed: no background tint, no highlighted border, only the accent spinner and body text
@@ -102,16 +102,19 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   the indent lines each subtask icon's left edge up with the parent main task title's left edge. No mount animation (the panel appears immediately when switching
   sessions), reduced-motion handling stops both ring animations, the meter active pulse and the
   spinner, and keeps the active slice and meter visible at their static 0.55 opacity so they stay
-  distinct from the solid completed arc. The panel caps at `max-height: min(58dvh, 420px)` on
-  desktop and `min(50dvh, 340px)` on phones, and its single `.progress-panel-body` scrolls
-  (`min-height: 0; overflow-y: auto`) whenever the current subtasks plus history outgrow it.
+  distinct from the solid completed arc. The panel's height cap is half the transcript scroll box's height (measured by ChatWindow into
+  `--chat-scroll-height`): `max-height: min(420px, calc(var(--chat-scroll-height, 100dvh) / 2))` on
+  desktop and `min(340px, calc(var(--chat-scroll-height, 100dvh) / 2))` on phones. Its single
+  `.progress-panel-body` scrolls (`min-height: 0; overflow-y: auto`) whenever the current subtasks
+  plus history outgrow it, and scrolls to the bottom newest task area on every task-state change
+  and when reopening expanded.
   Desktop puts the panel in `.progress-panel-rail`, a right rail inside the transcript's scroll
   layer beside `.progress-panel-messages`: the rail is spaced by the wrapper's 16px padding, the
   rail's 20px left padding (a 20px gap from the message column) and the panel's sticky
   `top: 16px`, is `flex: 0 100 300px` (max panel 280px) with `min-width: 200px` (180px panel),
   shrinks before the message column when space tightens so task titles wrap, and collapses to
   58px via `:has()` when minimized. Phones keep the floating dock capped at
-  `width: min(280px, 75vw)` and `max-height: min(50dvh, 340px)`; the minimized state is the 38px
+  `width: min(280px, 75vw)` and `max-height: min(340px, calc(var(--chat-scroll-height, 100dvh) / 2))`; the minimized state is the 38px
   circle with a 21px progress ring. Imported from `app/layout.tsx`.
 - `hooks/useAgentSession.ts`: `progress` state; applies `context.progress` from session/context
   reads, `state.progress` from `get_state`, and the live `progress_update` event. Re-parses at the
@@ -172,7 +175,8 @@ scope, so it lives on the fork's `main` line like the context and git history pa
 - The expanded body runs in history order: archived main tasks (green-check rows) first,
   oldest first, then the current main task (expanded chevron row) with its nested subtask list
   last; a long list scrolls inside the single `.progress-panel-body` capped by the panel's max
-  height. The `update_progress` tool card shows only the current main task and its subtasks
+  height, and each progress change (or reopening expanded) scrolls that body to the bottom newest
+  task area. The `update_progress` tool card shows only the current main task and its subtasks
   (arguments carry no history).
 - The header's toggle area (everywhere but the rightmost progress ring button) flips expanded
   <-> title bar. The ring button jumps to the circle in one click, and the circle restores the
