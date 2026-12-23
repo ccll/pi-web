@@ -140,3 +140,8 @@
 
 - [x] 22.1 `app/progress-panel.css`：`.progress-panel-minimize` 尺寸由 26px（`top:5px/right:5px`）扩大为 38px（`top:-1px/right:-1px`）贴齐面板外右上角，圆心仍距上/右 19px；38×38 角内任意点击触发最小化；`::before` inset 6px 保持原 26px 悬停/聚焦底座与焦点环
 - [x] 22.2 测试与说明：`components/ProgressPanel.test.mjs` 断言 38px 热区与 26px 伪元素底座；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁与真实页面点击验证后部署 4082/4080
+
+## 23. 面板右上角交互高亮提示线
+
+- [x] 23.1 `app/progress-panel.css`：`.progress-panel` 加 `position: relative`；新增 `.progress-panel::after` 30×30 右上角提示线（`border-top/right: 2px solid var(--progress-active)`、`border-top-right-radius: 11px`、位于面板边框内侧、`pointer-events:none`，悬停/聚焦角落按钮时 `opacity` 0.85→1）；`.progress-panel.is-minimized::after { display: none; }`
+- [x] 23.2 测试与说明：`components/ProgressPanel.test.mjs` 断言提示线规则与最小化隐藏；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁与真实页面视觉/点击验证后部署 4082/4080

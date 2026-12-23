@@ -513,6 +513,13 @@ test("the minimized circle and header minimize button share one centre", () => {
   assert.match(css, /\.progress-panel-minimize::before \{[^}]*position: absolute;[^}]*inset: 6px;[^}]*border-radius: 5px;/);
   assert.match(css, /\.progress-panel-minimize:hover::before \{\s*background: var\(--bg-hover\);\s*\}/);
   assert.match(css, /\.progress-panel-minimize:focus-visible::before \{\s*outline: 2px solid var\(--accent\);\s*outline-offset: 1px;\s*\}/);
+  // Corner hint: a 2px blue line tracing the top-right inner radius plus a
+  // short straight run on both edges, brighter when the corner is hovered/focused,
+  // hidden on the minimized circle.
+  assert.match(css, /\.progress-panel \{[^}]*position: relative;/);
+  assert.match(css, /\.progress-panel::after \{[^}]*position: absolute;[^}]*top: 0;[^}]*right: 0;[^}]*width: 30px;[^}]*height: 30px;[^}]*border-top: 2px solid var\(--progress-active\);[^}]*border-right: 2px solid var\(--progress-active\);[^}]*border-top-right-radius: 11px;[^}]*opacity: 0\.85;[^}]*pointer-events: none;/);
+  assert.match(css, /\.progress-panel\.is-minimized::after \{\s*display: none;\s*\}/);
+  assert.match(css, /\.progress-panel:has\(\.progress-panel-minimize:hover\)::after,\s*\.progress-panel:has\(\.progress-panel-minimize:focus-visible\)::after \{\s*opacity: 1;\s*\}/);
   assert.match(css, /\.progress-panel-ring \{\s*position: relative;\s*display: inline-flex;\s*flex: 0 0 auto;\s*width: 21px;\s*height: 21px;/);
   assert.match(css, /\.progress-panel\.is-minimized \{[^}]*width: 38px;[^}]*height: 38px;/);
   assert.match(css, /\.progress-panel\.is-minimized \{[^}]*border-radius: 999px;/);

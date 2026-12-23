@@ -12,6 +12,7 @@
    on all light and dark themes. */
 
 .progress-panel {
+  position: relative;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -101,6 +102,37 @@
 .progress-panel *::before,
 .progress-panel *::after {
   box-sizing: border-box;
+}
+
+/* A short, thicker, brighter highlight tracing the panel's top-right rounded
+   corner and a little straight run along the top and right edges inside the
+   border, hinting that this corner is the minimize control. It mirrors the
+   38px corner hit target's centre and follows the 11px inner corner radius.
+   Minimized (a single circle) has no corner to hint at, so it is hidden. */
+.progress-panel::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  border-top: 2px solid var(--progress-active);
+  border-right: 2px solid var(--progress-active);
+  border-top-right-radius: 11px;
+  opacity: 0.85;
+  pointer-events: none;
+  transition: opacity 0.16s ease;
+  z-index: 2;
+}
+
+.progress-panel.is-minimized::after {
+  display: none;
+}
+
+.progress-panel:has(.progress-panel-minimize:hover)::after,
+.progress-panel:has(.progress-panel-minimize:focus-visible)::after {
+  opacity: 1;
 }
 
 /* The header is a 36px row: the toggle button fills everything except the
