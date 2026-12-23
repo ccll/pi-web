@@ -150,3 +150,8 @@
 
 - [x] 24.1 `app/progress-panel.css`：`.progress-panel` 改为 `overflow: visible`，`.progress-panel-header` 加 `border-radius: 11px 11px 0 0` 保持悬停背景圆角；`.progress-panel::after` 由 30px 内嵌蓝色直线+圆弧改为 13px 白色纯圆角弧（`top:-2px; right:-2px; width:13px; height:13px; border:2px solid #fff; border-top-right-radius:13px`），内半径 11px、外半径 13px 与面板 12px 圆角同心，向内和向外各 1px、整体仍 2px 粗；悬停/聚焦 0.85→1，最小化隐藏
 - [x] 24.2 测试与说明：`components/ProgressPanel.test.mjs` 更新 `overflow: visible`、header 圆角、白色 13px 弧线断言；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁与真实页面视觉/点击验证后部署 4082/4080
+
+## 25. 调暗右上角提示弧线
+
+- [x] 25.1 `app/progress-panel.css`：`.progress-panel::after` 静止 `opacity` 0.85→0.5，悬停/聚焦 1→0.8，白色 2px 双向弧线几何不变
+- [x] 25.2 测试与说明：`components/ProgressPanel.test.mjs` 更新透明度断言；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁与真实页面验证后部署 4082/4080
