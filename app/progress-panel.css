@@ -310,12 +310,6 @@
   font-weight: 600;
 }
 
-.progress-task[data-progress-status="completed"] .progress-task-title {
-  text-decoration: line-through;
-  text-decoration-thickness: 1.5px;
-  text-decoration-color: color-mix(in srgb, var(--text-dim) 90%, transparent);
-}
-
 .progress-task-icon {
   flex: 0 0 auto;
   margin-top: 2px;

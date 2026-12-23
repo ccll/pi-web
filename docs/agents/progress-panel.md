@@ -36,7 +36,7 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   hover/focus-within, desktop is fully opaque with no fade transition. Compact single-line header
   (the in-progress task titles, summary or all-done text is the title; no fixed panel name and
   subtitle row) with smaller type and a 14px ring. While any task is active the whole ring breathes
-  (no corner pulse dot); completed titles fade to 60% and carry a 1.5px strike-through. No mount
+  (no corner pulse dot); completed titles fade to 60% with no strike-through. No mount
   animation (the panel appears immediately when switching sessions), reduced-motion handling.
   Desktop puts the panel in `.progress-panel-rail`, a right rail inside the transcript's scroll
   layer beside `.progress-panel-messages`: the rail is spaced by the wrapper's 16px padding, the
