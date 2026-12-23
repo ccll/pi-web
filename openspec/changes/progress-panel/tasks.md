@@ -101,3 +101,9 @@
 ## 15. 标题文字常规字重
 
 - [x] 15.1 `app/progress-panel.css`：`.progress-panel-title` `font-weight` 650→400；`spec.md`/`design.md` 同步；`components/ProgressPanel.test.mjs` 断言标题栏常规字重 400；门禁与真实页面验证后部署
+
+## 16. 当前主任务完成后文字变淡
+
+- [x] 16.1 `components/ProgressPanel.tsx`：`.progress-main-task` 增加 `data-progress-main-complete`（`progressIsComplete` 为真：主任务 completed 或全部子任务 completed）
+- [x] 16.2 `app/progress-panel.css`：新增 `.progress-main-task[data-progress-main-complete="true"] .progress-main-title { color: color-mix(in srgb, var(--text-dim) 60%, transparent); }`，展开箭头颜色不变
+- [x] 16.3 测试与场景：`components/ProgressPanel.test.mjs` 断言完成态属性与 60% 淡色规则、未完成态无属性；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁与真实页面验证后部署 4082/4080

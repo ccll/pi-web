@@ -153,6 +153,7 @@ export function ProgressTaskList({
   className?: string;
 }) {
   const history = progress.history ?? [];
+  const mainComplete = progressIsComplete(progress);
   return (
     <div className={`progress-tasks${className ? ` ${className}` : ""}`}>
       <ProgressHistoryRows history={history} />
@@ -161,6 +162,7 @@ export function ProgressTaskList({
         data-progress-main-task
         data-progress-main-status={progress.mainTask.status}
         data-progress-main-expanded="true"
+        data-progress-main-complete={mainComplete ? "true" : undefined}
       >
         <div className="progress-main-row">
           <ProgressMainChevron />

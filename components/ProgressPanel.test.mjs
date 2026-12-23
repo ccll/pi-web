@@ -255,6 +255,9 @@ test("the main task timeline runs in history order with green history checks and
   };
   const html = renderView(plan);
   assert.equal(headerTitle(html), "Current block");
+  // The current main task is still running, so its title is not faded.
+  assert.doesNotMatch(html, /data-progress-main-complete/);
+  assert.match(css, /\.progress-main-task\[data-progress-main-complete="true"\] \.progress-main-title \{[^}]*color: color-mix\(in srgb, var\(--text-dim\) 60%, transparent\);/);
 
   // History runs oldest -> newest and the current main task comes last.
   const sequence = [
@@ -403,10 +406,24 @@ test("an all-completed plan shows the complete state and all-done label", () => 
   };
   const html = renderView(done);
   assert.match(html, /data-progress-complete="true"/);
+  assert.match(html, /data-progress-main-complete="true"/);
   assert.match(html, /is-complete/);
   assert.match(html, />All done</);
   assert.equal(headerTitle(html), "Wrap up the panel");
   assert.match(html, /progress-panel-count">All done</);
+  const mainDoneRule = css.match(/\.progress-main-task\[data-progress-main-complete="true"\] \.progress-main-title \{[^}]*\}/)?.[0] ?? "";
+  assert.match(mainDoneRule, /color: color-mix\(in srgb, var\(--text-dim\) 60%, transparent\);/);
+  // All subtasks completed fades the current main task title even before mainTask.status catches up.
+  const subtasksDone = renderView({
+    version: 2,
+    mainTask: { title: "Wrap up the panel", status: "in_progress" },
+    tasks: [
+      { title: "One", status: "completed" },
+      { title: "Two", status: "completed" },
+    ],
+    history: [],
+  });
+  assert.match(subtasksDone, /data-progress-main-complete="true"/);
   assert.doesNotMatch(html, /progress-panel-subtitle/);
   assert.match(html, /width:100%/);
   assert.equal(html.match(/data-progress-status="completed"/g)?.length, 2);
