@@ -1361,7 +1361,7 @@ function ToolCallBlock({ block, result, notRun, duration, clock, onOpenSubagent,
       )}
 
       {/* ── Expanded: the plan an update_progress call wrote ── */}
-      {expanded && progressCall && progressCall.tasks.length > 0 && (
+      {expanded && progressCall !== null && (
         <div style={{ borderTop: divider, background: "var(--bg-subtle)", padding: "8px 10px 10px" }}>
           <ProgressTaskList progress={progressCall} className="progress-card-list" />
         </div>

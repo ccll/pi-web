@@ -12,14 +12,17 @@ const { progressCopy, progressText } = await jiti.import("@/lib/progress-copy.ts
 const css = await readFile(new URL("../app/progress-panel.css", import.meta.url), "utf8");
 
 const PLAN = {
-  version: 1,
-  summary: "Ship the panel",
+  version: 2,
+  mainTask: { title: "Ship the panel", status: "in_progress" },
   tasks: [
     { title: "Read the chat", status: "completed" },
     { title: "Draw the panel", status: "in_progress" },
     { title: "Add the tool", status: "pending" },
     { title: "Verify it", status: "pending" },
     { title: "Write docs", status: "completed" },
+  ],
+  history: [
+    { title: "Earlier block", status: "completed", completed: 2, total: 2 },
   ],
 };
 
@@ -31,6 +34,18 @@ function renderView(progress = PLAN, props = {}) {
       React.createElement(ProgressPanelView, { progress, mode: "expanded", onToggle: () => {}, onMinimize: () => {}, onRestore: () => {}, ...props }),
     ),
   );
+}
+
+function headerTitle(html) {
+  return html.match(/class="progress-panel-title">([^<]*)</)?.[1] ?? "";
+}
+
+function subtaskTitles(html) {
+  return [...html.matchAll(/class="progress-task-title">([^<]+)<\/span>/g)].map((match) => match[1]);
+}
+
+function historyTitles(html) {
+  return [...html.matchAll(/class="progress-history-title">([^<]+)<\/span>/g)].map((match) => match[1]);
 }
 
 function ringClassName(html) {
@@ -75,8 +90,8 @@ test("renders the expanded panel in plan order with every task status", () => {
   assert.match(html, />2 of 5</);
   assert.match(html, /width:40%/);
   assert.match(html, /class="progress-panel-meter-active" style="left:40%;width:20%"/);
-  assert.match(html, />Ship the panel</);
-  assert.match(html, /progress-panel-title">Draw the panel</);
+  // The header names the current main task, never the active subtask.
+  assert.equal(headerTitle(html), "Ship the panel");
   assert.equal(html.match(/class="progress-panel-title"/g)?.length, 1);
   assert.doesNotMatch(html, /progress-panel-subtitle/);
   assert.match(html, /<div class="progress-panel-header"><button[^>]*class="progress-panel-toggle"[\s\S]*?<\/button><button[^>]*class="progress-panel-minimize"/);
@@ -85,6 +100,8 @@ test("renders the expanded panel in plan order with every task status", () => {
   assert.match(html, /<button[^>]*class="progress-panel-minimize"[^>]*>[\s\S]*?class="progress-panel-ring is-active is-active-slice"/);
   assert.doesNotMatch(html, /progress-panel-chevron/);
   assert.doesNotMatch(html, /progress-panel-minimize-icon/);
+  // The current main task heads the list and the subtasks sit beneath it.
+  assert.match(html, /class="progress-main-task" data-progress-main-task="true" data-progress-main-status="in_progress">\s*<div class="progress-main-row">[\s\S]*?class="progress-main-title">Ship the panel<\/span><\/div>\s*<ul class="progress-task-list">/);
   assert.deepEqual(
     html.match(/data-progress-status="([^"]+)"/g),
     [
@@ -95,33 +112,150 @@ test("renders the expanded panel in plan order with every task status", () => {
       'data-progress-status="completed"',
     ],
   );
-  assert.deepEqual(
-    [...html.matchAll(/class="progress-task-title">([^<]+)<\/span>/g)].map((match) => match[1]),
-    ["Read the chat", "Draw the panel", "Add the tool", "Verify it", "Write docs"],
-  );
-  assert.equal(html.match(/class="progress-spinner"/g)?.length, 1);
-  const spinner = html.match(/<svg class="progress-spinner"[\s\S]*?<\/svg>/)?.[0] ?? "";
-  assert.equal((spinner.match(/<circle/g) ?? []).length, 8, "the spinner is an eight-dot ring");
+  assert.deepEqual(subtaskTitles(html), ["Read the chat", "Draw the panel", "Add the tool", "Verify it", "Write docs"]);
+  // One spinner on the main row plus one on the active subtask.
+  assert.equal(html.match(/class="progress-spinner"/g)?.length, 2);
+  const subtaskSpinner = html.match(/<li class="progress-task" data-progress-status="in_progress">\s*<svg class="progress-spinner"[\s\S]*?<\/svg>/)?.[0] ?? "";
+  assert.equal((subtaskSpinner.match(/<circle/g) ?? []).length, 8, "the spinner is an eight-dot ring");
   assert.doesNotMatch(html, /progress-panel-ring-pulse/);
   assert.match(html, /class="progress-panel-ring is-active is-active-slice"/);
   assert.doesNotMatch(html, /progress-panel-ring is-active-ring/);
   assert.equal(html.match(/data-progress-status="completed"/g)?.length, 2);
   assert.equal(html.match(/data-progress-status="pending"/g)?.length, 2);
   assert.doesNotMatch(html, /progress-section-title|data-progress-group/);
+  // Archived main tasks follow as completed single rows, newest first.
+  assert.deepEqual(historyTitles(html), ["Earlier block"]);
+  assert.match(html, /data-progress-history-status="completed"/);
+  assert.ok(html.indexOf('class="progress-main-task"') < html.indexOf('class="progress-history-list"'));
 
   const parallel = renderView({
-    version: 1,
+    ...PLAN,
     tasks: [
       { title: "Read the chat", status: "completed" },
       { title: "Draw the panel", status: "in_progress" },
       { title: "Add the tool", status: "pending" },
       { title: "Write docs", status: "in_progress" },
     ],
+    history: [],
   });
-  assert.equal(parallel.match(/class="progress-spinner"/g)?.length, 2);
+  assert.equal(parallel.match(/class="progress-spinner"/g)?.length, 3);
   assert.equal(parallel.match(/data-progress-status="in_progress"/g)?.length, 2);
   assert.match(parallel, />1 of 4</);
-  assert.match(parallel, /progress-panel-title">Draw the panel, Write docs</);
+  assert.equal(headerTitle(parallel), "Ship the panel");
+  assert.deepEqual(subtaskTitles(parallel), ["Read the chat", "Draw the panel", "Add the tool", "Write docs"]);
+});
+
+test("the header names the current main task in every visible mode", () => {
+  const plan = {
+    version: 2,
+    mainTask: { title: "Refactor the parser", status: "in_progress" },
+    tasks: [
+      { title: "Rename helpers", status: "in_progress" },
+      { title: "Update callers", status: "pending" },
+    ],
+    history: [{ title: "Earlier block", status: "completed", completed: 1, total: 1 }],
+  };
+  for (const mode of ["expanded", "collapsed"]) {
+    const html = renderView(plan, { mode });
+    assert.equal(headerTitle(html), "Refactor the parser", mode);
+    assert.doesNotMatch(html.match(/class="progress-panel-toggle"[\s\S]*?<\/button>/)?.[0] ?? "", /Rename helpers/, mode);
+  }
+  const expanded = renderView(plan);
+  assert.deepEqual(subtaskTitles(expanded), ["Rename helpers", "Update callers"]);
+  assert.match(expanded, />0 of 2</);
+
+  // Completing the block keeps the main task title; the count area carries the done label.
+  const done = {
+    ...plan,
+    mainTask: { title: "Refactor the parser", status: "completed" },
+    tasks: plan.tasks.map((task) => ({ ...task, status: "completed" })),
+  };
+  const doneHtml = renderView(done);
+  assert.equal(headerTitle(doneHtml), "Refactor the parser");
+  assert.match(doneHtml, /class="progress-panel-count">All done</);
+});
+
+test("the list nests the current main task's subtasks and keeps archived main tasks as single rows", () => {
+  const plan = {
+    version: 2,
+    mainTask: { title: "Third block", status: "in_progress" },
+    tasks: [
+      { title: "Step A", status: "completed" },
+      { title: "Step B", status: "in_progress" },
+    ],
+    history: [
+      { title: "First block", status: "completed", completed: 3, total: 3 },
+      { title: "Second block", status: "completed", completed: 1, total: 2 },
+    ],
+  };
+  const html = renderView(plan);
+  assert.equal(headerTitle(html), "Third block");
+  // Current main task block, then its subtask list, then the history list.
+  const mainStart = html.indexOf('class="progress-main-task"');
+  const listStart = html.indexOf('class="progress-task-list"');
+  const historyStart = html.indexOf('class="progress-history-list"');
+  assert.ok(mainStart >= 0 && listStart > mainStart && historyStart > listStart);
+  const currentBlock = html.slice(mainStart, historyStart);
+  assert.match(
+    currentBlock,
+    /class="progress-main-title">Third block<\/span><\/div>\s*<ul class="progress-task-list">\s*[\s\S]*?Step A[\s\S]*?Step B[\s\S]*?<\/ul><\/div>\s*<ul\s*$/,
+  );
+  // Only the current main task's subtasks render as status rows.
+  assert.deepEqual(subtaskTitles(html), ["Step A", "Step B"]);
+  assert.deepEqual(
+    html.match(/data-progress-status="([^"]+)"/g),
+    ['data-progress-status="completed"', 'data-progress-status="in_progress"'],
+  );
+  // Archived main tasks are one completed row each, newest first, with no subtask rows.
+  assert.deepEqual(historyTitles(html), ["Second block", "First block"]);
+  assert.equal(html.match(/data-progress-history-status="completed"/g)?.length, 2);
+  const history = html.slice(historyStart);
+  assert.equal((history.match(/progress-task-icon is-completed/g) ?? []).length, 2);
+  assert.doesNotMatch(history, /data-progress-status=/);
+  // The archived rows carry no stale subtask titles or pending/spinner state.
+  assert.doesNotMatch(history, /Step [A-Z]|progress-spinner/);
+
+  // An update_progress tool call card shows only the current main task and its subtasks.
+  const card = renderToStaticMarkup(
+    React.createElement(
+      I18nProvider,
+      null,
+      React.createElement(ProgressTaskList, {
+        progress: { mainTask: plan.mainTask, tasks: plan.tasks },
+        className: "progress-card-list",
+      }),
+    ),
+  );
+  assert.match(card, /progress-main-title">Third block</);
+  assert.deepEqual(subtaskTitles(card), ["Step A", "Step B"]);
+  assert.doesNotMatch(card, /progress-history-list|Second block|First block/);
+});
+
+test("the panel body scrolls when the plan outgrows its height", () => {
+  const plan = {
+    version: 2,
+    mainTask: { title: "Long session", status: "in_progress" },
+    tasks: Array.from({ length: 40 }, (_, index) => ({
+      title: `Step ${index + 1}`,
+      status: index === 0 ? "in_progress" : "pending",
+    })),
+    history: Array.from({ length: 30 }, (_, index) => ({
+      title: `Block ${index + 1}`,
+      status: "completed",
+      completed: 2,
+      total: 2,
+    })),
+  };
+  const html = renderView(plan);
+  assert.match(html, /class="progress-panel-body"><div class="progress-tasks">/);
+  assert.equal(subtaskTitles(html).length, 40);
+  assert.equal(historyTitles(html).length, 30);
+  assert.equal(html.match(/class="progress-panel-body"/g)?.length, 1);
+  // The single body between header and panel bottom scrolls inside the capped panel.
+  assert.match(css, /\.progress-panel \{[^}]*max-height: min\(58dvh, 420px\);[^}]*overflow: hidden;/);
+  assert.match(css, /\.progress-panel-body \{\s*flex: 1 1 auto;\s*min-height: 0;\s*overflow-y: auto;\s*overscroll-behavior: contain;\s*scrollbar-width: thin;/);
+  assert.match(css, /@media \(max-width: 640px\) \{\s*\.progress-panel \{\s*width: min\(280px, 50vw\);\s*max-height: min\(50dvh, 340px\);/);
+  assert.match(css, /\.progress-card-list \{\s*gap: 6px;\s*max-height: 260px;\s*overflow-y: auto;/);
 });
 
 test("a collapsed panel keeps the header and hides the task list", () => {
@@ -129,7 +263,7 @@ test("a collapsed panel keeps the header and hides the task list", () => {
   assert.match(html, /aria-expanded="false"/);
   assert.match(html, /data-progress-collapsed="true"/);
   assert.match(html, />2 of 5</);
-  assert.match(html, /progress-panel-title">Draw the panel</);
+  assert.equal(headerTitle(html), "Ship the panel");
   assert.doesNotMatch(html, /progress-panel-subtitle/);
   assert.doesNotMatch(html, /progress-panel-body/);
   assert.doesNotMatch(html, /progress-task-list/);
@@ -140,17 +274,20 @@ test("a collapsed panel keeps the header and hides the task list", () => {
 
 test("an all-completed plan shows the complete state and all-done label", () => {
   const done = {
-    version: 1,
+    version: 2,
+    mainTask: { title: "Wrap up the panel", status: "completed" },
     tasks: [
       { title: "One", status: "completed" },
       { title: "Two", status: "completed" },
     ],
+    history: [],
   };
   const html = renderView(done);
   assert.match(html, /data-progress-complete="true"/);
   assert.match(html, /is-complete/);
   assert.match(html, />All done</);
-  assert.match(html, /progress-panel-title">All done</);
+  assert.equal(headerTitle(html), "Wrap up the panel");
+  assert.match(html, /progress-panel-count">All done</);
   assert.doesNotMatch(html, /progress-panel-subtitle/);
   assert.match(html, /width:100%/);
   assert.equal(html.match(/data-progress-status="completed"/g)?.length, 2);
@@ -173,6 +310,7 @@ test("a minimized panel renders only the circular progress ring control", () => 
   assert.match(html, /data-progress-mode="minimized"/);
   assert.match(html, /class="progress-panel is-minimized"/);
   assert.match(html, /progress-panel-ring/);
+  assert.match(html, /aria-label="Progress 2 of 5 · Expand"/);
   assert.doesNotMatch(html, /progress-panel-header/);
   assert.doesNotMatch(html, /progress-panel-toggle/);
   assert.doesNotMatch(html, /progress-panel-minimize/);
@@ -225,13 +363,15 @@ test("the minimized circle and header minimize button share one centre", () => {
 
 test("the ring shows completed progress plus a breathing share for the active task", () => {
   const fourTasks = {
-    version: 1,
+    version: 2,
+    mainTask: { title: "Build the panel", status: "in_progress" },
     tasks: [
       { title: "Read the chat", status: "completed" },
       { title: "Draw the panel", status: "completed" },
       { title: "Add the tool", status: "in_progress" },
       { title: "Verify it", status: "pending" },
     ],
+    history: [],
   };
   const html = renderView(fourTasks);
   assert.equal(ringClassName(html), "progress-panel-ring is-active is-active-slice");
@@ -252,7 +392,7 @@ test("the ring shows completed progress plus a breathing share for the active ta
 
   // After the active task completes, the active slice disappears and 3/4 is solid.
   const doneOne = {
-    version: 1,
+    ...fourTasks,
     tasks: fourTasks.tasks.map((task, index) => (index === 2 ? { ...task, status: "completed" } : task)),
   };
   const afterHtml = renderView(doneOne);
@@ -270,13 +410,15 @@ test("the ring shows completed progress plus a breathing share for the active ta
 
   // Several in-progress tasks combine into one active share.
   const parallel = {
-    version: 1,
+    version: 2,
+    mainTask: { title: "Build the panel", status: "in_progress" },
     tasks: [
       { title: "One", status: "completed" },
       { title: "Two", status: "in_progress" },
       { title: "Three", status: "in_progress" },
       { title: "Four", status: "pending" },
     ],
+    history: [],
   };
   const parallelHtml = renderView(parallel);
   assert.equal(ringClassName(parallelHtml), "progress-panel-ring is-active is-active-slice");
@@ -292,11 +434,13 @@ test("the ring shows completed progress plus a breathing share for the active ta
 
 test("a tiny active share falls back to breathing the whole ring", () => {
   const makePlan = (total, activeIndex = 0) => ({
-    version: 1,
+    version: 2,
+    mainTask: { title: "Tiny plan", status: "in_progress" },
     tasks: Array.from({ length: total }, (_, index) => ({
       title: `Task ${index + 1}`,
       status: index === activeIndex ? "in_progress" : "pending",
     })),
+    history: [],
   });
 
   // 1 of 10 is exactly the 0.1 threshold, so the active slice still breathes.
@@ -342,6 +486,7 @@ test("a tiny active share falls back to breathing the whole ring", () => {
 });
 
 test("an empty plan renders nothing", () => {
+  assert.equal(renderView({ version: 2, tasks: [], history: [] }), "");
   assert.equal(renderView({ version: 1, tasks: [] }), "");
 });
 
@@ -350,11 +495,15 @@ test("the card list draws the same plan-ordered rows for an update_progress call
     React.createElement(
       I18nProvider,
       null,
-      React.createElement(ProgressTaskList, { progress: PLAN, className: "progress-card-list" }),
+      React.createElement(ProgressTaskList, {
+        progress: { mainTask: PLAN.mainTask, tasks: PLAN.tasks, history: [] },
+        className: "progress-card-list",
+      }),
     ),
   );
   assert.match(html, /progress-tasks progress-card-list/);
-  assert.match(html, /Ship the panel/);
+  assert.match(html, /progress-main-title">Ship the panel</);
+  assert.doesNotMatch(html, /progress-history-list/);
   assert.deepEqual(
     html.match(/data-progress-status="([^"]+)"/g),
     [

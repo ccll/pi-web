@@ -310,7 +310,7 @@ test("an update_progress card shows its plan in plan order instead of raw JSON",
     toolCallId: "call-progress-card",
     toolName: "update_progress",
     input: {
-      summary: "Ship the panel",
+      mainTask: { title: "Ship the panel", status: "in_progress" },
       tasks: [
         { title: "Read the chat", status: "completed" },
         { title: "Draw the panel", status: "in_progress" },
@@ -322,7 +322,7 @@ test("an update_progress card shows its plan in plan order instead of raw JSON",
   setToolCallExpanded(block.toolCallId, true);
   try {
     const html = renderMessage({ role: "assistant", provider: "anthropic", model: "claude-test", content: [block] });
-    assert.ok(textOf(html).includes("1/3 · Draw the panel"));
+    assert.ok(textOf(html).includes("1/3 · Ship the panel"));
     assert.deepEqual(
       html.match(/data-progress-status="([^"]+)"/g),
       [
@@ -332,6 +332,7 @@ test("an update_progress card shows its plan in plan order instead of raw JSON",
       ],
     );
     assert.ok(textOf(html).includes("Ship the panel"));
+    assert.match(html, /data-progress-main-task="true"/);
     assert.doesNotMatch(textOf(html), /"tasks":/);
   } finally {
     clearExpandedToolCalls();

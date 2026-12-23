@@ -692,7 +692,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       return;
     }
     const parsed = parseProgressState(next);
-    setProgress(parsed && parsed.tasks.length > 0 ? parsed : null);
+    setProgress(parsed ?? null);
   }, []);
 
   const rereadAfterRunEnd = (sid: string, showLoading: boolean, includeState: boolean) => (

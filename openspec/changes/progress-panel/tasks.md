@@ -49,3 +49,12 @@
 - [x] 6.4 文档与 OpenSpec：`docs/agents/progress-panel.md`、`design.md`、`proposal.md`、`spec.md` 更新并新增 SCN-PROGRESS-023/024；见证物 `evidence/SCN-PROGRESS-023.json`（删除 `stroke-dashoffset`，仅目标测试红）与 `SCN-PROGRESS-024.json`（阈值 0.1→0.2，仅目标测试红）；`ledger.py --change progress-panel --check` 24/24 proven，`bash fork/verify-scenarios.sh progress-panel` 24/24 green
 - [x] 6.5 门禁：`tsc --noEmit`、`npm run lint` 通过；全量 `npm test` 4471 项，4461 通过，仅 3 项与 main 基线相同的环境失败（`lib/plugin-updates.test.mjs` 的 npm registry 用例、fish 下 `lib/terminal-manager.test.mjs` 2 项）
 - [x] 6.6 真实页面验证（dev server + Playwright，高转录 fixture）：4 任务计划（2 完成、1 进行中、1 待办）环形进度为 50% 实心弧加 25% 呼吸切片，进度条 50% 填充加 left 50%/width 25% 呼吸段；20 任务计划 5% 份额使用整环呼吸且进行中弧与进度条 active 段仍绘制；标题栏高 36px、环 21px、按钮 26px；最小化 38px 圆球贴齐面板上/右且环中心与标题栏环按钮中心重合（1199,85）；移动端同为 36px/21px/38px；全部完成仅对勾无弧；`prefers-reduced-motion` 下无动画且 active 保持 0.55；临时 fixture 与 dev server 已清理
+
+## 7. 主任务层级、历史与滚动
+
+- [x] 7.1 `lib/progress.ts`：数据模型升到 version 2（`mainTask`、`tasks`、`history`，历史项只有标题/完成状态/计数且上限 100）；`nextProgressState` 折叠已完成主任务、未完成改标题视为编辑、同标题不归档、空 tasks 无 mainTask 清空；`parseProgressState` 迁移 version 1（summary→标题回退）；`progressIsComplete`、预览/结果/列表文案带主任务；更新工具指引与提醒文案
+- [x] 7.2 `lib/progress-extension.ts`：schema 增加 `mainTask`（可选，空表清空时省略）与更新指引；`execute` 从 `ctx.sessionManager.getBranch()` 读取上一状态并折叠历史，写入 version 2 条目或清空条目；提醒按主任务完成判定
+- [x] 7.3 `components/ProgressPanel.tsx`、`app/progress-panel.css`：标题栏始终显示当前主任务标题，全部完成时计数区显示全部完成文案；展开列表当前主任务行下缩进子任务、历史主任务单行最新在前；清理 summary 样式并补主任务/历史样式；沿用面板最大高度与主体 `overflow-y: auto`
+- [x] 7.4 `components/MessageView.tsx`、`hooks/useAgentSession.ts`：工具卡显示主任务行与子任务预览/展开；进度边界解析改用 `parsed ?? null`
+- [x] 7.5 测试与场景：`lib/progress.test.mjs`、`lib/progress-extension.test.mjs`、`lib/progress-extension.integration.test.mjs`、`components/ProgressPanel.test.mjs`、`components/MessageView.test.mjs`、`app/api/sessions/progress-route.test.mjs` 更新并新增 SCN-PROGRESS-025–030；见证物写入 `evidence/`（含 SCN-PROGRESS-020 刷新）
+- [x] 7.6 文档与门禁：`docs/agents/progress-panel.md`、`design.md`、`proposal.md` 更新；`tsc --noEmit`、`npm run lint`、`npm test`、`fork/verify-scenarios.sh progress-panel`、`ledger.py --change progress-panel --check` 全绿

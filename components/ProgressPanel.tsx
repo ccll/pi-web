@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import {
   progressCounts,
-  progressInProgressTasks,
+  progressIsComplete,
+  type ProgressHistoryItem,
   type ProgressState,
   type ProgressTaskStatus,
 } from "@/lib/progress";
@@ -104,32 +105,66 @@ function ProgressStatusIcon({ status }: { status: ProgressTaskStatus }) {
   return <span className="progress-task-dot" aria-hidden="true" />;
 }
 
-/** The plan-ordered task rows shared by the floating panel and an `update_progress` tool card. */
+/** Archived main tasks as single rows: completion check and title only, newest first. */
+function ProgressHistoryRows({ history }: { history: readonly ProgressHistoryItem[] }) {
+  if (history.length === 0) return null;
+  const newestFirst = [...history].reverse();
+  return (
+    <ul className="progress-history-list">
+      {newestFirst.map((item, index) => (
+        <li
+          key={`${item.title}-${index}`}
+          className="progress-history-item"
+          data-progress-history-status="completed"
+        >
+          <ProgressStatusIcon status="completed" />
+          <span className="progress-history-title">{item.title}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * The hierarchical task rows shared by the floating panel and an
+ * `update_progress` tool card: the current main task with its plan-ordered
+ * subtasks beneath it, then archived main tasks as single completed rows.
+ */
 export function ProgressTaskList({
   progress,
   className,
 }: {
-  progress: Pick<ProgressState, "tasks" | "summary">;
+  progress: Pick<ProgressState, "mainTask" | "tasks"> & { history?: readonly ProgressHistoryItem[] };
   className?: string;
 }) {
-  if (progress.tasks.length === 0) return null;
+  const history = progress.history ?? [];
   return (
     <div className={`progress-tasks${className ? ` ${className}` : ""}`}>
-      {progress.summary !== undefined && progress.summary !== "" && (
-        <p className="progress-summary">{progress.summary}</p>
-      )}
-      <ul className="progress-task-list">
-        {progress.tasks.map((task, index) => (
-          <li
-            key={`${task.status}-${index}`}
-            className="progress-task"
-            data-progress-status={task.status}
-          >
-            <ProgressStatusIcon status={task.status} />
-            <span className="progress-task-title">{task.title}</span>
-          </li>
-        ))}
-      </ul>
+      <div
+        className="progress-main-task"
+        data-progress-main-task
+        data-progress-main-status={progress.mainTask.status}
+      >
+        <div className="progress-main-row">
+          <ProgressStatusIcon status={progress.mainTask.status} />
+          <span className="progress-main-title">{progress.mainTask.title}</span>
+        </div>
+        {progress.tasks.length > 0 && (
+          <ul className="progress-task-list">
+            {progress.tasks.map((task, index) => (
+              <li
+                key={`${task.status}-${index}`}
+                className="progress-task"
+                data-progress-status={task.status}
+              >
+                <ProgressStatusIcon status={task.status} />
+                <span className="progress-task-title">{task.title}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <ProgressHistoryRows history={history} />
     </div>
   );
 }
@@ -202,14 +237,14 @@ export interface ProgressPanelViewProps {
 export function ProgressPanelView({ progress, mode, onToggle, onMinimize, onRestore, className }: ProgressPanelViewProps) {
   const copy = useProgressCopy();
   const bodyId = useId();
-  if (progress.tasks.length === 0) return null;
+  if (!progress?.mainTask) return null;
   const counts = progressCounts(progress);
-  const completedShare = counts.total === 0 ? 0 : counts.completed / counts.total;
+  const complete = progressIsComplete(progress);
+  const completedShare = counts.total === 0 ? (complete ? 1 : 0) : counts.completed / counts.total;
   const activeShare = counts.total === 0 ? 0 : counts.inProgress / counts.total;
-  const complete = counts.total > 0 && counts.completed === counts.total;
   const active = activeShare > 0 && !complete;
   if (mode === "minimized") {
-    const countLabel = copy.text("count", { done: counts.completed, total: counts.total });
+    const countLabel = complete ? copy.allDone : copy.text("count", { done: counts.completed, total: counts.total });
     return (
       <button
         type="button"
@@ -227,13 +262,9 @@ export function ProgressPanelView({ progress, mode, onToggle, onMinimize, onRest
     );
   }
   const collapsed = mode === "collapsed";
-  const activeTitles = progressInProgressTasks(progress).map((task) => task.title).join(", ");
-  const heading = complete
-    ? copy.allDone
-    : activeTitles
-      || progress.summary
-      || progress.tasks.find((task) => task.status === "pending")?.title
-      || "";
+  // The header always names the current main task; the subtasks carry the detail.
+  const heading = progress.mainTask.title;
+  const countLabel = complete ? copy.allDone : copy.text("count", { done: counts.completed, total: counts.total });
   const toggleLabel = collapsed ? copy.expand : copy.collapse;
   return (
     <aside
@@ -256,7 +287,7 @@ export function ProgressPanelView({ progress, mode, onToggle, onMinimize, onRest
           <span className="progress-panel-heading">
             {heading !== "" && <span className="progress-panel-title">{heading}</span>}
           </span>
-          <span className="progress-panel-count">{copy.text("count", { done: counts.completed, total: counts.total })}</span>
+          <span className="progress-panel-count">{countLabel}</span>
         </button>
         <button
           type="button"
@@ -312,7 +343,7 @@ export function ProgressPanel({ progress, className }: { progress: ProgressState
   const toggle = useCallback(() => dispatch("toggle"), [dispatch]);
   const minimize = useCallback(() => dispatch("minimize"), [dispatch]);
   const restore = useCallback(() => dispatch("restore"), [dispatch]);
-  if (progress.tasks.length === 0) return null;
+  if (!progress?.mainTask) return null;
   return (
     <ProgressPanelView
       progress={progress}

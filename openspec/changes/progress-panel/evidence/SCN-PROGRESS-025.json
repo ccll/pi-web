@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern \"the header names the current main task in every visible mode\" components/ProgressPanel.test.mjs",
+  "tree": "2605a885d4df6d2e4132d4e7e1f807db2c59b2b2",
+  "mutation": "标题栏重新改取进行中子任务标题，当前主任务标题不再作为全局标题",
+  "red": "✖ the header names the current main task in every visible mode (13.672485ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 426.104036\n\n✖ failing tests:\n\ntest at components/ProgressPanel.test.mjs:148:1\n✖ the header names the current main task in every visible mode (13.672485ms)\n  AssertionError [ERR_ASSERTION]: expanded\n  + actual - expected\n  \n  + 'Rename helpers'\n  - 'Refactor the parser'\n       ^\n  \n      at TestContext.<anonymous> (file:///home/cailei/proj/pi-web-fork-worktrees/feat-progress-main-tasks/components/ProgressPanel.test.mjs:160:12)\n      at Test.runInAsyncScope (node:async_hooks:227:14)\n      at Test.run (node:internal/test_runner/test:1306:25)\n      at Test.start (node:internal/test_runner/test:1177:17)\n      at startSubtestAfterBootstrap (node:internal/test_runner/harness:385:17) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: 'Rename helpers',\n    expected: 'Refactor the parser',\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+}

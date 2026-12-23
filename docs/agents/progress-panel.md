@@ -1,61 +1,78 @@
 # Native progress panel (fork-only)
 
-A native progress panel that shows a session's task list (in progress, upcoming and completed),
-plus the `update_progress` tool that agents call to maintain it. On desktop it docks in its own
-top-right rail beside the messages (never overlaying them); on phones it floats at the
-transcript's top-right.
-It replaces the cramped `rpiv-todo` status widget with a native React card over pi-web's theme
-tokens, with the plan persisted on the session branch.
+A native progress panel that shows a session's current main task with its subtasks (in progress,
+upcoming and completed), plus the completed main tasks kept as history rows, and the
+`update_progress` tool that agents call to maintain it. On desktop it docks in its own top-right
+rail beside the messages (never overlaying them); on phones it floats at the transcript's
+top-right. It replaces the cramped `rpiv-todo` status widget with a native React card over
+pi-web's theme tokens, with the plan persisted on the session branch.
 
 Upstream will not take it: `CONTRIBUTING.md` lists new subsystems and IDE-like features as out of
 scope, so it lives on the fork's `main` line like the context and git history panels.
 
 ## Files
 
-- `lib/progress.ts`: shared browser-safe data model. `PROGRESS_TOOL_NAME` / `PROGRESS_ENTRY_TYPE`,
-  `validateProgressInput`, `parseProgressState`, `readSessionProgress` (active branch walk from a
-  leaf or last entry), `progressCounts`, `progressInProgressTasks` (all tasks marked `in_progress`),
-  `progressPreviewText`, `progressResultText`, `progressTaskListText` and the reminder/resync text
-  helpers (`progressNoPlanReminderText`, `progressStaleReminderText`, `progressCompactionResyncText`).
-  Tasks keep the submitted plan order.
+- `lib/progress.ts`: shared browser-safe data model (version 2). `PROGRESS_TOOL_NAME` /
+  `PROGRESS_ENTRY_TYPE`, `validateProgressInput` (`mainTask` required whenever subtasks are
+  present, empty `tasks` without `mainTask` clears), `nextProgressState` (folds a completed
+  previous main task into `history` when the new title differs, treats a renamed open main task
+  as an edit, keeps history to `PROGRESS_MAX_HISTORY = 100` rows of
+  `{ title, status: "completed", completed, total }` with no subtasks), `createClearedProgressState`,
+  `parseProgressState` (version 2 plus version 1 migration: a flat `tasks` list with optional
+  `summary` becomes one current main task whose title is `summary`, else the in-progress or first
+  subtask title), `readSessionProgress` (active branch walk from a leaf or last entry),
+  `progressCounts` (current subtasks only), `progressIsComplete` (main task marked completed or
+  all its subtasks completed), `progressInProgressTasks`, `progressPreviewText` (count and the
+  current main task title), `progressResultText`, `progressTaskListText` (main task line plus
+  numbered subtasks) and the reminder/resync text helpers. Subtasks keep the submitted plan
+  order.
 - `lib/progress-extension.ts`: hidden inline extension `pi-web-progress` registering
-  `update_progress` with TypeBox schema, prompt guidelines and `execute` that validates, appends a
-  `pi-web:progress` custom entry (`version: 1`, `tasks`, optional `summary`, `updatedAt`), and
-  returns the completion summary. An empty task array clears the panel. The guidance asks for the
-  complete list in plan order, gives concrete triggers (3+ distinct tool actions or more than a few
-  minutes, even for a single goal with only first steps known), skip rules (one-shot questions, a
-  single trivial edit, purely conversational replies), create-before-first-tool-call with the
-  current task `in_progress`, revising partial plans, and immediate completion without batching;
-  several tasks may be `in_progress` at once for parallel work.
+  `update_progress` with TypeBox schema (`mainTask?: { title, status }`, `tasks: [...]`), prompt
+  guidelines and `execute` that validates, reads the previous active-branch state through
+  `ctx.sessionManager.getBranch()`, builds the next state with `nextProgressState`, and appends a
+  `pi-web:progress` custom entry (`version: 2`, `mainTask`, `tasks`, `history`, `updatedAt`) or a
+  cleared entry (no `mainTask`, empty `tasks`/`history`). An empty task array without `mainTask`
+  clears the panel. The guidance asks for the current main task (title and status) plus the
+  complete subtask list in plan order, says a new main task archives the completed one in the
+  panel history, and gives concrete triggers (3+ distinct tool actions or more than a few minutes,
+  even for a single goal with only first steps known), skip rules (one-shot questions, a single
+  trivial edit, purely conversational replies), create-before-first-tool-call with the current
+  subtask `in_progress`, revising partial plans, and immediate completion without batching;
+  several subtasks may be `in_progress` at once for parallel work.
   With `reminders` on (default; off for side chats) the same factory installs runtime hooks:
   `tool_result` counts top-level non-`update_progress` calls and after 8 appends a
   `<progress-reminder>` block to that result's content (preserving `structuredContent`): a nudge to
-  create the list when the branch has none, or the complete plan in plan order when a plan has open
-  tasks. Successful `update_progress` and `agent_start` reset the count; all-completed plans are not
-  nudged; nested calls (`parentToolCallId`) are not counted. `session_compact` sets a one-shot flag
-  consumed by `context`, which appends the current plan as a transient user-role reminder to the
-  next LLM request (not persisted); `session_compact_failed` clears the flag.
+  create the list (with a main task title and status) when the branch has none, or the current
+  main task line plus complete subtask list when a plan has open subtasks. Successful
+  `update_progress` and `agent_start` reset the count; completed plans are not nudged; nested calls
+  (`parentToolCallId`) are not counted. `session_compact` sets a one-shot flag consumed by
+  `context`, which appends the current main task and subtask list as a transient user-role reminder
+  to the next LLM request (not persisted); `session_compact_failed` clears the flag.
 - `lib/progress-copy.ts`: the panel's own five-locale copy table (`title`, `count`, `allDone`,
   `collapse`, `expand`, `minimize`), like the context panel's table so upstream message packs stay
-  untouched.
+  untouched. `allDone` fills the header count area once the current main task is complete; the
+  header title stays the main task title.
 - `components/ProgressPanel.tsx`: `ProgressPanel` renders expanded, title bar (`collapsed`) and
   the minimized progress circle (`minimized`, a 38px circle around the same 21px ring as the header
-  ring button, its edges tangent to the panel's top and right edges); default expanded. The header toggle area switches
-  expanded <-> title bar, the header's rightmost progress ring button jumps straight to the
-  circle, and the circle restores the visible mode it came from (`nextProgressPanelModeState`
-  carries this reducer). State and restore target are remembered in `localStorage`
-  `pi-web:progress-panel-mode` + `pi-web:progress-panel-restore-mode` (legacy
-  `pi-web:progress-panel-collapsed` "1" reads as collapsed). `ProgressPanelView` (controlled
-  shell for tests) renders all three states; `ProgressTaskList` (shared by the panel and an
-  `update_progress` tool card) renders flat in plan order with the status icon per row: a green
-  check for completed, an eight-dot rotating ring for in-progress (no closed spinner circle), and
-  a hollow dot for pending.
+  ring button, its edges tangent to the panel's top and right edges); default expanded. The header
+  toggle area switches expanded <-> title bar, the header's rightmost progress ring button jumps
+  straight to the circle, and the circle restores the visible mode it came from
+  (`nextProgressPanelModeState` carries this reducer). State and restore target are remembered in
+  `localStorage` `pi-web:progress-panel-mode` + `pi-web:progress-panel-restore-mode` (legacy
+  `pi-web:progress-panel-collapsed` "1" reads as collapsed). `ProgressPanelView` (controlled shell
+  for tests) renders all three states; `ProgressTaskList` (shared by the panel and an
+  `update_progress` tool card) renders the hierarchy: a current main task row (status icon and
+  title) with its plan-ordered subtask rows nested beneath it, then the archived main tasks as
+  single completed rows, newest first, with no subtasks. Subtask status icons stay as before: a
+  green check for completed, an eight-dot rotating ring for in-progress (no closed spinner circle),
+  and a hollow dot for pending. The header always shows the current main task title (never the
+  active subtask title, never `allDone`); the count is the current main task's subtask count.
 - `app/progress-panel.css`: theme-token styles matching the transcript navigation rail (plain
   `--bg-panel` surface, no gradient, no shadow/glow, and completed adds no success-coloured
   border halo); phones are `opacity: 0.7` at rest and `1` on
   hover/focus-within, desktop is fully opaque with no fade transition. Compact single-line 36px
-  header (the in-progress task titles, summary or all-done text is the title; no fixed panel name
-  and subtitle row, no expand/collapse chevron and no separate shrink icon) is a toggle button
+  header (the current main task title is the heading; the count sits at the right; no fixed panel
+  name and subtitle row, no expand/collapse chevron and no separate shrink icon) is a toggle button
   (`padding: 0 35px 0 9px`) plus an absolute 26px button at `top: 5px; right: 5px` holding the
   21px status ring itself. With the 1px panel border, half the 36px header and the button's
   `5px + 13px` both centre it 19px from the panel's top and right edges. Minimized is a 38px
@@ -63,19 +80,21 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   panel's top/right, so its outer circle is tangent to those edges and its centre (19px from each)
   still coincides with the header ring button's centre; the 21px ring inside keeps the header
   ring's exact size and position. Smaller type and a 21px ring. The ring draws completed progress
-  as a solid arc and the active tasks' combined share as a breathing slice that starts at the
+  as a solid arc and the active subtasks' combined share as a breathing slice that starts at the
   completed edge; when the active share is below `PROGRESS_RING_MIN_ACTIVE_SHARE` (0.1), the
   active arc is too short to read and the whole ring breathes instead (no corner pulse dot). The
   meter draws the completed share as a solid fill and the active share as a pulsing segment, so a
   tiny share stays visible across the horizontal track. The completed arc and meter fill transition
   only while a task is active, so completing a task without starting the next one lands the arc on
-  its new share at once instead of snapping back to the old completed edge. Completed titles fade
-  to 60% with no strike-through. No mount animation (the panel appears immediately when switching
-  sessions),
-  reduced-motion handling stops both ring animations, the meter active pulse and the spinner, and
-  keeps the active slice and meter visible at their static 0.55 opacity so they stay distinct from
-  the solid completed arc. Desktop puts the panel in `.progress-panel-rail`, a right rail inside
-  the transcript's scroll
+  its new share at once instead of snapping back to the old completed edge. Completed subtask
+  titles fade to 60% with no strike-through; main task and history title rows use the same faded
+  completed treatment when done. No mount animation (the panel appears immediately when switching
+  sessions), reduced-motion handling stops both ring animations, the meter active pulse and the
+  spinner, and keeps the active slice and meter visible at their static 0.55 opacity so they stay
+  distinct from the solid completed arc. The panel caps at `max-height: min(58dvh, 420px)` on
+  desktop and `min(50dvh, 340px)` on phones, and its single `.progress-panel-body` scrolls
+  (`min-height: 0; overflow-y: auto`) whenever the current subtasks plus history outgrow it.
+  Desktop puts the panel in `.progress-panel-rail`, a right rail inside the transcript's scroll
   layer beside `.progress-panel-messages`: the rail is spaced by the wrapper's 16px padding, the
   rail's 20px left padding (a 20px gap from the message column) and the panel's sticky
   `top: 16px`, is `flex: 0 100 300px` (max panel 280px) with `min-width: 200px` (180px panel),
@@ -85,7 +104,7 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   circle with a 21px progress ring. Imported from `app/layout.tsx`.
 - `hooks/useAgentSession.ts`: `progress` state; applies `context.progress` from session/context
   reads, `state.progress` from `get_state`, and the live `progress_update` event. Re-parses at the
-  boundary with `parseProgressState`.
+  boundary with `parseProgressState` (`null` for cleared or malformed becomes no panel).
 - `components/ChatWindow.tsx`: renders the panel only in the main chat (`!panel`) while
   `transcriptShown` and `progress` is present. Desktop (`!isMobile`) wraps the scroll content in
   `.progress-panel-layout`: `.progress-panel-messages` (the message column) and an optional
@@ -99,11 +118,11 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   (`flex: 1 1 auto; min-height: 0`) so the two stack instead of overlapping.
   `components/SessionChatPanel.tsx`'s right-panel chats pass `panel`, so side chats/subagents
   never render the panel.
-- `components/MessageView.tsx`: `update_progress` cards preview `completed/total · in-progress
-  tasks` and expanded view renders `ProgressTaskList` (summary + plan-ordered rows) in place of
-  JSON / generic field rows.
+- `components/MessageView.tsx`: `update_progress` cards preview `completed/total · current main task
+  title` and expanded view renders `ProgressTaskList` (current main task row + subtask rows; tool
+  arguments carry no history) in place of JSON / generic field rows.
 - `lib/agent-session-wrapper.ts`: relays a `progress_update` event when an `entry_appended` entry
-  is a progress custom entry (`progressStateFromCustomEntry` returns `null` for a cleared plan),
+  is a progress custom entry (`progressStateFromCustomEntry` returns `null` for a cleared entry),
   includes `progress` in `get_state` from the active branch (with a `getEntries()` fallback for
   tests' fake session managers), and carries `update_progress` in `SESSION_TOOL_NAMES` across
   `navigateTree`.
@@ -120,15 +139,29 @@ scope, so it lives on the fork's `main` line like the context and git history pa
 ## Behavior and traps
 
 - The plan is a custom entry, not derived from transcript tool calls: it survives reloads,
-  forks and branch switches and is not affected by history pagination. A cleared entry (`tasks: []`)
-  hides older plans on the branch; malformed entries are skipped.
-- Tasks render in the submitted plan order, never regrouped by status, so the list reads as the
-  plan's progression. Several tasks may be `in_progress` at once: every one gets its own spinner,
-  and the header's single-line title, card preview and tool result text join all their titles with
-  `, `. When no task is active the title falls back to the summary, then the first pending task;
-  `copy.title` remains only for the panel's `aria-label` and toggle tooltip.
+  forks and branch switches and is not affected by history pagination. A cleared entry (no
+  `mainTask`, empty tasks) hides older plans on the branch; malformed entries are skipped.
+  Version 1 entries (flat tasks + optional summary) still parse into one current main task.
+- The state is the current main task plus its subtasks and history. `history` keeps only
+  `{ title, status, completed, total }` of completed main tasks (never their subtasks); older
+  session entries on the branch still preserve every full snapshot. `nextProgressState` owns the
+  rollover rule: a different title after the previous main task was completed (marked completed
+  or all subtasks completed) archives it; a different title while the previous main task is open
+  edits the current main task and adds no history row; a same-title update never archives. History
+  is capped at 100 rows, oldest dropped.
+- Subtasks render in the submitted plan order, never regrouped by status, so the list reads as the
+  plan's progression. Several subtasks may be `in_progress` at once: every one gets its own
+  spinner, and the result text joins all their titles with `, `. The header's single-line title is
+  always `mainTask.title`; the count is the current subtasks' `done/total`, replaced by `allDone`
+  when the main task is complete. `copy.title` remains only for the panel's `aria-label` and
+  toggle tooltip.
 - A cleared plan leaves the component returning `null`; the header disappears as soon as the
-  `progress_update` (or snapshot) arrives.
+  cleared entry (or snapshot) arrives. A main task with zero subtasks still renders its header and
+  main task row.
+- The expanded body lists the current main task row (with a nested subtask list) first, then the
+  archived main tasks as completed single rows newest first; a long list scrolls inside the single
+  `.progress-panel-body` capped by the panel's max height. The `update_progress` tool card shows
+  only the current main task and its subtasks (arguments carry no history).
 - The header's toggle area (everywhere but the rightmost progress ring button) flips expanded
   <-> title bar. The ring button jumps to the circle in one click, and the circle restores the
   mode it came from — expanded stays expanded, title bar stays title bar; its restored target is
@@ -160,7 +193,8 @@ scope, so it lives on the fork's `main` line like the context and git history pa
 ## Checks
 
 `node_modules/.bin/tsc --noEmit`, `npm run lint`, `npm test`, and
-`openspec/changes/progress-panel` scenarios (`fork/verify-scenarios.sh progress-panel`). Unit tests:
+`openspec/changes/progress-panel` scenarios (`fork/verify-scenarios.sh progress-panel`) plus
+`ledger.py --change progress-panel --check`. Unit tests:
 `lib/progress.test.mjs`, `lib/progress-extension.test.mjs`, `components/ProgressPanel.test.mjs`,
 `components/ChatWindow.progress-panel.test.mjs`, `components/MessageView.test.mjs`'s progress card
 test; integration:
@@ -168,4 +202,6 @@ test; integration:
 The activation/reminder scenarios are SCN-PROGRESS-018–022 (guidance wording, no-plan nudge at 8
 calls, stale-plan echo and reset, compaction resync and failed compaction, reminders disabled).
 `lib/rpc-manager-side-codemode.integration.test.mjs` pins the new tool in a Code mode parent's
-declared tool list.
+declared tool list. The hierarchy/history scenarios are SCN-PROGRESS-025–030 (header always the
+main task title, nested subtasks and history rows, rollover keeping counts only, history folded
+from the branch without resending, body scrolling, version 1 migration).

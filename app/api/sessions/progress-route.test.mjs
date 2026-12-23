@@ -20,8 +20,10 @@ const { SessionManager } = await jiti.import("@earendil-works/pi-coding-agent");
 const { PROGRESS_ENTRY_TYPE } = await jiti.import("../../../lib/progress.ts");
 
 const plan = (title, status = "in_progress") => ({
-  version: 1,
+  version: 2,
+  mainTask: { title: `Main ${title}`, status },
   tasks: [{ title, status }],
+  history: [{ title: "Archived block", status: "completed", completed: 1, total: 1 }],
   updatedAt: "2026-01-01T00:00:00.000Z",
 });
 
@@ -73,13 +75,15 @@ test("snapshot and context routes read the active branch's newest progress", asy
   const planB = manager.appendCustomEntry(PROGRESS_ENTRY_TYPE, plan("Plan B", "in_progress"));
   manager.branch(assistant);
   const planC = manager.appendCustomEntry(PROGRESS_ENTRY_TYPE, plan("Plan C", "pending"));
-  const cleared = manager.appendCustomEntry(PROGRESS_ENTRY_TYPE, { version: 1, tasks: [] });
+  const cleared = manager.appendCustomEntry(PROGRESS_ENTRY_TYPE, { version: 2, tasks: [], history: [] });
   manager.branch(planC);
   manager.appendCustomEntry(PROGRESS_ENTRY_TYPE, plan("Plan D", "in_progress"));
   refreshCaches(manager, id);
 
   const snapshot = await request(getSession, `/api/sessions/${id}`, id);
+  assert.deepEqual(snapshot.context.progress.mainTask, { title: "Main Plan D", status: "in_progress" });
   assert.deepEqual(snapshot.context.progress.tasks, [{ title: "Plan D", status: "in_progress" }]);
+  assert.deepEqual(snapshot.context.progress.history, [{ title: "Archived block", status: "completed", completed: 1, total: 1 }]);
 
   const branchB = await request(getContext, `/api/sessions/${id}/context?leafId=${planB}`, id);
   assert.deepEqual(branchB.context.progress.tasks, [{ title: "Plan B", status: "in_progress" }]);
