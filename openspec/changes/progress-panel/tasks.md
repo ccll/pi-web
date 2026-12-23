@@ -135,3 +135,8 @@
 - [x] 21.1 `app/globals.css`：新增 `--progress-active`（`:root` `#245bce`，`html.dark` `#60a5fa`），与 `--success` 同属主题 token
 - [x] 21.2 `app/progress-panel.css`：`.progress-panel-ring-fill` stroke `var(--success)`，`.progress-panel-ring-active` stroke `var(--progress-active)`；`.progress-panel-meter-fill` background `var(--success)`，`.progress-panel-meter-active` background `var(--progress-active)`；环/完成勾保持 `--success`
 - [x] 21.3 测试与说明：`components/ProgressPanel.test.mjs` 断言完成弧/填充取 `--success`、进行中切片/段取 `--progress-active` 及浅深主题 token；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁与真实页面验证后部署 4082/4080
+
+## 22. 扩大进度圈点击热区到右上角区域
+
+- [x] 22.1 `app/progress-panel.css`：`.progress-panel-minimize` 尺寸由 26px（`top:5px/right:5px`）扩大为 38px（`top:-1px/right:-1px`）贴齐面板外右上角，圆心仍距上/右 19px；38×38 角内任意点击触发最小化；`::before` inset 6px 保持原 26px 悬停/聚焦底座与焦点环
+- [x] 22.2 测试与说明：`components/ProgressPanel.test.mjs` 断言 38px 热区与 26px 伪元素底座；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁与真实页面点击验证后部署 4082/4080

@@ -78,9 +78,12 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   transition. Compact single-line 36px
   header (the current main task title is the heading; the count sits at the right; no fixed panel
   name and subtitle row, no expand/collapse chevron and no separate shrink icon) is a toggle button
-  (`padding: 0 35px 0 9px`) plus an absolute 26px button at `top: 5px; right: 5px` holding the
-  21px status ring itself. With the 1px panel border, half the 36px header and the button's
-  `5px + 13px` both centre it 19px from the panel's top and right edges. Minimized is a 38px
+  (`padding: 0 35px 0 9px`) plus an absolute 38px corner hit target at `top: -1px; right: -1px`
+  (flush to the panel's outer top/right edges, symmetric 19px around the ring centre) holding the
+  21px status ring itself; the whole 38x38 top-right corner region clicks the ring button, while
+  the original 26px hover/focus halo stays centered via `::before { inset: 6px }`. With the 1px
+  panel border, half the 36px header and the hit target's centre both sit 19px from the panel's
+  top and right edges. Minimized is a 38px
   circular button (plain 1px border and panel surface, no shadow/glow) anchored flush to the
   panel's top/right, so its outer circle is tangent to those edges and its centre (19px from each)
   still coincides with the header ring button's centre; the 21px ring inside keeps the header

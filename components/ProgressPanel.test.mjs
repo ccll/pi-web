@@ -504,11 +504,15 @@ test("the minimized circle and header minimize button share one centre", () => {
   assert.match(css, /\.progress-panel \{[^}]*border: 1px solid var\(--border\);/);
   assert.match(css, /\.progress-panel-header \{[^}]*position: relative;[^}]*height: 36px;/);
   assert.match(css, /\.progress-panel-toggle \{[^}]*padding: 0 35px 0 9px;/);
-  assert.match(css, /\.progress-panel-minimize \{[^}]*position: absolute;[^}]*top: 5px;[^}]*right: 5px;[^}]*width: 26px;[^}]*height: 26px;/);
-  // Header ring button: 1px border + 5px offset -> 26x26 at 6px from the outer top/right,
-  // ring 21px centred 19px from the edges. Minimized: 38px circle flush to the panel's
-  // top/right edges (centre 19px from those edges, outer circle tangent to the top/right
-  // edges) holding the same 21px ring at the same position.
+  assert.match(css, /\.progress-panel-minimize \{[^}]*position: absolute;[^}]*top: -1px;[^}]*right: -1px;[^}]*width: 38px;[^}]*height: 38px;/);
+  // Header ring hit target: the whole 38x38 top-right corner square flush to the
+  // panel's outer top/right edges, centred 19px from both edges (ring 21px centred
+  // there; 26px halo inset 6px). Minimized: 38px circle flush to the panel's
+  // top/right edges (centre 19px from those edges, outer circle tangent to the
+  // top/right edges) holding the same 21px ring at the same position.
+  assert.match(css, /\.progress-panel-minimize::before \{[^}]*position: absolute;[^}]*inset: 6px;[^}]*border-radius: 5px;/);
+  assert.match(css, /\.progress-panel-minimize:hover::before \{\s*background: var\(--bg-hover\);\s*\}/);
+  assert.match(css, /\.progress-panel-minimize:focus-visible::before \{\s*outline: 2px solid var\(--accent\);\s*outline-offset: 1px;\s*\}/);
   assert.match(css, /\.progress-panel-ring \{\s*position: relative;\s*display: inline-flex;\s*flex: 0 0 auto;\s*width: 21px;\s*height: 21px;/);
   assert.match(css, /\.progress-panel\.is-minimized \{[^}]*width: 38px;[^}]*height: 38px;/);
   assert.match(css, /\.progress-panel\.is-minimized \{[^}]*border-radius: 999px;/);

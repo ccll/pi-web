@@ -104,11 +104,14 @@
 }
 
 /* The header is a 36px row: the toggle button fills everything except the
-   top-right 26px ring button (top: 5px / right: 5px). The 1px panel border
-   plus half the header (18px) centres the button 19px from the panel's top,
-   and its right offset plus half its width centres it 19px from the right
-   edge, exactly the centre of the 38px minimized circle, which makes the
-   circle land square on the ring button. */
+   top-right 38px corner hit target of the ring button. The hit target is a
+   38px square flush to the panel's outer top/right corner (top: -1px /
+   right: -1px against the 1px panel border), so the whole corner region from
+   the edges to the ring belongs to it symmetrically in both directions; its
+   centre is 19px from the top and right edges, exactly the centre of the
+   38px minimized circle, which makes the circle land square on the ring
+   button. The visible 21px ring and the 26px hover/focus halo keep their
+   original size and position. */
 .progress-panel-header {
   position: relative;
   display: flex;
@@ -146,27 +149,41 @@
 
 .progress-panel-minimize {
   position: absolute;
-  top: 5px;
-  right: 5px;
+  top: -1px;
+  right: -1px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 38px;
+  height: 38px;
   padding: 0;
   border: none;
-  border-radius: 5px;
+  border-radius: 0 11px 0 0;
   background: transparent;
   color: inherit;
   cursor: pointer;
   z-index: 1;
 }
 
-.progress-panel-minimize:hover {
+/* Keep the original 26px hover/focus halo (inset 6px inside the 38px corner
+   hit target) while the entire 38px square is clickable. */
+.progress-panel-minimize::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border-radius: 5px;
+  background: transparent;
+}
+
+.progress-panel-minimize:hover::before {
   background: var(--bg-hover);
 }
 
 .progress-panel-minimize:focus-visible {
+  outline: none;
+}
+
+.progress-panel-minimize:focus-visible::before {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
