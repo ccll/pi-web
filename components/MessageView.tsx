@@ -35,6 +35,8 @@ import { PluginToolCard } from "./PluginToolCard";
 import { useWebCardForCall } from "./web-card-context";
 import type { WebCardTool } from "@/lib/web-card-shell";
 import { toolFieldsOfInput, toolInputPreview, type ToolField } from "@/lib/tool-fields";
+import { PROGRESS_TOOL_NAME, progressPreviewText, progressStateFromInput } from "@/lib/progress";
+import { ProgressTaskList } from "./ProgressPanel";
 import { parseStreamingJson } from "@earendil-works/pi-ai/utils/json-parse";
 import { mcpToolLabel, prettyMcpResultText } from "@/lib/mcp-tool-display";
 import { streamRateKey, streamRateStart, streamTokensPerSecond, type StreamRateStart } from "@/lib/stream-token-rate";
@@ -1193,13 +1195,17 @@ function ToolCallBlock({ block, result, notRun, duration, clock, onOpenSubagent,
   const codemode = codemodeCode === null ? null : { code: codemodeCode, ...codemodeCalls(result?.details) };
   // A running script's progress snapshot has calls but no content yet.
   const codemodeRunning = codemode !== null && result !== undefined && result.content.length === 0;
+  // An update_progress call shows the plan it wrote as the same grouped rows the panel draws.
+  const progressCall = block.toolName === PROGRESS_TOOL_NAME && !isStreamingInput
+    ? progressStateFromInput(block.input) ?? null
+    : null;
 
   // Flat arguments as rows instead of a JSON blob, unless the card has a view of
   // its own (a write's file text, codemode, an applied patch). See `lib/tool-fields.ts`.
   // Input still streaming goes through pi's own partial parse, the arguments its
   // TUI draws live, so a multi-line command shows its lines before the call ends.
   const toolFields =
-    expanded && writtenFileText === null && codemode === null && patchFiles === null
+    expanded && writtenFileText === null && codemode === null && patchFiles === null && progressCall === null
       ? toolFieldsOfInput(isStreamingInput ? parseStreamingJson(block.rawInput) : block.input)
       : null;
 
@@ -1271,7 +1277,7 @@ function ToolCallBlock({ block, result, notRun, duration, clock, onOpenSubagent,
           <span dir="auto" style={{ color: "var(--text-dim)", fontFamily: "var(--font-mono)", fontSize: 11, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, minWidth: 0 }}>
             {isStreamingInput
               ? t("chat.generatingToolInput")
-              : (patchLabel ?? (codemode ? codemodeScriptPreview(codemode.code) : toolInputPreview(block.input, resultPatchPath, block.toolName)))}
+              : (patchLabel ?? (progressCall ? progressPreviewText(progressCall) : codemode ? codemodeScriptPreview(codemode.code) : toolInputPreview(block.input, resultPatchPath, block.toolName)))}
           </span>
           {codemodeCallCount > 0 && (
             <span style={{ fontSize: 11, color: "var(--text-dim)", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
@@ -1318,7 +1324,7 @@ function ToolCallBlock({ block, result, notRun, duration, clock, onOpenSubagent,
 
       {!showWebCard && (<>
       {/* ── Expanded: input args (only when no richer view exists); a codemode script in place of its JSON ── */}
-      {expanded && (isStreamingInput || !isEditTool || (!result && !notRun && !editPreview)) && !patchFiles && (
+      {expanded && (isStreamingInput || !isEditTool || (!result && !notRun && !editPreview)) && !patchFiles && progressCall === null && (
         toolFields ? (
           <div
             style={{
@@ -1352,6 +1358,13 @@ function ToolCallBlock({ block, result, notRun, duration, clock, onOpenSubagent,
       {/* ── Expanded: the calls a codemode script made ── */}
       {expanded && codemode && (
         <CodemodeCallList calls={codemode.calls} omitted={codemode.omitted} divider={divider} />
+      )}
+
+      {/* ── Expanded: the grouped plan an update_progress call wrote ── */}
+      {expanded && progressCall && progressCall.tasks.length > 0 && (
+        <div style={{ borderTop: divider, background: "var(--bg-subtle)", padding: "8px 10px 10px" }}>
+          <ProgressTaskList progress={progressCall} className="progress-card-list" />
+        </div>
       )}
 
       {/* ── Result images — always visible, independent of the collapsed details ── */}

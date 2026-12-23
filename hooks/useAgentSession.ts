@@ -56,6 +56,7 @@ import { applyToolClockEvent, endedToolClocks, NO_TOOL_CLOCKS, withoutToolClock,
 import {
   createStreamingStore,
 } from "@/lib/streaming-message";
+import { parseProgressState, type ProgressState } from "@/lib/progress";
 
 export interface SessionData {
   sessionId: string;
@@ -76,6 +77,7 @@ export interface SessionData {
     turnsBefore: number;
     thinkingLevel: string;
     model: { provider: string; modelId: string } | null;
+    progress?: ProgressState | null;
   };
   /** Cumulative usage over ALL session-file entries (incl. compacted history). */
   stats?: SessionFileStats;
@@ -108,6 +110,7 @@ type AgentStateResponse = {
   extensionWidgets?: ExtensionWidgetItem[];
   extensionFooter?: string[] | null;
   extensionHeader?: string[] | null;
+  progress?: ProgressState | null;
   queuedMessages?: { steering?: string[]; followUp?: string[] } | null;
 };
 
@@ -361,6 +364,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const [error, setError] = useState<string | null>(null);
   const [activeLeafId, setActiveLeafId] = useState<string | null>(null);
   const [messages, setMessages] = useState<AgentMessage[]>([]);
+  const [progress, setProgress] = useState<ProgressState | null>(null);
   const [activeToolResults, setActiveToolResults] = useState<Map<string, ToolResultMessage>>(new Map());
   // Running tool calls' clocks, on `performance.now()` (lib/tool-clock.ts).
   const [toolClocks, setToolClocks] = useState<ToolClocks>(NO_TOOL_CLOCKS);
@@ -681,6 +685,16 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     }
   }, [applyLiveUsage]);
 
+  const applyProgressState = useCallback((next: ProgressState | null | undefined) => {
+    if (next === undefined) return;
+    if (next === null) {
+      setProgress(null);
+      return;
+    }
+    const parsed = parseProgressState(next);
+    setProgress(parsed && parsed.tasks.length > 0 ? parsed : null);
+  }, []);
+
   const rereadAfterRunEnd = (sid: string, showLoading: boolean, includeState: boolean) => (
     loadSessionRef.current(sid, showLoading, includeState) as Promise<SessionLoad>
   );
@@ -718,6 +732,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
           setHistoryCursor(null);
           setHasEarlierMessages(false);
           setEarlierTurnCount(0);
+          setProgress(null);
           setError(null);
           shownRevisionRef.current = null;
         }
@@ -792,6 +807,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         setHasEarlierMessages(d.context.hasMore);
         setEarlierTurnCount(d.context.turnsBefore ?? 0);
       }
+      applyProgressState(d.context.progress ?? null);
       // Tool-preset state is independent of the view cache: it must be applied
       // on every read, cached window or not (#700).
       sessionToolsPinnedRef.current = d.toolNames !== undefined;
@@ -827,6 +843,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
           applyLiveUsage(liveState, sid, runId, usageRequestId);
           if (liveState.systemPrompt !== undefined) setSystemPrompt(liveState.systemPrompt ?? null);
           applyExtensionDisplays(liveState);
+          applyProgressState(liveState.progress);
           if (liveState.queuedMessages !== undefined) setQueuedMessages(normalizeQueuedMessages(liveState.queuedMessages));
           if (liveState.autoCompactionEnabled !== undefined) setAutoCompactionEnabled(liveState.autoCompactionEnabled ?? true);
         } else if (!agentState.running) {
@@ -849,7 +866,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       if (loadFlightsRef.current.get(flightKey) === flight) loadFlightsRef.current.delete(flightKey);
     });
     return flight;
-  }, [applyExtensionDisplays, applyLiveUsage, applySessionRead, closeEvents, maintainEventsConnected, setToolPresetState, syncLiveModel]);
+  }, [applyExtensionDisplays, applyLiveUsage, applyProgressState, applySessionRead, closeEvents, maintainEventsConnected, setToolPresetState, syncLiveModel]);
   loadSessionRef.current = loadSession;
 
   // Applies context pages newest-first (the order they were fetched). Prepending
@@ -860,8 +877,10 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     prepend: boolean,
     hasEarlierOverride?: boolean,
   ) => {
+    const newestPage = pagesNewestFirst[0];
     const oldestPage = pagesNewestFirst[pagesNewestFirst.length - 1];
     const hasEarlier = hasEarlierOverride ?? oldestPage.hasMore;
+    if (newestPage?.progress !== undefined) applyProgressState(newestPage.progress);
     setHistoryCursor(oldestPage.oldestEntryId);
     setHasEarlierMessages(hasEarlier);
     setEarlierTurnCount(oldestPage.turnsBefore ?? 0);
@@ -886,6 +905,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         oldestEntryId: oldestPage.oldestEntryId,
         hasMore: hasEarlier,
         turnsBefore: oldestPage.turnsBefore,
+        ...(newestPage?.progress !== undefined ? { progress: newestPage.progress } : {}),
       };
       return { ...prev, context };
     });
@@ -901,7 +921,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         loadedEntryIds: [...addedEntryIds, ...snapshot.loadedEntryIds],
       });
     }
-  }, []);
+  }, [applyProgressState]);
 
   const loadContext = useCallback(async (sid: string, leafId: string | null, before?: string | null, options?: { tail?: number; signal?: AbortSignal }) => {
     try {
@@ -1424,6 +1444,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       if (!agentRunningRef.current) return;
       if (state) {
         applyExtensionDisplays(state);
+        applyProgressState(state.progress);
         // The poll leaves the prompt out: read the one the run ended with once, as agent_end does.
         fetch(`/api/agent/${encodeURIComponent(sid)}`)
           .then((r) => r.ok ? r.json() : null)
@@ -1437,7 +1458,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     } catch {
       // Network still down — the next poll / visibility / online tick retries.
     }
-  }, [applyExtensionDisplays, applyLiveUsage, finishPromptWithoutStream, syncLiveModel]);
+  }, [applyExtensionDisplays, applyLiveUsage, applyProgressState, finishPromptWithoutStream, syncLiveModel]);
 
   // Recovery net for missed SSE events: while the agent is running, verify
   // against the server periodically and whenever the tab returns to the
@@ -1599,6 +1620,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
               applyLiveUsage(d.state, sid, runId, usageRequestId);
               if (d.state?.systemPrompt !== undefined) setSystemPrompt(d.state.systemPrompt ?? null);
               applyExtensionDisplays(d.state);
+              applyProgressState(d.state?.progress);
               // Aborted turns can leave messages queued in pi (delivered with the
               // next turn); dead wrapper (no state) means the queue is gone.
               setQueuedMessages(normalizeQueuedMessages(d.state?.queuedMessages));
@@ -1889,6 +1911,9 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       case "extension_header":
         applyExtensionDisplays({ extensionHeader: event.lines });
         break;
+      case "progress_update":
+        applyProgressState(event.progress);
+        break;
       case "extension_ui_request":
         handleExtensionUiRequest(event);
         break;
@@ -1896,7 +1921,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         removeExtensionDialog(event.id);
         break;
     }
-  }, [addNotice, applyExtensionDisplays, applyLiveUsage, cancelEventStreamGrace, closeEvents, dispatch, extensionUiConnected, handleExtensionUiRequest, loadSession, markPromptLanded, notifyPromptStage, onAgentEnd, onSessionEnded, onToolEnd, opts.chatInputRef, onStreamOutput, refreshContextUsage, removeExtensionDialog, scheduleEventStreamClose, settleUiStage, syncLiveModel]);
+  }, [addNotice, applyExtensionDisplays, applyLiveUsage, applyProgressState, cancelEventStreamGrace, closeEvents, dispatch, extensionUiConnected, handleExtensionUiRequest, loadSession, markPromptLanded, notifyPromptStage, onAgentEnd, onSessionEnded, onToolEnd, opts.chatInputRef, onStreamOutput, refreshContextUsage, removeExtensionDialog, scheduleEventStreamClose, settleUiStage, syncLiveModel]);
   handleAgentEventRef.current = handleAgentEvent;
 
   const handleSend = useCallback(async (message: string, images?: AttachedImage[]) => {
@@ -2587,11 +2612,12 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         // A tool change that kept the wrapper kept its extensions' displays too, and no event
         // will repeat them: the cleared ones come back from the state.
         applyExtensionDisplays(state);
+        applyProgressState(state.progress);
       }
     } catch (e) {
       console.error("Failed to set tools:", e);
     }
-  }, [applyExtensionDisplays, cancelEventStreamGrace, clearSlashCommands, closeEvents, dropExtensionUiRequests, loadTools, maintainEventsConnected, setToolPresetState, syncLiveModel]);
+  }, [applyExtensionDisplays, applyProgressState, cancelEventStreamGrace, clearSlashCommands, closeEvents, dropExtensionUiRequests, loadTools, maintainEventsConnected, setToolPresetState, syncLiveModel]);
 
   // What a session read with its state (`loadSession(…, includeState)`) says is
   // under way on the server: a run or command, a `!` command, a compaction. The
@@ -2620,9 +2646,10 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       if (agentState.state.isCompacting !== undefined) setIsCompacting(agentState.state.isCompacting);
       if (agentState.state.systemPrompt !== undefined) setSystemPrompt(agentState.state.systemPrompt ?? null);
       applyExtensionDisplays(agentState.state);
+      applyProgressState(agentState.state.progress);
       if (agentState.state.queuedMessages !== undefined) setQueuedMessages(normalizeQueuedMessages(agentState.state.queuedMessages));
     }
-  }, [applyExtensionDisplays, dispatch, loadTools, waitForBashSettlement, waitForPromptSettlement]);
+  }, [applyExtensionDisplays, applyProgressState, dispatch, loadTools, waitForBashSettlement, waitForPromptSettlement]);
 
   // A released stream opened again, or a dropped one reconnected
   // (useSessionEventStream): read what it missed, shown as the mount shows it.
@@ -2779,7 +2806,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
 
   return {
     // State
-    data, loading, error, activeLeafId, messages, activeToolResults, toolClocks, entryIds, messageKeys, liveUserEntryIds, historyCursor, hasEarlierMessages, earlierTurnCount, streamingStore,
+    data, loading, error, activeLeafId, messages, progress, activeToolResults, toolClocks, entryIds, messageKeys, liveUserEntryIds, historyCursor, hasEarlierMessages, earlierTurnCount, streamingStore,
     agentRunning, modelNames, modelList, modelError, missingCwd, canForkMissingCwd, modelScopeWarnings, isModelScopeActive, allModelList, modelThinkingLevels, modelThinkingLevelMaps, newSessionModel, toolPreset, thinkingLevel,
     retryInfo, contextUsage, systemPrompt, forkingEntryId,
     isCompacting, compactError, compactResult, currentModel, displayModel, modelSwitching, sessionStats, autoCompactionEnabled,

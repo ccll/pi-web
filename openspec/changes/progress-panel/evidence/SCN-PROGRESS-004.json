@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern \"update_progress persists the plan, relays progress_update, and get_state reports it\" lib/progress-extension.integration.test.mjs",
+  "tree": "022695f78abf7ba2523e9eeebc2157adc8793b23",
+  "mutation": "让 get_state 总是返回 progress: null，重连与状态轮询丢失面板数据",
+  "red": "[pi-web] session_start dispatched to extensions for session 01a2a126-08e7-70c8-936d-a63d32a742b1\n✖ update_progress persists the plan, relays progress_update, and get_state reports it (100.428971ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1679.396317\n\n✖ failing tests:\n\ntest at lib/progress-extension.integration.test.mjs:69:1\n✖ update_progress persists the plan, relays progress_update, and get_state reports it (100.428971ms)\n  TypeError: Cannot read properties of null (reading 'version')\n      at TestContext.<anonymous> (file:///home/cailei/proj/pi-web-fork-worktrees/feat-progress-panel/lib/progress-extension.integration.test.mjs:110:31)\n      at async Test.run (node:internal/test_runner/test:1313:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3)\n\n"
+}

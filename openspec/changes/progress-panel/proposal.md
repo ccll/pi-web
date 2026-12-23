@@ -1,0 +1,46 @@
+# 原生进度面板与 update_progress 工具
+
+## Why
+
+pi-web 没有原生的任务进度跟踪。装了 `rpiv-todo` 这类扩展后，页面上只有状态栏里一个
+widget：默认折叠、展开区高度很低、任务显示不全，样式也只是一段等宽文本，和桌面 agent
+（Codex、MiniMax Code）那种悬浮在会话旁边的进度卡差得很远。
+
+这种体验的根因是扩展只能走 `ctx.ui.setWidget()` 的文本行，既不能画原生 UI，也拿不到
+主题 token 和布局；一个专门管进度的原生功能才能把数据、持久化和展示都做对。
+
+## What Changes
+
+- 新增隐藏宿主扩展 `pi-web-progress`，注册工具 `update_progress`：agent 每次发送完整任务表
+  （`completed` / `in_progress` / `pending`，可选 `summary`），工具校验后写一条
+  `pi-web:progress` 自定义会话条目。
+- 会话 wrapper 在 `entry_appended` 时把最新进度作为 `progress_update` 事件推给页面，`get_state`
+  返回当前分支最新进度；会话快照与上下文路由也从活跃分支重建进度，重载、fork 与分支切换都一致。
+- 原生 React 进度面板 `components/ProgressPanel.tsx`：悬浮在会话右上角，默认展开、可收起并记住
+  浏览器偏好；按「正在做 / 将要做的 / 已完成」分组显示任务、环形进度与进度条，全部完成有完成态；
+  手机端收窄宽度并限高滚动。
+- 面板与右上角的 toast 共用一个纵向停靠区，互不遮挡；`update_progress` 的工具卡直接显示分组任务，
+  不展开原始 JSON。
+- 五种语言文案放在 fork 自己的 `lib/progress-copy.ts`，跟随 pi-web 的语言设置。
+
+## Capabilities
+
+### New Capabilities
+
+- `progress-panel`: 会话内的原生进度跟踪：`update_progress` 工具、活跃分支的进度持久化与实时事件、
+  右上角悬浮面板与工具卡。
+
+### Modified Capabilities
+
+无。
+
+## Impact
+
+- 新增 `lib/progress.ts`、`lib/progress-copy.ts`、`lib/progress-extension.ts`、
+  `components/ProgressPanel.tsx`、`app/progress-panel.css` 与四份测试。
+- 改动上游文件：`lib/agent-events.ts`、`lib/agent-session-wrapper.ts`、`lib/rpc-manager.ts`、
+  `lib/types.ts`、`hooks/useAgentSession.ts`、`components/ChatWindow.tsx`、`components/MessageView.tsx`、
+  `app/api/sessions/[id]/route.ts`、`app/api/sessions/[id]/context/route.ts`、`app/layout.tsx`、
+  `lib/rpc-manager-side-codemode.integration.test.mjs`，以及 fork 的 `AGENTS.md` 与
+  `docs/agents/progress-panel.md`。
+- 只在 fork 的 `main` 上；上游不会收这个原生面板。

@@ -1,0 +1,77 @@
+# Native progress panel (fork-only)
+
+A native floating panel that shows a session's task list (in progress, upcoming and completed) at
+the top-right of the transcript, plus the `update_progress` tool that agents call to maintain it.
+It replaces the cramped `rpiv-todo` status widget with a native React card over pi-web's theme
+tokens, with the plan persisted on the session branch.
+
+Upstream will not take it: `CONTRIBUTING.md` lists new subsystems and IDE-like features as out of
+scope, so it lives on the fork's `main` line like the context and git history panels.
+
+## Files
+
+- `lib/progress.ts`: shared browser-safe data model. `PROGRESS_TOOL_NAME` / `PROGRESS_ENTRY_TYPE`,
+  `validateProgressInput`, `parseProgressState`, `readSessionProgress` (active branch walk from a
+  leaf or last entry), `progressCounts`, `progressSections` (order: in_progress, pending,
+  completed), `progressPreviewText` and `progressResultText`.
+- `lib/progress-extension.ts`: hidden inline extension `pi-web-progress` registering
+  `update_progress` with TypeBox schema, prompt guidelines and `execute` that validates, appends a
+  `pi-web:progress` custom entry (`version: 1`, `tasks`, optional `summary`, `updatedAt`), and
+  returns the completion summary. An empty task array clears the panel.
+- `lib/progress-copy.ts`: the panel's own five-locale copy table (`title`, `count`, `allDone`,
+  `inProgress`, `pending`, `completed`, `collapse`, `expand`), like the context panel's table so
+  upstream message packs stay untouched.
+- `components/ProgressPanel.tsx`: `ProgressPanel` (collapsed state in `localStorage`
+  `pi-web:progress-panel-collapsed`, default expanded), `ProgressPanelView` (controlled shell for
+  tests), `ProgressTaskList` (shared by the panel and an `update_progress` tool card).
+- `app/progress-panel.css`: theme-token styles, reduced-motion handling, 640px phone width/height
+  caps. Imported from `app/layout.tsx`.
+- `hooks/useAgentSession.ts`: `progress` state; applies `context.progress` from session/context
+  reads, `state.progress` from `get_state`, and the live `progress_update` event. Re-parses at the
+  boundary with `parseProgressState`.
+- `components/ChatWindow.tsx`: renders the panel only in the main chat (`!panel`) while
+  `transcriptShown` and `progress` is present, inside the transcript's top-right dock above
+  toasts. `NoticeShelf` in floating mode takes the remaining flex height (`flex: 1 1 auto;
+  min-height: 0`) so the two stack instead of overlapping. `components/SessionChatPanel.tsx`'s
+  right-panel chats pass `panel`, so side chats/subagents never render the panel.
+- `components/MessageView.tsx`: `update_progress` cards preview `completed/total · current task`
+  and expanded view renders `ProgressTaskList` (summary + groups) in place of JSON / generic
+  field rows.
+- `lib/agent-session-wrapper.ts`: relays a `progress_update` event when an `entry_appended` entry
+  is a progress custom entry (`progressStateFromCustomEntry` returns `null` for a cleared plan),
+  includes `progress` in `get_state` from the active branch (with a `getEntries()` fallback for
+  tests' fake session managers), and carries `update_progress` in `SESSION_TOOL_NAMES` across
+  `navigateTree`.
+- `lib/rpc-manager.ts`: loads `createProgressExtension()` in the normal/side-chat extension
+  factory list (after the sidebar browser extension, so tool order in side-chat cached requests
+  matches the parent). Chat-only sessions and subagents' own loaders do not get it.
+- `app/api/sessions/[id]/route.ts` and `app/api/sessions/[id]/context/route.ts`: add
+  `context.progress` from `readSessionProgress`, using `sideOwnEntries()` for a side chat so it does
+  not inherit the parent's plan. `lib/types.ts`'s `SessionContext` declares the optional field.
+- `lib/agent-events.ts`: `progress_update` is a `PiWebAgentEvent`; `toClientAgentEvent()` passes it
+  through unchanged.
+
+## Behavior and traps
+
+- The plan is a custom entry, not derived from transcript tool calls: it survives reloads,
+  forks and branch switches and is not affected by history pagination. A cleared entry (`tasks: []`)
+  hides older plans on the branch; malformed entries are skipped.
+- A cleared plan leaves the component returning `null`; the header disappears as soon as the
+  `progress_update` (or snapshot) arrives.
+- Side chats request the parent's full tool list for prompt-cache reuse (ADR 0007), so they load
+  the extension too; side chat's tool policy blocks calls, so their own branch never gets progress
+  entries. `SideChat`/subagent panel chats hide the panel with the `panel` prop.
+- The `update_progress` tool stays active under any tool preset via `resolveActiveToolNames`'s
+  carry of extension tools.
+- The dock is a column: progress panel first (`flex: 0 0 auto`), notices fill the rest. On desktop
+  it stops at `CHAT_MINIMAP_WIDTH`, matching the transcript navigation rail's room.
+
+## Checks
+
+`node_modules/.bin/tsc --noEmit`, `npm run lint`, `npm test`, and
+`openspec/changes/progress-panel` scenarios (`fork/verify-scenarios.sh progress-panel`). Unit tests:
+`lib/progress.test.mjs`, `lib/progress-extension.test.mjs`, `components/ProgressPanel.test.mjs`,
+`components/MessageView.test.mjs`'s progress card test; integration:
+`lib/progress-extension.integration.test.mjs` and `app/api/sessions/progress-route.test.mjs`.
+`lib/rpc-manager-side-codemode.integration.test.mjs` pins the new tool in a Code mode parent's
+declared tool list.

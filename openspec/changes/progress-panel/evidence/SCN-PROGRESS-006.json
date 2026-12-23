@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern \"snapshot and context routes read the active branch's newest progress\" app/api/sessions/progress-route.test.mjs",
+  "tree": "022695f78abf7ba2523e9eeebc2157adc8793b23",
+  "mutation": "快照路由不再从活跃分支读取 progress",
+  "red": "✖ snapshot and context routes read the active branch's newest progress (32.997222ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1540.272614\n\n✖ failing tests:\n\ntest at app/api/sessions/progress-route.test.mjs:68:1\n✖ snapshot and context routes read the active branch's newest progress (32.997222ms)\n  TypeError: Cannot read properties of null (reading 'tasks')\n      at TestContext.<anonymous> (file:///home/cailei/proj/pi-web-fork-worktrees/feat-progress-panel/app/api/sessions/progress-route.test.mjs:82:46)\n      at async Test.run (node:internal/test_runner/test:1313:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3)\n\n"
+}

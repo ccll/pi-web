@@ -49,6 +49,7 @@ import { readSessionToolSelection } from "./session-tool-selection";
 import { ExtensionUiHost } from "./extension-ui-host";
 import { recordSessionClosed } from "./rpc-session-lifecycle";
 import { countCompactions } from "./session-stats";
+import { PROGRESS_TOOL_NAME, progressStateFromCustomEntry, readSessionProgress } from "./progress";
 
 // AgentSessionWrapper: one pi AgentSession as pi-web runs it (commands, events,
 // extension UI, idle shutdown). lib/rpc-manager.ts keeps the registry of live
@@ -300,7 +301,7 @@ const EXTENSION_MODE = "tui" as const;
 // Tools that belong to the session, not to a branch of it: the ones that reach other tools,
 // and pi-web's subagent tools, which the built-in subagent setting switches on for the whole
 // session. Navigation keeps them although the target branch was recorded without them.
-const SESSION_TOOL_NAMES = new Set<string>(["codemode", "tool_search", "sidebar_browser", "sidebar_page", ...SUBAGENT_CONTROL_TOOL_NAMES]);
+const SESSION_TOOL_NAMES = new Set<string>(["codemode", "tool_search", "sidebar_browser", "sidebar_page", PROGRESS_TOOL_NAME, ...SUBAGENT_CONTROL_TOOL_NAMES]);
 
 /**
  * The active tools for a coding tool selection. The selection replaces only the coding
@@ -735,6 +736,10 @@ export class AgentSessionWrapper {
       // in the background lands after the run's agent_end, a command's with no
       // run at all, and the sidebar would keep the old one (#1237).
       if (event.type === "session_info_changed") invalidateSessionListCache();
+      if (event.type === "entry_appended") {
+        const progress = progressStateFromCustomEntry(event.entry);
+        if (progress !== undefined) this.emitPiWeb({ type: "progress_update", progress });
+      }
       this.trackActiveToolEvent(event);
       if (IDLE_RESET_EVENT_TYPES.has(event.type)) this.resetIdleTimer();
       if (event.type === "compaction_end") {
@@ -2039,6 +2044,11 @@ export class AgentSessionWrapper {
       extensionWidgets: this.ui.getExtensionWidgets(),
       extensionFooter: this.ui.getExtensionFooter(),
       extensionHeader: this.ui.getExtensionHeader(),
+      progress: readSessionProgress(
+        typeof this.inner.sessionManager.getBranch === "function"
+          ? this.inner.sessionManager.getBranch()
+          : this.inner.sessionManager.getEntries(),
+      ),
     };
   }
 

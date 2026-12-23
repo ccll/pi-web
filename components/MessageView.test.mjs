@@ -304,6 +304,35 @@ test("renders write tool content as readable file text", () => {
   }
 });
 
+test("an update_progress card shows its grouped plan instead of raw JSON", () => {
+  const block = {
+    type: "toolCall",
+    toolCallId: "call-progress-card",
+    toolName: "update_progress",
+    input: {
+      summary: "Ship the panel",
+      tasks: [
+        { title: "Read the chat", status: "completed" },
+        { title: "Draw the panel", status: "in_progress" },
+        { title: "Test the panel", status: "pending" },
+      ],
+    },
+  };
+  clearExpandedToolCalls();
+  setToolCallExpanded(block.toolCallId, true);
+  try {
+    const html = renderMessage({ role: "assistant", provider: "anthropic", model: "claude-test", content: [block] });
+    assert.ok(textOf(html).includes("1/3 · Draw the panel"));
+    assert.match(html, /data-progress-group="in_progress"/);
+    assert.match(html, /data-progress-group="pending"/);
+    assert.match(html, /data-progress-group="completed"/);
+    assert.ok(textOf(html).includes("Ship the panel"));
+    assert.doesNotMatch(textOf(html), /"tasks":/);
+  } finally {
+    clearExpandedToolCalls();
+  }
+});
+
 test("a write with another argument or an empty file shows every argument as a row", () => {
   const cases = [
     { id: "call-write-mode", input: { path: "notes.md", content: "text", mode: "append" }, expect: "append" },

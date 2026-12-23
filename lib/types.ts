@@ -18,6 +18,7 @@ export type {
   ThinkingLevelChangeEntry,
 } from "@earendil-works/pi-coding-agent";
 import type { SessionEntry } from "@earendil-works/pi-coding-agent";
+import type { ProgressState } from "./progress";
 
 /** pi's package root does not export these two entry types; the union holds them. */
 export type LabelEntry = Extract<SessionEntry, { type: "label" }>;
@@ -323,4 +324,6 @@ export interface SessionContext {
   turnsBefore: number;
   thinkingLevel: string;
   model: { provider: string; modelId: string } | null;
+  /** Latest progress plan on the active branch; null when none or cleared. */
+  progress?: ProgressState | null;
 }

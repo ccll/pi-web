@@ -13,6 +13,7 @@ import "./session-info.css";
 import "./git-graph.css";
 import "./context-panel.css";
 import "./browser-panel.css";
+import "./progress-panel.css";
 
 const notoSansMono = Noto_Sans_Mono({
   subsets: ["latin", "cyrillic"],

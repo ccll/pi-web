@@ -48,6 +48,7 @@ import { DirectoryPicker } from "./DirectoryPicker";
 import { ChatMinimap, useMessageRefs } from "./ChatMinimap";
 import { QuoteSelectionPopover } from "./QuoteSelectionPopover";
 import { ExtensionHeader, ExtensionStatusBar } from "./ExtensionStatusBar";
+import { ProgressPanel } from "./ProgressPanel";
 import { AnsiText } from "./AnsiText";
 import { TerminalExtraKeys, useTerminalExtraKeysVisible, useTerminalModifiers } from "./TerminalExtraKeys";
 import { CustomUiKeyInput } from "./CustomUiKeyInput";
@@ -377,7 +378,7 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
   }, [toolbarFeed, onToolbarFeed]);
 
   const {
-    loading, error, messages, activeToolResults, toolClocks, entryIds, messageKeys, liveUserEntryIds, historyCursor, hasEarlierMessages, earlierTurnCount, streamingStore,
+    loading, error, messages, progress, activeToolResults, toolClocks, entryIds, messageKeys, liveUserEntryIds, historyCursor, hasEarlierMessages, earlierTurnCount, streamingStore,
     agentRunning, bashRunning, pendingBash, modelNames, modelList, modelError, missingCwd, canForkMissingCwd, modelScopeWarnings, isModelScopeActive, allModelList, modelThinkingLevels, modelThinkingLevelMaps, toolPreset, thinkingLevel,
     retryInfo, contextUsage, forkingEntryId,
     isCompacting, compactError, compactResult, displayModel: displayModelValue, modelSwitching, sessionStats,
@@ -1429,13 +1430,19 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
             right: isMobile ? 0 : CHAT_MINIMAP_WIDTH,
             zIndex: 40,
             display: "flex",
-            // Toasts live in the top-right corner
-            justifyContent: "flex-end",
-            alignItems: "flex-start",
+            flexDirection: "column",
+            // The progress panel and toasts share the transcript's top-right corner.
+            alignItems: "flex-end",
+            gap: !panel && transcriptShown && progress ? 10 : 0,
             padding: `0 ${CHAT_COLUMN_PADDING}px`,
             pointerEvents: "none",
           }}
         >
+          {!panel && transcriptShown && progress && (
+            <div style={{ display: "flex", justifyContent: "flex-end", width: "100%", flex: "0 0 auto", minHeight: 0, pointerEvents: "none" }}>
+              <ProgressPanel progress={progress} />
+            </div>
+          )}
           <NoticeShelf notices={notices} floating onPauseChange={setNoticePaused} />
         </div>
         {extensionDialog && (
@@ -1977,7 +1984,9 @@ function NoticeShelf({ notices, floating = false, onPauseChange }: { notices: No
         // composer: a stack that does not fit scrolls there (#1780). The scroll
         // box clips, so its padding keeps the cards' shadows inside it.
         ...(floating ? {
-          maxHeight: "100%",
+          flex: "1 1 auto",
+          minHeight: 0,
+          alignSelf: "stretch",
           overflowY: "auto",
           overscrollBehavior: "contain",
           scrollbarWidth: "thin",

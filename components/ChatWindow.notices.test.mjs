@@ -37,12 +37,14 @@ test("keeps the floating notices above the composer, scrolling when they do not 
   const shelf = source.indexOf("<NoticeShelf notices={notices} floating");
   const composer = source.indexOf("{chatInputElement}");
   assert.ok(transcriptBox !== -1 && shelf > transcriptBox && shelf < composer);
-  const wrapper = source.slice(source.lastIndexOf("<div", shelf), shelf);
+  const dockStyle = source.lastIndexOf("position: \"absolute\"", shelf);
+  const wrapper = source.slice(source.lastIndexOf("<div", dockStyle), shelf);
   assert.match(wrapper, /position: "absolute",\s*top: 12,\s*bottom: 12,/);
 
-  // The floating shelf is capped to that box and scrolls; its cards keep their
-  // own height instead of being squeezed to the minimum.
+  // The floating shelf takes the dock's remaining height below the progress
+  // panel and scrolls; its cards keep their own height instead of being
+  // squeezed to the minimum.
   const shelfBody = source.slice(source.indexOf("function NoticeShelf("));
-  assert.match(shelfBody, /\.\.\.\(floating \? \{\s*maxHeight: "100%",\s*overflowY: "auto",/);
+  assert.match(shelfBody, /\.\.\.\(floating \? \{\s*flex: "1 1 auto",\s*minHeight: 0,\s*alignSelf: "stretch",\s*overflowY: "auto",/);
   assert.match(shelfBody, /className="notice-shelf-item"[\s\S]*?flexShrink: 0,/);
 });

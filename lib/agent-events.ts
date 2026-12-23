@@ -1,5 +1,6 @@
 import type { AgentSessionEvent } from "@earendil-works/pi-coding-agent";
 import type { TranscriptNotice } from "./transcript-notices";
+import type { ProgressState } from "./progress";
 import type { AgentMessage, ExtensionUiRequest } from "./types";
 
 // A session's events on both sides of its stream (`GET /api/agent/[id]/events`), as
@@ -115,6 +116,8 @@ export type PiWebAgentEvent =
   | { type: "extension_error"; extensionPath: string; event: string; error: string }
   /** The entry pi appended for the user message just delivered (#1746). */
   | { type: "user_message_entry"; entryId: string; timestamp: unknown }
+  /** The session's progress plan just changed through `update_progress`; null clears it. */
+  | { type: "progress_update"; progress: ProgressState | null }
   /** The output tail of a running `!` command. */
   | { type: "bash_output"; command: string; output: string }
   | { type: "editor_paste"; text: string }

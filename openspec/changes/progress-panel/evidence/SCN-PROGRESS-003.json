@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern \"invalid arguments fail before anything is persisted\" lib/progress-extension.test.mjs",
+  "tree": "022695f78abf7ba2523e9eeebc2157adc8793b23",
+  "mutation": "跳过 execute 的参数校验，非法任务仍会写入条目",
+  "red": "✖ invalid arguments fail before anything is persisted (3.00896ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1074.994679\n\n✖ failing tests:\n\ntest at lib/progress-extension.test.mjs:69:1\n✖ invalid arguments fail before anything is persisted (3.00896ms)\n  AssertionError [ERR_ASSERTION]: Missing expected rejection.\n      at async TestContext.<anonymous> (file:///home/cailei/proj/pi-web-fork-worktrees/feat-progress-panel/lib/progress-extension.test.mjs:71:3)\n      at async Test.run (node:internal/test_runner/test:1313:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: undefined,\n    expected: /title must not be empty/,\n    operator: 'rejects',\n    diff: 'simple'\n  }\n\n"
+}

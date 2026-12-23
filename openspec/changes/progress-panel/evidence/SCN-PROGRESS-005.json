@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern \"clearing the plan relays a null progress_update and get_state reports none\" lib/progress-extension.integration.test.mjs",
+  "tree": "022695f78abf7ba2523e9eeebc2157adc8793b23",
+  "mutation": "只在 progress 为真值时发 progress_update，清空通知被静默丢弃",
+  "red": "[pi-web] session_start dispatched to extensions for session 01a2a126-2698-77a9-9a59-296348a7a602\n✖ clearing the plan relays a null progress_update and get_state reports none (94.572326ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1667.958668\n\n✖ failing tests:\n\ntest at lib/progress-extension.integration.test.mjs:116:1\n✖ clearing the plan relays a null progress_update and get_state reports none (94.572326ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  1 !== 2\n  \n      at TestContext.<anonymous> (file:///home/cailei/proj/pi-web-fork-worktrees/feat-progress-panel/lib/progress-extension.integration.test.mjs:129:10)\n      at async Test.run (node:internal/test_runner/test:1313:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 1,\n    expected: 2,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n\n"
+}

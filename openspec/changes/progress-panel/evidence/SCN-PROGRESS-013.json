@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern \"an update_progress card shows its grouped plan instead of raw JSON\" components/MessageView.test.mjs",
+  "tree": "022695f78abf7ba2523e9eeebc2157adc8793b23",
+  "mutation": "工具卡不再识别 update_progress，退回通用 JSON 参数视图",
+  "red": "✖ an update_progress card shows its grouped plan instead of raw JSON (23.303192ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1393.160334\n\n✖ failing tests:\n\ntest at components/MessageView.test.mjs:307:1\n✖ an update_progress card shows its grouped plan instead of raw JSON (23.303192ms)\n  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n  \n    assert.ok(textOf(html).includes(\"1/3 · Draw the panel\"))\n  \n      at TestContext.<anonymous> (file:///home/cailei/proj/pi-web-fork-worktrees/feat-progress-panel/components/MessageView.test.mjs:325:12)\n      at Test.runInAsyncScope (node:async_hooks:227:14)\n      at Test.run (node:internal/test_runner/test:1306:25)\n      at Test.start (node:internal/test_runner/test:1177:17)\n      at startSubtestAfterBootstrap (node:internal/test_runner/harness:385:17) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: false,\n    expected: true,\n    operator: '==',\n    diff: 'simple'\n  }\n\n"
+}

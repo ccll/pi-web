@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { resolveSessionPath, openSessionManager, buildSessionContext } from "@/lib/session-reader";
 import { getLiveRpcSession } from "@/lib/rpc-manager";
 import { attachTranscriptNotices, readSessionTranscriptNotices } from "@/lib/transcript-notices-server";
+import { readSessionProgress } from "@/lib/progress";
+import { readSideRelation, sideOwnEntries } from "@/lib/side-session";
 
 export async function GET(
   req: Request,
@@ -38,13 +40,17 @@ export async function GET(
       leafId: branchLeafId,
       models: liveRpc?.inner.modelRuntime,
     });
-    const context = attachTranscriptNotices(buildSessionContext(entries, before ?? branchLeafId, {
-      deferThinking,
-      deferToolResultImages,
-      tail,
-      excludeLeaf: Boolean(before),
-      sessionId: id,
-    }), transcriptNotices);
+    const side = readSideRelation(entries) !== null;
+    const context = {
+      ...attachTranscriptNotices(buildSessionContext(entries, before ?? branchLeafId, {
+        deferThinking,
+        deferToolResultImages,
+        tail,
+        excludeLeaf: Boolean(before),
+        sessionId: id,
+      }), transcriptNotices),
+      progress: readSessionProgress(side ? sideOwnEntries(entries) : entries, branchLeafId),
+    };
 
     return NextResponse.json({ context, tail, before: before ?? null, leafId: branchLeafId });
   } catch (error) {

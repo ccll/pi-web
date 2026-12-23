@@ -20,6 +20,7 @@ import { readSideRelation, sideOwnEntries } from "@/lib/side-session";
 import { readSessionToolSelection } from "@/lib/session-tool-selection";
 import { deleteSessions } from "@/lib/session-delete";
 import { attachTranscriptNotices, readSessionTranscriptNotices } from "@/lib/transcript-notices-server";
+import { readSessionProgress } from "@/lib/progress";
 
 export async function GET(
   req: Request,
@@ -54,6 +55,9 @@ export async function GET(
     const filePath = liveRpc?.sessionFile || sm.getSessionFile() || resolvedPath || "";
     const entries = sm.getEntries();
     const leafId = sm.getLeafId();
+    const header = sm.getHeader();
+    const subagent = header ? readSubagentRun(entries, header.id, filePath) : null;
+    const side = !subagent && header ? readSideRelation(entries) : null;
     const summaryTree = searchParams.get("tree") === "summary";
     const tree = summaryTree
       ? toSummaryTree(projectTreeForResponse(sm.getTree()))
@@ -70,12 +74,15 @@ export async function GET(
       leafId: leafId,
       models: liveRpc?.inner.modelRuntime,
     });
-    const context = attachTranscriptNotices(buildSessionContext(entries, leafId, {
-      deferThinking,
-      deferToolResultImages,
-      tail,
-      sessionId: id, // local: lazy URLs for historical tool-result images
-    }), transcriptNotices);
+    const context = {
+      ...attachTranscriptNotices(buildSessionContext(entries, leafId, {
+        deferThinking,
+        deferToolResultImages,
+        tail,
+        sessionId: id, // local: lazy URLs for historical tool-result images
+      }), transcriptNotices),
+      progress: readSessionProgress(side ? sideOwnEntries(entries) : entries, leafId),
+    };
     perf?.span("context");
     const ownEntries = sideOwnEntries(entries);
     const totalActiveMs = computeSessionTotalActiveMs(ownEntries);
@@ -100,16 +107,11 @@ export async function GET(
     const firstUserEntry = entries.find((entry) => entry.type === "message" && entry.message.role === "user");
     const firstUserMessage = firstUserEntry?.type === "message" ? firstUserEntry.message : undefined;
 
-    const header = sm.getHeader();
     let modified = header?.timestamp ?? new Date().toISOString();
     try { modified = statSync(filePath).mtime.toISOString(); } catch { /* use header timestamp */ }
     const parentSessionId = header?.parentSession
       ? await resolveSessionIdByPath(header.parentSession)
       : undefined;
-    const subagent = header
-      ? readSubagentRun(entries, header.id, filePath)
-      : null;
-    const side = !subagent && header ? readSideRelation(entries) : null;
     const toolNames = readSubagentSessionResources(entries)?.tools
       ?? readSessionToolSelection(entries);
     const info = header ? (await attachSessionProjectInfo([{

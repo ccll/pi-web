@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern \"registers update_progress with plan guidance for the model\" lib/progress-extension.test.mjs",
+  "tree": "022695f78abf7ba2523e9eeebc2157adc8793b23",
+  "mutation": "清空 update_progress 的 promptSnippet，模型不再从工具片段看到进度面板指引",
+  "red": "✖ registers update_progress with plan guidance for the model (2.402588ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1080.689432\n\n✖ failing tests:\n\ntest at lib/progress-extension.test.mjs:27:1\n✖ registers update_progress with plan guidance for the model (2.402588ms)\n  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /progress panel/i. Input:\n  \n  ''\n  \n      at TestContext.<anonymous> (file:///home/cailei/proj/pi-web-fork-worktrees/feat-progress-panel/lib/progress-extension.test.mjs:32:10)\n      at async Test.run (node:internal/test_runner/test:1313:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: '',\n    expected: /progress panel/i,\n    operator: 'match',\n    diff: 'simple'\n  }\n\n"
+}
