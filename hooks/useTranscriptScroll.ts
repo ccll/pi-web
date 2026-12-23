@@ -6,6 +6,7 @@ import {
   CHAT_SCROLL_TAIL_TOLERANCE,
   getLiveFollowAttached,
 } from "@/lib/chat-lazy-load";
+import { animateScrollTo, type ScrollAnimation } from "@/lib/scroll-animation";
 import {
   getTranscriptNavState,
   type TranscriptNavState,
@@ -86,6 +87,7 @@ export function useTranscriptScroll({
   const isNearBottomRef = useRef(true);
   const previousScrollTopRef = useRef(0);
   const liveFollowFrameRef = useRef<number | null>(null);
+  const scrollAnimationRef = useRef<ScrollAnimation | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
   const updateNavState = useCallback((next: TranscriptNavState) => {
@@ -119,6 +121,20 @@ export function useTranscriptScroll({
     }
   }, []);
 
+  const cancelScrollAnimation = useCallback(() => {
+    scrollAnimationRef.current?.cancel();
+    scrollAnimationRef.current = null;
+  }, []);
+
+  const scrollTo = useCallback((container: HTMLDivElement, top: number, behavior: ScrollBehavior) => {
+    cancelScrollAnimation();
+    if (behavior === "smooth") {
+      scrollAnimationRef.current = animateScrollTo(container, top);
+      return;
+    }
+    container.scrollTo({ top, behavior });
+  }, [cancelScrollAnimation]);
+
   const scrollToBottom = useCallback((behavior: ScrollBehavior = "smooth") => {
     const container = scrollContainerRef.current;
     if (!container) return;
@@ -126,17 +142,18 @@ export function useTranscriptScroll({
     // into view: that propagates to every scrollable ancestor, and on mobile
     // the keyboard-shifted document layer visibly jumps the whole app while
     // streaming content follows the tail.
-    container.scrollTo({ top: container.scrollHeight, behavior });
+    scrollTo(container, container.scrollHeight, behavior);
     previousScrollTopRef.current = container.scrollTop;
-  }, []);
+  }, [scrollTo]);
 
   const detachLiveFollow = useCallback(() => {
     cancelLiveFollow();
+    cancelScrollAnimation();
     pendingScrollToUserRef.current = false;
     isNearBottomRef.current = false;
     clearPromptAnchorSpacerRef.current?.();
     setPromptAnchorActive(false);
-  }, [cancelLiveFollow]);
+  }, [cancelLiveFollow, cancelScrollAnimation]);
 
   const scrollToTop = useCallback(() => {
     const container = scrollContainerRef.current;
@@ -144,9 +161,9 @@ export function useTranscriptScroll({
     const previousTop = container.scrollTop;
     detachLiveFollow();
     previousScrollTopRef.current = previousTop;
-    container.scrollTo({ top: 0, behavior: "smooth" });
+    scrollTo(container, 0, "smooth");
     refreshNavState();
-  }, [detachLiveFollow, refreshNavState]);
+  }, [detachLiveFollow, refreshNavState, scrollTo]);
 
   const scrollToLatest = useCallback(() => {
     // The reader asked for the tail, so the live follow attaches now, as if they had scrolled
@@ -190,9 +207,9 @@ export function useTranscriptScroll({
       + container.scrollTop
       - viewportOffset;
     previousScrollTopRef.current = previousTop;
-    container.scrollTo({ top: targetTop, behavior });
+    scrollTo(container, targetTop, behavior);
     refreshNavState();
-  }, [cancelLiveFollow, refreshNavState]);
+  }, [cancelLiveFollow, refreshNavState, scrollTo]);
 
   const scrollUserMsgToTop = useCallback(() => {
     const container = scrollContainerRef.current;
@@ -203,10 +220,11 @@ export function useTranscriptScroll({
     const targetTop = Math.min(Math.max(0, elAbsTop - 16), maxScrollTop);
 
     cancelLiveFollow();
+    cancelScrollAnimation();
     isNearBottomRef.current = true;
     previousScrollTopRef.current = targetTop;
     container.scrollTo({ top: targetTop, behavior: "auto" });
-  }, [cancelLiveFollow]);
+  }, [cancelLiveFollow, cancelScrollAnimation]);
 
   const handleScrollPositionChange = useCallback(() => {
     const container = scrollContainerRef.current;
@@ -275,8 +293,11 @@ export function useTranscriptScroll({
     refreshNavState();
   }, [messageCount, agentRunning, agentRunningRef, refreshNavState, scrollToBottom, scrollUserMsgToTop]);
 
-  // A follow still waiting for its frame when the chat closes.
-  useEffect(() => cancelLiveFollow, [cancelLiveFollow]);
+  // A follow still waiting for its frame, or a scroll animation still running, when the chat closes.
+  useEffect(() => () => {
+    cancelLiveFollow();
+    cancelScrollAnimation();
+  }, [cancelLiveFollow, cancelScrollAnimation]);
 
   return {
     scrollContainerRef,

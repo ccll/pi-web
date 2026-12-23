@@ -10,6 +10,7 @@ const shimPath = fileURLToPath(new URL("./__fixtures__/react-hook-shim.mjs", imp
 const jiti = createJiti(import.meta.url, { tsconfigPaths: true, alias: { react: shimPath } });
 const { renderHook } = await import(pathToFileURL(shimPath).href);
 const { useTranscriptScroll } = await jiti.import("./useTranscriptScroll.ts");
+const { FAST_SCROLL_DURATION_MS } = await jiti.import("../lib/scroll-animation.ts");
 
 function fakeContainer({ scrollHeight = 5000, clientHeight = 800 } = {}) {
   const listeners = new Set();
@@ -27,6 +28,7 @@ function fakeContainer({ scrollHeight = 5000, clientHeight = 800 } = {}) {
     },
     addEventListener(type, listener) { if (type === "scroll") listeners.add(listener); },
     removeEventListener(type, listener) { if (type === "scroll") listeners.delete(listener); },
+    emitScroll() { for (const listener of listeners) listener(); },
     userScrollTo(top) { container.scrollTop = top; for (const listener of listeners) listener(); },
   };
   return container;
@@ -39,9 +41,16 @@ function setup(t, {
   hasEarlierMessages = false,
   clearPromptAnchorSpacer = () => {},
 } = {}) {
-  const frames = [];
-  globalThis.requestAnimationFrame = (callback) => frames.push(callback);
-  globalThis.cancelAnimationFrame = (id) => { frames[id - 1] = null; };
+  const clock = { now: 0 };
+  t.mock.method(performance, "now", () => clock.now);
+  let nextFrameId = 0;
+  const frames = new Map();
+  globalThis.requestAnimationFrame = (callback) => {
+    const id = ++nextFrameId;
+    frames.set(id, callback);
+    return id;
+  };
+  globalThis.cancelAnimationFrame = (id) => { frames.delete(id); };
   t.after(() => { delete globalThis.requestAnimationFrame; delete globalThis.cancelAnimationFrame; });
   const agentRunningRef = { current: false };
   const props = {
@@ -58,8 +67,14 @@ function setup(t, {
   const container = fakeContainer(containerOptions);
   hook.result.scrollContainerRef.current = container;
   const render = (next) => { Object.assign(props, next); hook.rerender({ ...props }); };
-  const runFrames = () => { for (const frame of frames.splice(0)) frame?.(); };
-  return { hook, container, render, runFrames, agentRunningRef, anchors };
+  const runFrames = (timestamp = clock.now) => {
+    clock.now = timestamp;
+    const due = [...frames.values()];
+    frames.clear();
+    for (const callback of due) callback(timestamp);
+  };
+  const pendingFrames = () => frames.size;
+  return { hook, container, render, runFrames, pendingFrames, agentRunningRef, anchors };
 }
 
 test("the first messages open at the newest one, unless a saved position is restored", (t) => {
@@ -125,11 +140,13 @@ test("\"scroll to latest\" mid-run follows the reply, though it grew while the s
   container.calls.length = 0;
 
   hook.result.scrollToLatest();
-  assert.deepEqual(container.calls, [{ top: 5000, behavior: "smooth" }]);
-  // The smooth scroll's steps arrive as scroll events, while the reply grows by more than
-  // the reattach tolerance: it ends where the bottom was, short of the new one.
+  // The reply grows while the jump runs: it ends at the bottom the jump aimed for,
+  // short of the new one, and the attached follow reaches the new bottom.
+  runFrames(FAST_SCROLL_DURATION_MS / 2);
   container.scrollHeight = 6200;
-  for (const top of [2500, 3700, 4200]) container.userScrollTo(top);
+  runFrames(FAST_SCROLL_DURATION_MS);
+  assert.equal(container.scrollTop, 4200);
+  container.emitScroll();
   hook.flush();
   container.calls.length = 0;
 
@@ -247,7 +264,7 @@ test("detaching the live follow clears the prompt anchor without scrolling", (t)
 test("jump-to-top clears the prompt spacer before a shrink clamp lands at the tail", (t) => {
   let clears = 0;
   let clamped = false;
-  const { hook, container, render, agentRunningRef } = setup(t, {
+  const { hook, container, render, runFrames, agentRunningRef } = setup(t, {
     containerOptions: { scrollHeight: 1100, clientHeight: 600 },
     clearPromptAnchorSpacer: () => {
       clears += 1;
@@ -265,20 +282,22 @@ test("jump-to-top clears the prompt spacer before a shrink clamp lands at the ta
 
   hook.result.scrollToTop();
   assert.equal(clears, 1);
-  assert.deepEqual(container.calls, [{ top: 0, behavior: "smooth" }]);
+  assert.deepEqual(container.calls, []);
 
   // The spacer's removal shrinks the transcript and clamps scrollTop from 500 to 400:
   // geometrically the tail, but still upward movement, so live follow stays detached.
   container.userScrollTo(400);
   hook.flush();
-  assert.deepEqual(container.calls, [{ top: 0, behavior: "smooth" }]);
+  assert.deepEqual(container.calls, []);
+  runFrames(FAST_SCROLL_DURATION_MS);
+  assert.equal(container.scrollTop, 0);
 });
 
 test("scrollToMessage clears the prompt spacer before measuring and a shrink clamp keeps follow detached", (t) => {
   let clears = 0;
   let spacerCleared = false;
   let clamped = false;
-  const { hook, container, render, agentRunningRef } = setup(t, {
+  const { hook, container, render, runFrames, agentRunningRef } = setup(t, {
     containerOptions: { scrollHeight: 1100, clientHeight: 600 },
     clearPromptAnchorSpacer: () => {
       clears += 1;
@@ -302,11 +321,13 @@ test("scrollToMessage clears the prompt spacer before measuring and a shrink cla
   };
   hook.result.scrollToMessage(element, 16, "smooth");
   assert.equal(clears, 1);
-  assert.deepEqual(container.calls, [{ top: 0, behavior: "smooth" }]);
+  assert.deepEqual(container.calls, []);
 
   container.userScrollTo(400);
   hook.flush();
-  assert.deepEqual(container.calls, [{ top: 0, behavior: "smooth" }]);
+  assert.deepEqual(container.calls, []);
+  runFrames(FAST_SCROLL_DURATION_MS);
+  assert.equal(container.scrollTop, 0);
 });
 
 test("jumping to the top detaches the live follow while a run is active", (t) => {
@@ -318,9 +339,10 @@ test("jumping to the top detaches the live follow while a run is active", (t) =>
 
   hook.result.followLiveOutput();
   hook.result.scrollToTop();
-  assert.deepEqual(container.calls, [{ top: 0, behavior: "smooth" }]);
-  runFrames();
-  assert.deepEqual(container.calls, [{ top: 0, behavior: "smooth" }]);
+  assert.deepEqual(container.calls, []);
+  runFrames(FAST_SCROLL_DURATION_MS);
+  assert.equal(container.scrollTop, 0);
+  assert.deepEqual(container.calls, []);
 
   container.calls.length = 0;
   container.scrollHeight = 6000;
@@ -332,3 +354,82 @@ test("jumping to the top detaches the live follow while a run is active", (t) =>
   hook.flush();
   assert.equal(hook.result.navState.atTop, true);
 });
+
+test("navigation jumps run a short fixed animation instead of the browser's smooth scroll", (t) => {
+  const { hook, container, render, runFrames, pendingFrames } = setup(t);
+  render({ loading: false, messageCount: 20 });
+  container.userScrollTo(1000);
+  hook.flush();
+
+  hook.result.scrollToTop();
+  runFrames(FAST_SCROLL_DURATION_MS / 2);
+  assert.ok(container.scrollTop > 0 && container.scrollTop < 1000, "halfway, on the way up");
+  assert.equal(pendingFrames(), 1);
+  runFrames(FAST_SCROLL_DURATION_MS);
+  assert.equal(container.scrollTop, 0);
+  assert.equal(pendingFrames(), 0);
+  assert.deepEqual(container.calls.filter((call) => call.behavior === "smooth"), []);
+});
+
+test("a smooth message jump animates to the message anchor", (t) => {
+  const { hook, container, render, runFrames } = setup(t);
+  render({ loading: false, messageCount: 20 });
+  container.userScrollTo(4000);
+  hook.flush();
+
+  const element = { getBoundingClientRect: () => ({ top: -2000 }) };
+  hook.result.scrollToMessage(element, 16, "smooth");
+  assert.equal(container.scrollTop, 4000);
+  runFrames(FAST_SCROLL_DURATION_MS / 2);
+  assert.ok(container.scrollTop > 1984 && container.scrollTop < 4000);
+  runFrames(FAST_SCROLL_DURATION_MS);
+  assert.equal(container.scrollTop, 1984);
+});
+
+test("streamed output during a jump cancels it and follows the new tail", (t) => {
+  const { hook, container, render, runFrames, agentRunningRef } = setup(t);
+  render({ loading: false, messageCount: 20 });
+  agentRunningRef.current = true;
+  render({ agentRunning: true });
+  container.userScrollTo(1000);
+  hook.flush();
+  container.calls.length = 0;
+
+  hook.result.scrollToLatest();
+  runFrames(FAST_SCROLL_DURATION_MS / 2);
+  container.scrollHeight = 6200;
+  hook.result.followLiveOutput();
+  runFrames(FAST_SCROLL_DURATION_MS / 2);
+  assert.deepEqual(container.calls, [{ top: 6200, behavior: "auto" }]);
+  assert.equal(container.scrollTop, 5400);
+  runFrames(FAST_SCROLL_DURATION_MS);
+  assert.equal(container.scrollTop, 5400, "the cancelled jump no longer moves the transcript");
+});
+
+test("a manual scroll cancels a running jump", (t) => {
+  const { hook, container, render, runFrames, pendingFrames } = setup(t);
+  render({ loading: false, messageCount: 20 });
+  hook.result.scrollToTop();
+  runFrames(FAST_SCROLL_DURATION_MS / 2);
+  assert.ok(container.scrollTop > 0);
+
+  container.userScrollTo(3000);
+  hook.flush();
+  runFrames(FAST_SCROLL_DURATION_MS);
+  assert.equal(container.scrollTop, 3000);
+  assert.equal(pendingFrames(), 0);
+});
+
+test("reduced motion jumps at once", (t) => {
+  globalThis.window = { matchMedia: (query) => ({ matches: query === "(prefers-reduced-motion: reduce)" }) };
+  t.after(() => { delete globalThis.window; });
+  const { hook, container, render, pendingFrames } = setup(t);
+  render({ loading: false, messageCount: 20 });
+  container.userScrollTo(1000);
+  hook.flush();
+
+  hook.result.scrollToLatest();
+  assert.equal(container.scrollTop, 4200);
+  assert.equal(pendingFrames(), 0);
+});
+
