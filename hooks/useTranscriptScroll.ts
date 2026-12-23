@@ -33,6 +33,10 @@ export interface UseTranscriptScrollOptions {
   deferInitialScroll: boolean;
   /** The user-message anchors, measured by ChatWindow in scroll-container content coordinates. */
   getUserMessageAnchors: () => readonly UserMessageAnchor[];
+  /** Whether older history exists on the server. */
+  hasEarlierMessages?: boolean;
+  /** Empties the prompt-anchor spacer before a jump measures or scrolls the transcript. */
+  clearPromptAnchorSpacer?: () => void;
 }
 
 export interface TranscriptScroll {
@@ -65,11 +69,17 @@ export function useTranscriptScroll({
   agentRunningRef,
   deferInitialScroll,
   getUserMessageAnchors,
+  hasEarlierMessages = false,
+  clearPromptAnchorSpacer,
 }: UseTranscriptScrollOptions): TranscriptScroll {
   const [promptAnchorActive, setPromptAnchorActive] = useState(false);
   const [navState, setNavState] = useState<TranscriptNavState>(() => getTranscriptNavState(0, 0, 0));
   const getUserMessageAnchorsRef = useRef(getUserMessageAnchors);
   getUserMessageAnchorsRef.current = getUserMessageAnchors;
+  const hasEarlierMessagesRef = useRef(hasEarlierMessages);
+  hasEarlierMessagesRef.current = hasEarlierMessages;
+  const clearPromptAnchorSpacerRef = useRef(clearPromptAnchorSpacer);
+  clearPromptAnchorSpacerRef.current = clearPromptAnchorSpacer;
   const initialScrollDoneRef = useRef(deferInitialScroll);
   const lastUserMsgRef = useRef<HTMLDivElement | null>(null);
   const pendingScrollToUserRef = useRef(false);
@@ -98,6 +108,7 @@ export function useTranscriptScroll({
       container.clientHeight,
       container.scrollHeight,
       getUserMessageAnchorsRef.current(),
+      hasEarlierMessagesRef.current,
     ));
   }, [updateNavState]);
 
@@ -123,14 +134,16 @@ export function useTranscriptScroll({
     cancelLiveFollow();
     pendingScrollToUserRef.current = false;
     isNearBottomRef.current = false;
+    clearPromptAnchorSpacerRef.current?.();
     setPromptAnchorActive(false);
   }, [cancelLiveFollow]);
 
   const scrollToTop = useCallback(() => {
     const container = scrollContainerRef.current;
     if (!container) return;
+    const previousTop = container.scrollTop;
     detachLiveFollow();
-    previousScrollTopRef.current = container.scrollTop;
+    previousScrollTopRef.current = previousTop;
     container.scrollTo({ top: 0, behavior: "smooth" });
     refreshNavState();
   }, [detachLiveFollow, refreshNavState]);
@@ -165,19 +178,19 @@ export function useTranscriptScroll({
   const scrollToMessage = useCallback((element: HTMLElement, viewportOffset = 16, behavior: ScrollBehavior = "instant") => {
     const container = scrollContainerRef.current;
     if (!container) return;
+    const previousTop = container.scrollTop;
     cancelLiveFollow();
     initialScrollDoneRef.current = true;
     pendingScrollToUserRef.current = false;
     isNearBottomRef.current = false;
+    clearPromptAnchorSpacerRef.current?.();
     setPromptAnchorActive(false);
-    container.scrollTo({
-      top: element.getBoundingClientRect().top
-        - container.getBoundingClientRect().top
-        + container.scrollTop
-        - viewportOffset,
-      behavior,
-    });
-    previousScrollTopRef.current = container.scrollTop;
+    const targetTop = element.getBoundingClientRect().top
+      - container.getBoundingClientRect().top
+      + container.scrollTop
+      - viewportOffset;
+    previousScrollTopRef.current = previousTop;
+    container.scrollTo({ top: targetTop, behavior });
     refreshNavState();
   }, [cancelLiveFollow, refreshNavState]);
 
@@ -218,6 +231,7 @@ export function useTranscriptScroll({
         clientHeight,
         scrollHeight,
         getUserMessageAnchorsRef.current(),
+        hasEarlierMessagesRef.current,
       ));
       if (!wasAttached && isAttached && isAgentRunning) {
         scrollToBottom("auto");
@@ -240,6 +254,10 @@ export function useTranscriptScroll({
   useEffect(() => {
     if (!agentRunning) setPromptAnchorActive(false);
   }, [agentRunning]);
+
+  useLayoutEffect(() => {
+    refreshNavState();
+  }, [hasEarlierMessages, refreshNavState]);
 
   useLayoutEffect(() => {
     if (messageCount > 0) {

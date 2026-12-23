@@ -56,6 +56,7 @@ export function getTranscriptNavState(
   clientHeight: number,
   scrollHeight: number,
   anchors: readonly UserMessageAnchor[] = [],
+  hasEarlierMessages = false,
 ): TranscriptNavState {
   const visible = scrollHeight > clientHeight + 1;
   const atTop = !visible || scrollTop <= 8;
@@ -64,7 +65,10 @@ export function getTranscriptNavState(
     visible,
     atTop,
     atBottom,
-    canPreviousUser: !atTop && findUserMessageStepTarget(anchors, scrollTop, "previous") !== null,
+    canPreviousUser: visible && (
+      hasEarlierMessages
+      || (!atTop && findUserMessageStepTarget(anchors, scrollTop, "previous") !== null)
+    ),
     canNextUser: !atBottom,
   };
 }

@@ -954,6 +954,46 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     }
   }, [applyContextPages]);
 
+  // Pages older history at the route's default size until a page holds a user message,
+  // applying every fetched page oldest-first in one update.
+  const loadPreviousContext = useCallback(async (
+    sid: string,
+    leafId: string | null,
+    before: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<{ oldestEntryId: string | null; hasMore: boolean; previousMessageIndex: number } | undefined> => {
+    if (!before) return;
+    try {
+      const pages: SessionData["context"][] = [];
+      let cursor: string | null = before;
+      let hasMore = true;
+      while (hasMore && cursor) {
+        const context = await fetchContextPage(sid, leafId, cursor, { signal: options?.signal });
+        if (sessionIdRef.current !== sid || options?.signal?.aborted || !sessionHookMountedRef.current) return;
+        pages.push(context);
+        const nextCursor = context.oldestEntryId;
+        if (!nextCursor || nextCursor === cursor) {
+          hasMore = false;
+          break;
+        }
+        hasMore = context.hasMore;
+        if (context.messages.some((message) => message.role === "user")) break;
+        cursor = nextCursor;
+      }
+      const oldestPage = pages[pages.length - 1];
+      const addedMessages = pages.slice().reverse().flatMap((page) => page.messages);
+      let previousMessageIndex = -1;
+      for (let index = 0; index < addedMessages.length; index += 1) {
+        if (addedMessages[index].role === "user") previousMessageIndex = index;
+      }
+      applyContextPages(sid, pages, true, hasMore);
+      return { oldestEntryId: oldestPage.oldestEntryId, hasMore, previousMessageIndex };
+    } catch (e) {
+      if (!options?.signal?.aborted) console.error("Failed to load previous context:", e);
+      return undefined;
+    }
+  }, [applyContextPages]);
+
   const loadTools = useCallback(async (sid: string) => {
     try {
       const tools = await sendAgentCommand<ToolEntry[]>(sid, { type: "get_tools" });
@@ -2766,7 +2806,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     cancelEdit: editEntryId ? cancelEdit : undefined,
     addNotice,
     setNoticePaused,
-    handleToolPresetChange, handleThinkingLevelChange, handleSetDefaultModel, handleSetDefaultThinkingLevel, loadTools, loadSlashCommands, requestArgumentCompletions, loadAllModels, setActiveLeafId, setData, setMessages, loadContext, loadAllContext,
+    handleToolPresetChange, handleThinkingLevelChange, handleSetDefaultModel, handleSetDefaultThinkingLevel, loadTools, loadSlashCommands, requestArgumentCompletions, loadAllModels, setActiveLeafId, setData, setMessages, loadContext, loadAllContext, loadPreviousContext,
     dispatch, setAgentRunning, setForkingEntryId,
     bashRunning, pendingBash,
     // Subscriptions

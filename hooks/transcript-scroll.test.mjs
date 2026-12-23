@@ -32,7 +32,13 @@ function fakeContainer({ scrollHeight = 5000, clientHeight = 800 } = {}) {
   return container;
 }
 
-function setup(t, { deferInitialScroll = false, containerOptions = {}, anchors = [] } = {}) {
+function setup(t, {
+  deferInitialScroll = false,
+  containerOptions = {},
+  anchors = [],
+  hasEarlierMessages = false,
+  clearPromptAnchorSpacer = () => {},
+} = {}) {
   const frames = [];
   globalThis.requestAnimationFrame = (callback) => frames.push(callback);
   globalThis.cancelAnimationFrame = (id) => { frames[id - 1] = null; };
@@ -45,6 +51,8 @@ function setup(t, { deferInitialScroll = false, containerOptions = {}, anchors =
     agentRunningRef,
     deferInitialScroll,
     getUserMessageAnchors: () => anchors,
+    hasEarlierMessages,
+    clearPromptAnchorSpacer,
   };
   const hook = renderHook(useTranscriptScroll, props);
   const container = fakeContainer(containerOptions);
@@ -180,6 +188,24 @@ test("the navigation stays visible at the bottom and tracks scroll position and 
   });
 });
 
+test("earlier history keeps previous navigation available at the loaded top", (t) => {
+  const anchors = [{ messageIndex: 0, top: 16 }];
+  const { hook, container, render } = setup(t, {
+    containerOptions: { scrollHeight: 1100, clientHeight: 600 },
+    anchors,
+    hasEarlierMessages: true,
+  });
+  render({ loading: false, messageCount: 20 });
+  container.userScrollTo(0);
+  hook.flush();
+  assert.equal(hook.result.navState.atTop, true);
+  assert.equal(hook.result.navState.canPreviousUser, true);
+
+  render({ hasEarlierMessages: false });
+  assert.equal(hook.result.navState.atTop, true);
+  assert.equal(hook.result.navState.canPreviousUser, false);
+});
+
 test("the navigation hides when the transcript does not scroll", (t) => {
   const { hook, render } = setup(t, { containerOptions: { scrollHeight: 800, clientHeight: 800 } });
   render({ loading: false, messageCount: 20 });
@@ -216,6 +242,71 @@ test("detaching the live follow clears the prompt anchor without scrolling", (t)
   hook.result.followLiveOutput();
   runFrames();
   assert.deepEqual(container.calls, []);
+});
+
+test("jump-to-top clears the prompt spacer before a shrink clamp lands at the tail", (t) => {
+  let clears = 0;
+  let clamped = false;
+  const { hook, container, render, agentRunningRef } = setup(t, {
+    containerOptions: { scrollHeight: 1100, clientHeight: 600 },
+    clearPromptAnchorSpacer: () => {
+      clears += 1;
+      if (clamped) return;
+      clamped = true;
+      container.scrollHeight = 1000;
+      container.scrollTop = 400;
+    },
+  });
+  render({ loading: false, messageCount: 20 });
+  agentRunningRef.current = true;
+  render({ agentRunning: true });
+  assert.equal(container.scrollTop, 500);
+  container.calls.length = 0;
+
+  hook.result.scrollToTop();
+  assert.equal(clears, 1);
+  assert.deepEqual(container.calls, [{ top: 0, behavior: "smooth" }]);
+
+  // The spacer's removal shrinks the transcript and clamps scrollTop from 500 to 400:
+  // geometrically the tail, but still upward movement, so live follow stays detached.
+  container.userScrollTo(400);
+  hook.flush();
+  assert.deepEqual(container.calls, [{ top: 0, behavior: "smooth" }]);
+});
+
+test("scrollToMessage clears the prompt spacer before measuring and a shrink clamp keeps follow detached", (t) => {
+  let clears = 0;
+  let spacerCleared = false;
+  let clamped = false;
+  const { hook, container, render, agentRunningRef } = setup(t, {
+    containerOptions: { scrollHeight: 1100, clientHeight: 600 },
+    clearPromptAnchorSpacer: () => {
+      clears += 1;
+      spacerCleared = true;
+      if (clamped) return;
+      clamped = true;
+      container.scrollHeight = 1000;
+      container.scrollTop = 400;
+    },
+  });
+  render({ loading: false, messageCount: 20 });
+  agentRunningRef.current = true;
+  render({ agentRunning: true });
+  container.calls.length = 0;
+
+  const element = {
+    getBoundingClientRect: () => {
+      assert.equal(spacerCleared, true);
+      return { top: -384 };
+    },
+  };
+  hook.result.scrollToMessage(element, 16, "smooth");
+  assert.equal(clears, 1);
+  assert.deepEqual(container.calls, [{ top: 0, behavior: "smooth" }]);
+
+  container.userScrollTo(400);
+  hook.flush();
+  assert.deepEqual(container.calls, [{ top: 0, behavior: "smooth" }]);
 });
 
 test("jumping to the top detaches the live follow while a run is active", (t) => {
