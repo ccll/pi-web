@@ -8,7 +8,7 @@
 
 ### Requirement: 进度工具
 
-pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `update_progress`，SHALL 在 description 与 prompt guidelines 中指导模型在多步任务开始时及每次步骤切换时按计划顺序发送完整任务表（并允许并行标记多个 `in_progress`），并且 SHALL 在写入会话条目前校验参数（任务标题非空且不超过 200 字符、状态为三态之一、任务最多 40 项）。
+pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `update_progress`，SHALL 在 description 与 prompt guidelines 中给出可判定的触发条件（3+ 个不同工具动作或预计数分钟）与跳过条件（一问一答、单次小改、纯聊天），要求动手前先按计划顺序发送完整任务表并把当前任务标为 `in_progress`、允许只列已知步骤后再修订、完成即标记且禁止批量补标（并允许并行标记多个 `in_progress`），并且 SHALL 在写入会话条目前校验参数（任务标题非空且不超过 200 字符、状态为三态之一、任务最多 40 项）。
 
 #### Scenario: SCN-PROGRESS-001 update_progress registers its model guidance
 - **WHEN** 扩展加载并注册工具
@@ -24,6 +24,35 @@ pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `
 - **WHEN** 调用 `update_progress` 时任务标题为空或状态非法
 - **THEN** 工具抛出错误且不追加任何会话条目
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "invalid arguments fail before anything is persisted" lib/progress-extension.test.mjs`
+
+#### Scenario: SCN-PROGRESS-018 guidance states concrete triggers, skip rules and immediate completion
+- **WHEN** 扩展加载并注册工具
+- **THEN** guidelines 要求 3+ 个不同工具动作或预计数分钟的任务在第一次工具调用前建表并将当前任务标为 `in_progress`，跳过一问一答/单次小改/纯聊天，允许先列已知步骤再修订，完成即标记且禁止批量补标，并保留完整列表与并行规则
+- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "guidance states concrete triggers, skip rules and immediate completion" lib/progress-extension.test.mjs`
+
+### Requirement: 进度提醒与压缩恢复
+
+普通会话的进度扩展 SHALL 在工作进行中提醒模型建立或更新进度表：一轮内连续 8 次非 `update_progress` 的顶层工具调用后，SHALL 在下一次工具结果末尾追加一条 `<progress-reminder>`；没有进度表时提示若工作仍需 3+ 动作或数分钟就先建表并标当前任务 `in_progress`，有未完成进度表时 SHALL 回显当前完整任务表（含已完成任务）并要求发送完整列表；成功的 `update_progress` 调用与新一轮 run 开始 SHALL 重置计数；全部任务已完成时不提醒；嵌套工具调用不计数；追加提醒 SHALL 保留原工具结果的 `structuredContent`。会话压缩成功后，扩展 SHALL 在压缩后的下一次模型请求里注入一次当前完整任务表（用户角色消息，不写入持久 transcript），压缩失败 SHALL 清除该标记；以 `reminders: false` 加载时 SHALL 不追加或注入任何提醒。
+
+#### Scenario: SCN-PROGRESS-019 a long run without a plan gets a reminder in the next tool result
+- **WHEN** 普通会话一轮内模型连续执行 7 次 ping 工具调用后再执行第 8 次，且还没有进度表
+- **THEN** 前 7 个工具结果不含提醒，第 8 个结果末尾追加一条提醒，要求若工作仍需 3+ 动作或数分钟就立即调用 `update_progress`、标当前任务 `in_progress`，并说明可忽略琐碎收尾工作；下一次模型请求能看到该提醒
+- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "a long run without a plan gets a reminder in the next tool result" lib/progress-extension.integration.test.mjs`
+
+#### Scenario: SCN-PROGRESS-020 a stale plan reminder echoes the complete list and resets after update_progress
+- **WHEN** 已有三任务进度表，模型连续执行 8 次 ping 调用；随后成功调用 `update_progress` 再执行 7 次 ping
+- **THEN** 第 8 个 ping 结果末尾的提醒按计划顺序回显完整任务表（含 `completed` / `in_progress` / `pending` 标记）并要求发送完整列表；成功 `update_progress` 重置计数，后续 7 次 ping 不再提醒
+- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "a stale plan gets a reminder listing the complete task list" lib/progress-extension.integration.test.mjs`
+
+#### Scenario: SCN-PROGRESS-021 compaction injects the current task list once and a failed compaction does not
+- **WHEN** 会话已有进度表后手动压缩成功，再发起下一次请求；或压缩失败后发起下一次请求
+- **THEN** 压缩成功后的下一次模型请求包含一次当前完整任务表的提醒消息（不写入持久 transcript），后续请求不再重复；压缩失败不注入提醒
+- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "a compacted session gets the current task list on its next request|a failed compaction leaves no resync reminder" lib/progress-extension.integration.test.mjs lib/progress-extension.test.mjs`
+
+#### Scenario: SCN-PROGRESS-022 reminders stay off when the extension runs without them
+- **WHEN** 以 `reminders: false` 加载进度扩展并连续触发 8 次工具结果事件
+- **THEN** `update_progress` 仍然注册可用，但工具结果内容不被追加任何提醒
+- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "reminders are not injected when the extension runs without them" lib/progress-extension.test.mjs`
 
 ### Requirement: 会话进度状态
 

@@ -30,3 +30,13 @@
 - [x] 4.4 `openspec` 账本 `--check` 退出 0，`fork/verify-scenarios.sh progress-panel` 全绿
 - [x] 4.5 `tsc --noEmit`、`npm run lint` 通过；`npm test` 除既有基线失败（`a project .npmrc cannot send the web password to the registry it names`）外全绿
 - [x] 4.6 真实页面验证：fixture 会话里 `update_progress` 工具卡与进度条目渲染面板；桌面右上停靠列不覆盖消息、与输入区列居中对齐且随列宽缩小换行，移动端保持悬浮且宽度为半屏；标题区点击在展开/标题栏间切换，最右侧进度环按钮一键进入圆球，30px 圆球与面板上/右边相切且内部 14px 进度环与标题栏进度环尺寸位置一致（桌面与移动端），无展开箭头与缩放图标，消息与面板间距 20px，圆球恢复最小化前状态并持久化；全部完成与清空状态正确
+
+## 5. 激活率与运行时提醒
+
+- [x] 5.1 `lib/progress-extension.ts`：重写 description/guidelines（3+ 动作或数分钟阈值；跳过琐碎/问答；首次调用前建表并标当前 `in_progress`；可先列已知步骤再修订；完成即标、禁止批量）；`lib/progress.ts` 增加任务表块与提醒/压缩文案 helper
+- [x] 5.2 `lib/progress-extension.ts` 运行时提醒：`tool_result` 计数（顶层非 `update_progress`）达 8 次时追加 `<progress-reminder>`（无表催建、有未完成表回显完整任务表），成功 `update_progress` 与 `agent_start` 重置，全完成不提醒，保留 `structuredContent`；`session_compact`/`context` 压缩后一次性注入当前完整任务表，`session_compact_failed` 清标记；`createProgressExtension({ reminders: false })` 关闭提醒
+- [x] 5.3 `lib/rpc-manager.ts`：普通会话传入 `reminders: !isSideChat`，侧聊仍注册工具但不提醒
+- [x] 5.4 测试：`lib/progress-extension.test.mjs` 新指引与禁用提醒/压缩失败单元测试；`lib/progress-extension.integration.test.mjs` 无表 8 次提醒、陈旧表 8 次回显完整列表与更新重置、压缩成功/下一次请求注入（不写入 transcript）
+- [x] 5.5 文档与 OpenSpec：`docs/agents/progress-panel.md`、spec 场景 SCN-PROGRESS-018–022、design.md 与 proposal.md
+- [x] 5.6 门禁：22 条 `VERIFY` 逐条通过并生成 SCN-018–022 见证物（5 条反证），`ledger.py --check` 退出 0，`fork/verify-scenarios.sh progress-panel` 全绿；`tsc --noEmit`、`npm run lint` 全绿；全量 `npm test` 4464 项，仅 3 项与 main 基线相同的环境失败（`lib/plugin-updates.test.mjs` 的 npm registry 用例、fish 下 `lib/terminal-manager.test.mjs` 2 项），其余 4454 通过
+- [x] 5.7 真实会话验证（dev server + 默认模型）：多步建 Node 项目任务在首个 `write` 前建立进度表并在步骤切换更新到全部完成；10 个文件逐个 `read` 的单目标调查任务在首个 `read` 前建表并在读取阶段更新（第 8 次 read 触发一次陈旧提醒后正常更新）；12 条独立 `echo` 机械任务未建表，第 8 次 bash 结果里出现一次 `No progress list yet` 提醒；侧聊不提醒由 `reminders: false` 单测覆盖；合并回 main

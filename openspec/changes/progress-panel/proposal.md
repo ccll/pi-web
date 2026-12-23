@@ -13,7 +13,9 @@ widget：默认折叠、展开区高度很低、任务显示不全，样式也�
 
 - 新增隐藏宿主扩展 `pi-web-progress`，注册工具 `update_progress`：agent 每次按计划顺序发送完整任务表
   （`completed` / `in_progress` / `pending`，可并行多个 `in_progress`，可选 `summary`），工具校验后写一条
-  `pi-web:progress` 自定义会话条目。
+  `pi-web:progress` 自定义会话条目。指引给出可判定的触发/跳过规则并要求动手前先建、完成即标；
+  普通会话还在连续 8 次工具调用未更新后往工具结果追加提醒（无表催建、有表回显完整列表），并在
+  压缩后的下一次模型请求里注入一次当前完整任务表（侧聊关闭提醒）。
 - 会话 wrapper 在 `entry_appended` 时把最新进度作为 `progress_update` 事件推给页面，`get_state`
   返回当前分支最新进度；会话快照与上下文路由也从活跃分支重建进度，重载、fork 与分支切换都一致。
 - 原生 React 进度面板 `components/ProgressPanel.tsx`：默认展开，点击标题栏其它区域在展开/标题栏

@@ -223,3 +223,38 @@ export function progressResultText(state: ProgressState): string {
   const inProgress = inProgressTitles(state);
   return `Progress updated: ${counts.completed}/${counts.total} done${inProgress ? `, in progress: ${inProgress}` : ""}.`;
 }
+
+/** Numbered task rows in plan order, so a reminder echoes the complete list the model must resend. */
+export function progressTaskListText(state: Pick<ProgressState, "tasks">): string {
+  return state.tasks.map((task, index) => `${index + 1}. [${task.status}] ${task.title}`).join("\n");
+}
+
+function progressReminderBlock(text: string): string {
+  return `<progress-reminder>\n${text}\n</progress-reminder>`;
+}
+
+/** Appended to a tool result when work has run on for a while without any progress list. */
+export function progressNoPlanReminderText(): string {
+  return progressReminderBlock([
+    "No progress list yet. If this work needs 3+ distinct actions or will take more than a few minutes, call update_progress now with the steps you know, marking the current task in_progress and sending the complete list in plan order.",
+    "Ignore this if the task is trivial or nearly done.",
+  ].join(" "));
+}
+
+/** Appended to a tool result when a plan exists but has not moved for several tool calls. */
+export function progressStaleReminderText(state: ProgressState, toolCalls: number): string {
+  return progressReminderBlock([
+    `update_progress has not been updated for ${toolCalls} tool calls. Current list (send the complete list in plan order when you call it):`,
+    progressTaskListText(state),
+    "Mark finished tasks completed and the task being worked on in_progress; never batch completions.",
+  ].join("\n"));
+}
+
+/** Injected once into the first model request after a compaction that hid the plan from context. */
+export function progressCompactionResyncText(state: ProgressState): string {
+  return progressReminderBlock([
+    "Your progress list survived compaction. Current list (send the complete list in plan order when you call it):",
+    progressTaskListText(state),
+    "Continue from the current task and call update_progress with the complete list as work advances.",
+  ].join("\n"));
+}

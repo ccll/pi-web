@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern \"reminders are not injected when the extension runs without them\" lib/progress-extension.test.mjs",
+  "tree": "cccaf28894000ccac4c4f49cd0572db37457820b",
+  "mutation": "忽略 reminders: false 选项，始终注册提醒",
+  "red": "✖ reminders are not injected when the extension runs without them (3.189194ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1105.910802\n\n✖ failing tests:\n\ntest at lib/progress-extension.test.mjs:81:1\n✖ reminders are not injected when the extension runs without them (3.189194ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  true !== false\n  \n      at TestContext.<anonymous> (file:///home/cailei/proj/pi-web-fork-worktrees/feat-progress-reminders/lib/progress-extension.test.mjs:89:10)\n      at async Test.run (node:internal/test_runner/test:1313:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: true,\n    expected: false,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
+}

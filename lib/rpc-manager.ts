@@ -931,7 +931,7 @@ export async function startRpcSession(
                 isBuiltInSubagentsEnabled,
               ),
               createSidebarBrowserExtension(),
-              createProgressExtension(),
+              createProgressExtension({ reminders: !isSideChat }),
             ],
             extensionsOverride: (base) => preferUserPowerShellExtension(
               preferUserBashExtension(preferPiWebSubagentExtension(base)),

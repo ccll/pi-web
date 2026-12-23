@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern \"a long run without a plan gets a reminder in the next tool result\" lib/progress-extension.integration.test.mjs",
+  "tree": "cccaf28894000ccac4c4f49cd0572db37457820b",
+  "mutation": "把提醒阈值从 8 次工具调用调到 9 次",
+  "red": "[pi-web] session_start dispatched to extensions for session 01a2a23c-9a37-701e-ac4f-ee3fa4b6926c\n✖ a long run without a plan gets a reminder in the next tool result (91.308608ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1415.301036\n\n✖ failing tests:\n\ntest at lib/progress-extension.integration.test.mjs:152:1\n✖ a long run without a plan gets a reminder in the next tool result (91.308608ms)\n  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /<progress-reminder>/. Input:\n  \n  'pong'\n  \n      at TestContext.<anonymous> (file:///home/cailei/proj/pi-web-fork-worktrees/feat-progress-reminders/lib/progress-extension.integration.test.mjs:169:10)\n      at async Test.run (node:internal/test_runner/test:1313:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 'pong',\n    expected: /<progress-reminder>/,\n    operator: 'match',\n    diff: 'simple'\n  }\n"
+}

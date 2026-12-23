@@ -15,12 +15,26 @@ scope, so it lives on the fork's `main` line like the context and git history pa
 - `lib/progress.ts`: shared browser-safe data model. `PROGRESS_TOOL_NAME` / `PROGRESS_ENTRY_TYPE`,
   `validateProgressInput`, `parseProgressState`, `readSessionProgress` (active branch walk from a
   leaf or last entry), `progressCounts`, `progressInProgressTasks` (all tasks marked `in_progress`),
-  `progressPreviewText` and `progressResultText`. Tasks keep the submitted plan order.
+  `progressPreviewText`, `progressResultText`, `progressTaskListText` and the reminder/resync text
+  helpers (`progressNoPlanReminderText`, `progressStaleReminderText`, `progressCompactionResyncText`).
+  Tasks keep the submitted plan order.
 - `lib/progress-extension.ts`: hidden inline extension `pi-web-progress` registering
   `update_progress` with TypeBox schema, prompt guidelines and `execute` that validates, appends a
   `pi-web:progress` custom entry (`version: 1`, `tasks`, optional `summary`, `updatedAt`), and
   returns the completion summary. An empty task array clears the panel. The guidance asks for the
-  complete list in plan order and allows several tasks to be `in_progress` at once for parallel work.
+  complete list in plan order, gives concrete triggers (3+ distinct tool actions or more than a few
+  minutes, even for a single goal with only first steps known), skip rules (one-shot questions, a
+  single trivial edit, purely conversational replies), create-before-first-tool-call with the
+  current task `in_progress`, revising partial plans, and immediate completion without batching;
+  several tasks may be `in_progress` at once for parallel work.
+  With `reminders` on (default; off for side chats) the same factory installs runtime hooks:
+  `tool_result` counts top-level non-`update_progress` calls and after 8 appends a
+  `<progress-reminder>` block to that result's content (preserving `structuredContent`): a nudge to
+  create the list when the branch has none, or the complete plan in plan order when a plan has open
+  tasks. Successful `update_progress` and `agent_start` reset the count; all-completed plans are not
+  nudged; nested calls (`parentToolCallId`) are not counted. `session_compact` sets a one-shot flag
+  consumed by `context`, which appends the current plan as a transient user-role reminder to the
+  next LLM request (not persisted); `session_compact_failed` clears the flag.
 - `lib/progress-copy.ts`: the panel's own five-locale copy table (`title`, `count`, `allDone`,
   `collapse`, `expand`, `minimize`), like the context panel's table so upstream message packs stay
   untouched.
@@ -83,9 +97,10 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   includes `progress` in `get_state` from the active branch (with a `getEntries()` fallback for
   tests' fake session managers), and carries `update_progress` in `SESSION_TOOL_NAMES` across
   `navigateTree`.
-- `lib/rpc-manager.ts`: loads `createProgressExtension()` in the normal/side-chat extension
-  factory list (after the sidebar browser extension, so tool order in side-chat cached requests
-  matches the parent). Chat-only sessions and subagents' own loaders do not get it.
+- `lib/rpc-manager.ts`: loads `createProgressExtension({ reminders: !isSideChat })` in the
+  normal/side-chat extension factory list (after the sidebar browser extension, so tool order in
+  side-chat cached requests matches the parent). Chat-only sessions and subagents' own loaders do
+  not get it; side chats register the tool for prompt-cache parity but never get reminders.
 - `app/api/sessions/[id]/route.ts` and `app/api/sessions/[id]/context/route.ts`: add
   `context.progress` from `readSessionProgress`, using `sideOwnEntries()` for a side chat so it does
   not inherit the parent's plan. `lib/types.ts`'s `SessionContext` declares the optional field.
@@ -126,6 +141,11 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   desktop it stops at `CHAT_MINIMAP_WIDTH`, matching the transcript navigation rail's room; the
   desktop panel lives inside the scroll layer's right rail instead, leaving the scrollbar where
   it was.
+- Reminders are text-only: they add no progress entry and never change the panel state. The
+  `<progress-reminder>` block rides in the tool result message (so it stays in the transcript until
+  the next compaction), while the post-compaction resync is a transient user message injected by
+  `context` for one request only; `readSessionProgress` reads `ctx.sessionManager.getBranch()` so
+  compacted progress entries stay reachable (custom entries are state, not LLM context).
 
 ## Checks
 
@@ -135,5 +155,7 @@ scope, so it lives on the fork's `main` line like the context and git history pa
 `components/ChatWindow.progress-panel.test.mjs`, `components/MessageView.test.mjs`'s progress card
 test; integration:
 `lib/progress-extension.integration.test.mjs` and `app/api/sessions/progress-route.test.mjs`.
+The activation/reminder scenarios are SCN-PROGRESS-018–022 (guidance wording, no-plan nudge at 8
+calls, stale-plan echo and reset, compaction resync and failed compaction, reminders disabled).
 `lib/rpc-manager-side-codemode.integration.test.mjs` pins the new tool in a Code mode parent's
 declared tool list.
