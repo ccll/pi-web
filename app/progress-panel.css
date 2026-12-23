@@ -326,7 +326,7 @@
 .progress-tasks {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 0;
   min-width: 0;
 }
 
@@ -383,14 +383,9 @@
   display: flex;
   flex-direction: column;
   gap: 0;
-  margin: 0 0 1px;
+  margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.progress-history-list + .progress-main-task {
-  margin-top: 1px;
-  padding-top: 3px;
 }
 
 .progress-history-item {

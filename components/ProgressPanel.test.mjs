@@ -314,10 +314,15 @@ test("the main task timeline runs in history order with collapse arrows instead 
   // Centres: icon svg (1 + 12/2), spinner svg (1 + 12/2), dot (1.25 + 11.5/2) all equal 7.
   assert.equal(1 + 12 / 2, 1.25 + 11.5 / 2);
   assert.equal(12 / 2, 0.25 + 11.5 / 2);
-  // History rows sit above the current main task with a small gap, never a divider line.
-  const historyCurrentRule = css.match(/\.progress-history-list \+ \.progress-main-task \{[^}]*\}/)?.[0] ?? "";
-  assert.match(historyCurrentRule, /margin-top: 1px;[\s\S]*padding-top: 3px;/);
-  assert.doesNotMatch(historyCurrentRule, /border-top|border-bottom/);
+  // Main task rows (history and current) share one spacing rule: equal 2px 5px
+  // row padding, zero gaps, and no extra margin/padding or divider between the
+  // last history row and the current main task row.
+  assert.match(css, /\.progress-tasks \{[^}]*gap: 0;/);
+  assert.match(css, /\.progress-history-list \{[^}]*gap: 0;[^}]*margin: 0;/);
+  assert.doesNotMatch(css, /\.progress-history-list \+ \.progress-main-task/);
+  assert.match(css, /\.progress-history-item \{[^}]*padding: 2px 5px;/);
+  assert.match(css, /\.progress-main-row \{[^}]*padding: 2px 5px;/);
+  assert.match(css, /\.progress-task-list \{[^}]*gap: 0;/);
 
   // Typography: bold main tasks, one-size-smaller subtasks, tighter rows, and
   // an active subtask that is neither bold nor boxed with a highlighted frame.
@@ -331,7 +336,7 @@ test("the main task timeline runs in history order with collapse arrows instead 
   assert.match(activeRule, /^[^{]*\{\s*color: var\(--text\);\s*\}$/);
   assert.doesNotMatch(activeRule, /font-weight|background|border|padding/);
   assert.doesNotMatch(css, /\.progress-task\[data-progress-status="in_progress"\] \.progress-task-title/);
-  assert.match(css, /\.progress-tasks \{[^}]*gap: 2px;/);
+  assert.match(css, /\.progress-tasks \{[^}]*gap: 0;/);
   assert.match(css, /\.progress-task-list \{[^}]*gap: 0;/);
   assert.match(css, /\.progress-task \{[^}]*padding: 2px 5px;/);
   assert.match(css, /\.progress-main-row \{[^}]*padding: 2px 5px;/);

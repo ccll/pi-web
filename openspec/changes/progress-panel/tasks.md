@@ -85,3 +85,8 @@
 
 - [x] 12.1 `components/ProgressPanel.tsx`：旋转环圆心半径 5.2→5.95、点半径 1.5→1.6，使可视外径 11.33px 接近绿勾 11.48px；`app/progress-panel.css`：待办空心圆 11.5px、`margin-top: 1.25px`、`margin-left: 0.25px`，与 12px 旋转/完成图标共用行内中心 y=7px
 - [x] 12.2 测试与场景：`components/ProgressPanel.test.mjs` 断言三种图标外径一致与圆心对齐；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁与真实页面验证后部署
+
+## 13. 统一主任务行距
+
+- [x] 13.1 `app/progress-panel.css`：`.progress-tasks` gap 2px→0，`.progress-history-list` margin-bottom 1px→0，移除 `.progress-history-list + .progress-main-task` 的额外 margin/padding；历史行与当前主任务行统一为 2px 5px 行内边距，行心间距一致
+- [x] 13.2 测试与场景：`components/ProgressPanel.test.mjs` 断言 gap 0、无额外间距规则；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁与真实页面间距验证后部署
