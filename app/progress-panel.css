@@ -26,7 +26,6 @@
   background: var(--bg-panel);
   border: 1px solid var(--border);
   border-radius: 12px;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 16%, transparent);
   opacity: 0.7;
   transition: opacity 0.16s ease;
 }
@@ -93,10 +92,6 @@
 .progress-panel *::before,
 .progress-panel *::after {
   box-sizing: border-box;
-}
-
-.progress-panel.is-complete {
-  border-color: color-mix(in srgb, var(--success) 28%, var(--border));
 }
 
 /* The header is a 28px row: the toggle button fills everything except the
@@ -454,7 +449,6 @@
   border: none;
   border-radius: 5px;
   background: transparent;
-  box-shadow: none;
   transform: translate(-6px, 6px);
   font: inherit;
   color: var(--text);

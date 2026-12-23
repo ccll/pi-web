@@ -80,7 +80,7 @@ cache。side chat 的 tool policy 仍会拦下对 `update_progress` 的调用，
   5px 偏移），圆球按钮锚在右上角后 `translate(-6px, 6px)`，按钮 rect（18×18）与进度环（14px）
   的尺寸、位置与标题栏按钮完全一致；静止透明无边框阴影，悬停/焦点高亮与标题栏按钮相同；
 - 视觉风格与转录区右侧跳转导航栏一致：朴素 `var(--bg-panel)` 背景、无渐变，
-  `1px solid var(--border)` 边框与同等阴影；移动端静止时 `opacity: 0.7`，悬停或
+  `1px solid var(--border)` 边框，无外发光/投影；移动端静止时 `opacity: 0.7`，悬停或
   `focus-within` 时变为 1，过渡 `opacity 0.16s ease`；桌面端面板始终 `opacity: 1` 且无
   透明度过渡；面板挂载时不播放入场动画，切换会话直接显示；
 - 头部与标题栏状态尽量紧凑：去掉固定的“进度”面板名与副标题两行，把进行中任务/摘要/全部完成
@@ -95,7 +95,8 @@ cache。side chat 的 tool policy 仍会拦下对 `update_progress` 的调用，
 - 任务按任务表提交时的自然顺序平铺显示，不按状态重新分组，也没有状态分组标题；进行中一行有
   accent 底色与八个小点围成一圈的旋转图标（可同时多行，不是封闭圆圈），完成项文字变淡
   （60% 透明度、无删除线），待办用空心圆；
-- 全部完成时面板加 `is-complete`，环、进度条与计数切换为 success 色并显示「全部完成」；
+- 全部完成时面板加 `is-complete`，环、进度条与计数切换为 success 色并显示「全部完成」，
+  但不给面板本身加成功色边框或任何外发光/光晕特效；
 - `prefers-reduced-motion` 下关闭旋转、进度环呼吸与过渡；
 - 只读右栏的 panel chat（side chat / subagent 查看器）不渲染面板，避免继承的父计划误导；
   主会话是唯一显示入口。

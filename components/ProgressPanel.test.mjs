@@ -122,6 +122,9 @@ test("an all-completed plan shows the complete state and all-done label", () => 
   assert.doesNotMatch(html, /data-progress-status="pending"/);
   assert.doesNotMatch(html, /progress-spinner/);
   assert.doesNotMatch(html, /progress-panel-ring is-active/);
+  // Completed adds no outer glow/shadow or success-coloured halo border.
+  assert.doesNotMatch(css, /box-shadow/);
+  assert.doesNotMatch(css, /\.progress-panel\.is-complete \{\s*border-color:/);
 });
 
 test("a minimized panel renders only the circular progress ring control", () => {

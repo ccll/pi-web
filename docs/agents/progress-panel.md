@@ -36,7 +36,8 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   check for completed, an eight-dot rotating ring for in-progress (no closed spinner circle), and
   a hollow dot for pending.
 - `app/progress-panel.css`: theme-token styles matching the transcript navigation rail (plain
-  `--bg-panel` surface, no gradient); phones are `opacity: 0.7` at rest and `1` on
+  `--bg-panel` surface, no gradient, no shadow/glow, and completed adds no success-coloured
+  border halo); phones are `opacity: 0.7` at rest and `1` on
   hover/focus-within, desktop is fully opaque with no fade transition. Compact single-line 28px
   header (the in-progress task titles, summary or all-done text is the title; no fixed panel name
   and subtitle row, no expand/collapse chevron and no separate shrink icon) is a toggle button
