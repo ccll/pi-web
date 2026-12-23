@@ -20,7 +20,7 @@
   min-width: 0;
   max-width: 100%;
   max-height: min(420px, calc(var(--chat-scroll-height, 100dvh) / 2));
-  overflow: hidden;
+  overflow: visible;
   pointer-events: auto;
   color: var(--text);
   font-family: inherit;
@@ -104,22 +104,23 @@
   box-sizing: border-box;
 }
 
-/* A short, thicker, brighter highlight tracing the panel's top-right rounded
-   corner and a little straight run along the top and right edges inside the
-   border, hinting that this corner is the minimize control. It mirrors the
-   38px corner hit target's centre and follows the 11px inner corner radius.
+/* A short white highlight over only the panel's top-right rounded corner,
+   hinting that this corner is the minimize control. The 13px outer radius
+   (2px thick stroke, inner radius 11px) is centred on the panel's outer
+   corner arc (radius 12px), so it thickens 1px inward over the border and
+   1px outward past the edge while keeping the same 2px overall thickness.
    Minimized (a single circle) has no corner to hint at, so it is hidden. */
 .progress-panel::after {
   content: "";
   position: absolute;
-  top: 0;
-  right: 0;
+  top: -2px;
+  right: -2px;
   box-sizing: border-box;
-  width: 30px;
-  height: 30px;
-  border-top: 2px solid var(--progress-active);
-  border-right: 2px solid var(--progress-active);
-  border-top-right-radius: 11px;
+  width: 13px;
+  height: 13px;
+  border-top: 2px solid #fff;
+  border-right: 2px solid #fff;
+  border-top-right-radius: 13px;
   opacity: 0.85;
   pointer-events: none;
   transition: opacity 0.16s ease;
@@ -152,6 +153,9 @@
   width: 100%;
   min-width: 0;
   height: 36px;
+  /* The panel clips with visible overflow now (for the corner arc), so the
+     rounded top corners of the hover surface come from the header itself. */
+  border-radius: 11px 11px 0 0;
 }
 
 .progress-panel-header:hover {

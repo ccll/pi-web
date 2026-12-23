@@ -377,7 +377,7 @@ test("the panel body scrolls when the plan outgrows its height", () => {
   assert.equal(historyTitles(html).length, 30);
   assert.equal(html.match(/class="progress-panel-body"/g)?.length, 1);
   // The single body between header and panel bottom scrolls inside the capped panel.
-  assert.match(css, /\.progress-panel \{[^}]*max-height: min\(420px, calc\(var\(--chat-scroll-height, 100dvh\) \/ 2\)\);[^}]*overflow: hidden;/);
+  assert.match(css, /\.progress-panel \{[^}]*max-height: min\(420px, calc\(var\(--chat-scroll-height, 100dvh\) \/ 2\)\);[^}]*overflow: visible;/);
   assert.match(css, /\.progress-panel-body \{\s*flex: 1 1 auto;\s*min-height: 0;\s*overflow-y: auto;\s*overscroll-behavior: contain;\s*scrollbar-width: thin;/);
   assert.match(css, /@media \(max-width: 640px\) \{\s*\.progress-panel \{\s*width: min\(280px, 75vw\);\s*max-height: min\(340px, calc\(var\(--chat-scroll-height, 100dvh\) \/ 2\)\);/);
   // A task-state change (or reopening the expanded body) scrolls the body to
@@ -513,11 +513,13 @@ test("the minimized circle and header minimize button share one centre", () => {
   assert.match(css, /\.progress-panel-minimize::before \{[^}]*position: absolute;[^}]*inset: 6px;[^}]*border-radius: 5px;/);
   assert.match(css, /\.progress-panel-minimize:hover::before \{\s*background: var\(--bg-hover\);\s*\}/);
   assert.match(css, /\.progress-panel-minimize:focus-visible::before \{\s*outline: 2px solid var\(--accent\);\s*outline-offset: 1px;\s*\}/);
-  // Corner hint: a 2px blue line tracing the top-right inner radius plus a
-  // short straight run on both edges, brighter when the corner is hovered/focused,
-  // hidden on the minimized circle.
+  // Corner hint: only the small rounded top-right corner arc in white, whose
+  // 2px stroke straddles the panel edge (inner radius 11px, outer 13px, centred
+  // on the 12px panel corner) so it thickens inward and outward by 1px each;
+  // brighter when the corner is hovered/focused, hidden on the minimized circle.
   assert.match(css, /\.progress-panel \{[^}]*position: relative;/);
-  assert.match(css, /\.progress-panel::after \{[^}]*position: absolute;[^}]*top: 0;[^}]*right: 0;[^}]*width: 30px;[^}]*height: 30px;[^}]*border-top: 2px solid var\(--progress-active\);[^}]*border-right: 2px solid var\(--progress-active\);[^}]*border-top-right-radius: 11px;[^}]*opacity: 0\.85;[^}]*pointer-events: none;/);
+  assert.match(css, /\.progress-panel-header \{[^}]*border-radius: 11px 11px 0 0;/);
+  assert.match(css, /\.progress-panel::after \{[^}]*position: absolute;[^}]*top: -2px;[^}]*right: -2px;[^}]*width: 13px;[^}]*height: 13px;[^}]*border-top: 2px solid #fff;[^}]*border-right: 2px solid #fff;[^}]*border-top-right-radius: 13px;[^}]*opacity: 0\.85;[^}]*pointer-events: none;/);
   assert.match(css, /\.progress-panel\.is-minimized::after \{\s*display: none;\s*\}/);
   assert.match(css, /\.progress-panel:has\(\.progress-panel-minimize:hover\)::after,\s*\.progress-panel:has\(\.progress-panel-minimize:focus-visible\)::after \{\s*opacity: 1;\s*\}/);
   assert.match(css, /\.progress-panel-ring \{\s*position: relative;\s*display: inline-flex;\s*flex: 0 0 auto;\s*width: 21px;\s*height: 21px;/);
