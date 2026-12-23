@@ -44,9 +44,13 @@ The Files panel's **History** key opens the folder's commits in the right panel:
 
 Right-panel browser tabs give the person and the agent one shared live page beside the chat. In the Electron desktop wrapper (`desktop/`) the page is a native `<webview>` with toolbar control, history, zoom, viewport sizing, dialogs and screenshots; in a plain browser it is a sandboxed iframe for manual browsing and tab management. The agent drives the page with the `sidebar_browser` and `sidebar_page` tools, chat links open in the right panel, and loopback pages can be previewed through a token-scoped proxy when Pi Web is opened from a non-loopback origin.
 
+![Right-panel browser showing a local preview page beside a session](docs/screenshots/right-panel-browser.png)
+
 ### Native progress panel
 
 A native task list beside the conversation, maintained by the `update_progress` tool: the agent keeps completed, in-progress and upcoming tasks in plan order, and may mark several tasks in progress at once for parallel work. The plan is a session custom entry, so reloads, forks and branch switches restore it. Desktop docks it in a rail beside the messages at the top-right; phones float it at the transcript's top-right, collapsible to a title bar or a progress ring. The tool guidance asks for the list before a multi-step task starts, reminders nudge a missing or stale plan after several tool calls, and the current complete list is restored on the first request after a compaction.
+
+![Native progress panel beside a chat with completed, in-progress and upcoming tasks](docs/screenshots/progress-panel.png)
 
 ## Quick Start
 
