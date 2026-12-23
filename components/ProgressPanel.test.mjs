@@ -291,6 +291,29 @@ test("the main task timeline runs in history order with collapse arrows instead 
   assert.match(css, /\.progress-task-icon \{[^}]*color: var\(--success\);/);
   assert.match(css, /\.progress-task-icon-fill \{[^}]*fill: color-mix\(in srgb, var\(--success\) 16%, transparent\);/);
   assert.doesNotMatch(css, /\.progress-main-task > \.progress-task-list \{[^}]*border-left/);
+
+  // The three subtask status icons share one visual size and one centre: the
+  // spinner ring matches the completed green circle (~11.4px) and the pending
+  // hollow dot (11.5px), and all three centre on the same y inside the row.
+  const spinnerSvg = html.match(/<svg class="progress-spinner"[\s\S]*?<\/svg>/)?.[0] ?? "";
+  const spinnerDots = [...spinnerSvg.matchAll(/<circle cx="([^"]+)" cy="([^"]+)" r="([^"]+)"/g)]
+    .map((match) => ({ cx: Number(match[1]), cy: Number(match[2]), r: Number(match[3]) }));
+  assert.equal(spinnerDots.length, 8);
+  const spinnerExtent = Math.max(...spinnerDots.map((dot) => Math.hypot(dot.cx - 8, dot.cy - 8) + dot.r));
+  const spinnerDiameter = spinnerExtent * 2 * (12 / 16);
+  const completedOuterDiameter = (7 + 1.3 / 2) * 2 * (12 / 16);
+  assert.ok(Math.abs(spinnerExtent - 7.55) < 0.02, `spinner extent ${spinnerExtent}`);
+  assert.ok(Math.abs(spinnerDiameter - completedOuterDiameter) < 0.2, `spinner ${spinnerDiameter} vs check ${completedOuterDiameter}`);
+  const spinnerRule = css.match(/\.progress-spinner \{[^}]*\}/)?.[0] ?? "";
+  assert.match(spinnerRule, /width: 12px;[\s\S]*height: 12px;[\s\S]*margin-top: 1px;/);
+  const taskIconRule = css.match(/\.progress-task-icon \{[^}]*\}/)?.[0] ?? "";
+  assert.match(taskIconRule, /margin-top: 1px;/);
+  const dotRule = css.match(/\.progress-task-dot \{[^}]*\}/)?.[0] ?? "";
+  assert.match(dotRule, /width: 11\.5px;[\s\S]*height: 11\.5px;[\s\S]*margin-top: 1\.25px;[\s\S]*margin-left: 0\.25px;/);
+  assert.ok(Math.abs(11.5 - completedOuterDiameter) < 0.2, `dot ${11.5} vs check ${completedOuterDiameter}`);
+  // Centres: icon svg (1 + 12/2), spinner svg (1 + 12/2), dot (1.25 + 11.5/2) all equal 7.
+  assert.equal(1 + 12 / 2, 1.25 + 11.5 / 2);
+  assert.equal(12 / 2, 0.25 + 11.5 / 2);
   // History rows sit above the current main task with a small gap, never a divider line.
   const historyCurrentRule = css.match(/\.progress-history-list \+ \.progress-main-task \{[^}]*\}/)?.[0] ?? "";
   assert.match(historyCurrentRule, /margin-top: 1px;[\s\S]*padding-top: 3px;/);

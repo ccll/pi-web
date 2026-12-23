@@ -106,9 +106,9 @@ function ProgressStatusIcon({ status }: { status: ProgressTaskStatus }) {
           return (
             <circle
               key={index}
-              cx={8 + Math.sin(angle) * 5.2}
-              cy={8 - Math.cos(angle) * 5.2}
-              r="1.5"
+              cx={8 + Math.sin(angle) * 5.95}
+              cy={8 - Math.cos(angle) * 5.95}
+              r="1.6"
               fill="currentColor"
               opacity={0.22 + index * 0.11}
             />

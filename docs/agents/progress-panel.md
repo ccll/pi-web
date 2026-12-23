@@ -66,7 +66,8 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   current main task last as an expanded row with a down chevron and its plan-ordered subtask rows
   indented beneath it. Main task rows never show a completion check; subtask rows use a muted
   single-stroke check for completed, an eight-dot rotating ring for in-progress (no closed spinner
-  circle), and a hollow dot for pending. The header always shows the current main task title
+  circle), and a hollow dot for pending. All three sit in a 12px column, share a visual diameter of
+  about 11.3-11.5px, and centre on the same y (7px) in the row. The header always shows the current main task title
   (never the active subtask title, never `allDone`); the count is the current main task's subtask
   count.
 - `app/progress-panel.css`: theme-token styles matching the transcript navigation rail (plain

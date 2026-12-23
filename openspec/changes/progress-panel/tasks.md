@@ -80,3 +80,8 @@
 ## 11. 去掉历史与当前之间的分隔线
 
 - [x] 11.1 `app/progress-panel.css`：`.progress-history-list + .progress-main-task` 移除 `border-top`，只保留小间距；`components/ProgressPanel.test.mjs` 断言没有分隔线；`spec.md`/`docs/agents/progress-panel.md` 同步
+
+## 12. 子任务状态图标尺寸与对齐
+
+- [x] 12.1 `components/ProgressPanel.tsx`：旋转环圆心半径 5.2→5.95、点半径 1.5→1.6，使可视外径 11.33px 接近绿勾 11.48px；`app/progress-panel.css`：待办空心圆 11.5px、`margin-top: 1.25px`、`margin-left: 0.25px`，与 12px 旋转/完成图标共用行内中心 y=7px
+- [x] 12.2 测试与场景：`components/ProgressPanel.test.mjs` 断言三种图标外径一致与圆心对齐；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁与真实页面验证后部署
