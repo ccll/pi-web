@@ -73,10 +73,10 @@
 }
 
 .progress-panel-rail:has(.progress-panel.is-minimized) {
-  flex: 0 0 42px;
-  width: 42px;
-  min-width: 42px;
-  max-width: 42px;
+  flex: 0 0 30px;
+  width: 30px;
+  min-width: 30px;
+  max-width: 30px;
 }
 
 .progress-panel-rail .progress-panel {
@@ -435,18 +435,27 @@
   }
 }
 
-/* Minimized: a single circular progress control, the smallest state that still
-   shows progress at a glance. */
+/* Minimized: the same 18px button and 14px progress ring as the header's
+   ring button, at the same position. The header button's rect starts 1px
+   (panel border) + 5px from the panel's top/right edges; the minimized
+   button is anchored flush to the top/right and translated -6px / +6px, so
+   its 18px rect (and the 14px ring inside it) matches the header ring button
+   exactly. Transparent at rest, same rounded hover/focus highlight, so the
+   ring appears to stay put when the panel collapses. */
 .progress-panel.is-minimized {
   display: inline-flex;
   flex-direction: row;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 18px;
+  height: 18px;
   max-height: none;
   padding: 0;
-  border-radius: 999px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  box-shadow: none;
+  transform: translate(-6px, 6px);
   font: inherit;
   color: var(--text);
   cursor: pointer;
@@ -458,15 +467,15 @@
 
 .progress-panel.is-minimized:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline-offset: 1px;
 }
 
 .progress-panel.is-minimized .progress-panel-ring {
-  width: 18px;
-  height: 18px;
+  width: 14px;
+  height: 14px;
 }
 
 .progress-panel.is-minimized .progress-panel-ring svg {
-  width: 18px;
-  height: 18px;
+  width: 14px;
+  height: 14px;
 }

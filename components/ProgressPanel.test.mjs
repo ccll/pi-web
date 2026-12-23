@@ -164,9 +164,13 @@ test("the minimized circle and header minimize button share one centre", () => {
   assert.match(css, /\.progress-panel \{[^}]*border: 1px solid var\(--border\);/);
   assert.match(css, /\.progress-panel-header \{[^}]*position: relative;[^}]*height: 28px;/);
   assert.match(css, /\.progress-panel-minimize \{[^}]*position: absolute;[^}]*top: 5px;[^}]*right: 5px;[^}]*width: 18px;[^}]*height: 18px;/);
-  // 1px panel border + half of the 28px header = 15px; the button's 1px + 5px + 9px is also
-  // 15px, and the 30px circle's centre is 15px from the panel's top and right edges.
-  assert.match(css, /\.progress-panel\.is-minimized \{[^}]*width: 30px;[^}]*height: 30px;/);
+  // Header button: 1px border + 5px offset -> rect starts 6px from the outer top/right,
+  // 18x18 with a 14px ring. Minimized button: 18x18 anchored flush, translated -6px/+6px,
+  // with the same 14px ring -> identical rect and ring size/position.
+  assert.match(css, /\.progress-panel\.is-minimized \{[^}]*width: 18px;[^}]*height: 18px;/);
+  assert.match(css, /\.progress-panel\.is-minimized \{[^}]*transform: translate\(-6px, 6px\);/);
+  assert.match(css, /\.progress-panel\.is-minimized \.progress-panel-ring \{\s*width: 14px;\s*height: 14px;/);
+  assert.match(css, /\.progress-panel\.is-minimized \.progress-panel-ring svg \{\s*width: 14px;\s*height: 14px;/);
 });
 
 test("an empty plan renders nothing", () => {

@@ -25,7 +25,7 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   `collapse`, `expand`, `minimize`), like the context panel's table so upstream message packs stay
   untouched.
 - `components/ProgressPanel.tsx`: `ProgressPanel` renders expanded, title bar (`collapsed`) and
-  the 30px progress circle (`minimized`); default expanded. The header toggle area switches
+  the minimized progress ring (`minimized`, the same 18px button and 14px ring as the header ring button); default expanded. The header toggle area switches
   expanded <-> title bar, the header's rightmost progress ring button jumps straight to the
   circle, and the circle restores the visible mode it came from (`nextProgressPanelModeState`
   carries this reducer). State and restore target are remembered in `localStorage`
@@ -42,19 +42,19 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   and subtitle row, no expand/collapse chevron and no separate shrink icon) is a toggle button
   (`padding: 0 27px 0 9px`) plus an absolute 18px button at `top: 5px; right: 5px` holding the
   small status ring itself. With the 1px panel border, half the 28px header and the button's
-  `5px + 9px` both centre it 15px from the panel's top and right edges — exactly the centre of
-  the 30px minimized circle so the circle lands square on the ring button. Smaller type and a
-  14px ring. While any task is active the whole ring breathes
+  `5px + 9px` both centre it 15px from the panel's top and right edges. Minimized uses the same
+  18px button and 14px ring anchored flush to the top/right and translated `-6px/+6px`, so its
+  button rect and ring size/position match the header ring button exactly (transparent at rest,
+  same hover/focus highlight). Smaller type and a 14px ring. While any task is active the whole ring breathes
   (no corner pulse dot); completed titles fade to 60% with no strike-through. No mount
   animation (the panel appears immediately when switching sessions), reduced-motion handling.
   Desktop puts the panel in `.progress-panel-rail`, a right rail inside the transcript's scroll
   layer beside `.progress-panel-messages`: the rail is spaced by the wrapper's 16px padding, the
   rail's 12px left padding and the panel's sticky `top: 16px`, is `flex: 0 100 292px` (max panel
   280px) with `min-width: 192px` (180px panel), shrinks before the message column when space
-  tightens so task titles wrap, and collapses to 42px via `:has()` when minimized. Phones keep
+  tightens so task titles wrap, and collapses to 30px via `:has()` when minimized. Phones keep
   the floating dock capped at `width: min(280px, 50vw)` and `max-height: min(50dvh, 340px)`; the
-  minimized state is a 30px circular button with an 18px progress ring. Imported from
-  `app/layout.tsx`.
+  minimized state is the 18px button with a 14px progress ring. Imported from `app/layout.tsx`.
 - `hooks/useAgentSession.ts`: `progress` state; applies `context.progress` from session/context
   reads, `state.progress` from `get_state`, and the live `progress_update` event. Re-parses at the
   boundary with `parseProgressState`.
@@ -104,8 +104,9 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   <-> title bar. The ring button jumps to the circle in one click, and the circle restores the
   mode it came from — expanded stays expanded, title bar stays title bar; its restored target is
   persisted alongside the mode. The minimized circle renders only the ring (no header, count,
-  meter or task rows) and keeps the progress arc/complete check at a touch-friendly 30px; its
-  centre matches the header ring button's centre on both desktop and mobile.
+  meter or task rows) in the same 18px button with the same 14px progress ring/complete check as
+  the header ring button; its rect and ring match the header ring button's size and position on
+  both desktop and mobile.
 - Desktop placement is a flex rail inside the transcript's scroll layer beside the messages, not
   an overlay: it sticks at the transcript's top-right while messages scroll, never covers message
   content or moves the transcript scrollbar, stays opaque and spaced from the top/right/side, caps
