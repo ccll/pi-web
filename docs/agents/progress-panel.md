@@ -81,14 +81,9 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   (`padding: 0 35px 0 9px`) plus an absolute 38px corner hit target at `top: -1px; right: -1px`
   (flush to the panel's outer top/right edges, symmetric 19px around the ring centre) holding the
   21px status ring itself; the whole 38x38 top-right corner region clicks the ring button, while
-  the original 26px hover/focus halo stays centered via `::before { inset: 6px }`. A `::after`
-  hint on the panel draws only a small white arc over the top-right rounded corner (13px outer /
-  11px inner radius centred on the 12px panel corner, 2px thick, thickening 1px inward and 1px
-  outward past the edge, 0.25 opacity rising to 0.35 when the corner is hovered/focused (dimmer than the progress ring, only slightly brighter than the adjacent border); hidden on
-  the minimized circle) so the corner reads as the minimize control; the panel uses
-  `overflow: visible` and the header carries `border-radius: 11px 11px 0 0` to keep its hover
-  surface rounded. With the 1px panel border, half the 36px header and the hit target's centre
-  both sit 19px from the panel's top and right edges. Minimized is a 38px
+  the original 26px hover/focus halo stays centered via `::before { inset: 6px }`. There is no
+  extra corner highlight line. With the 1px panel border, half the 36px header and the hit
+  target's centre both sit 19px from the panel's top and right edges. Minimized is a 38px
   circular button (plain 1px border and panel surface, no shadow/glow) anchored flush to the
   panel's top/right, so its outer circle is tangent to those edges and its centre (19px from each)
   still coincides with the header ring button's centre; the 21px ring inside keeps the header

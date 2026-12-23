@@ -160,3 +160,8 @@
 
 - [x] 26.1 `app/progress-panel.css`：`.progress-panel::after` 静止 `opacity` 0.5→0.25，悬停/聚焦 0.8→0.35，保持白色 2px 双向圆弧几何
 - [x] 26.2 测试与说明：`components/ProgressPanel.test.mjs` 更新透明度断言；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁与真实页面亮度验证后部署 4082/4080
+
+## 27. 去掉右上角高亮提示线
+
+- [x] 27.1 `app/progress-panel.css`：移除 `.progress-panel::after`（含最小化隐藏与悬停/聚焦透明度规则）；`.progress-panel` 恢复 `overflow: hidden` 并移除仅为提示线添加的 `position: relative`；`.progress-panel-header` 移除 `border-radius: 11px 11px 0 0`；第 23–26 节的提示线实现与说明全部回退
+- [x] 27.2 测试与说明：`components/ProgressPanel.test.mjs` 恢复 `overflow: hidden`、移除提示线断言并确认无 `.progress-panel::after` 规则；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步移除提示线说明；门禁与真实页面验证后部署 4082/4080
