@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern \"subagent guidance asks for progress updates around delegation|a subagent result reminds the model to update an open plan\" lib/progress-extension.test.mjs",
+  "tree": "7277473939ecebeea8b142588a915af531487ef6",
+  "mutation": "子代理结果定向提醒的 details.kind 判断写错（pi-web-subagent → pi-web-agent）",
+  "red": "✔ subagent guidance asks for progress updates around delegation (2.419636ms)\n✖ a subagent result reminds the model to update an open plan (4.436907ms)\nℹ tests 2\nℹ suites 0\nℹ pass 1\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1126.339078\n\n✖ failing tests:\n\ntest at lib/progress-extension.test.mjs:95:1\n✖ a subagent result reminds the model to update an open plan (4.436907ms)\n  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n  \n    assert.ok(finishedResult)\n  \n      at TestContext.<anonymous> (file:///home/cailei/proj/pi-web-fork-worktrees/fix-progress-batch-anchors-subagent/lib/progress-extension.test.mjs:123:10)\n      at async Test.run (node:internal/test_runner/test:1313:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:897:7) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: undefined,\n    expected: true,\n    operator: '==',\n    diff: 'simple'\n  }\n\n"
+}

@@ -197,7 +197,7 @@ pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `
 
 ### Requirement: 进度任务区间锚点与跳转
 
-服务端在读取活跃分支进度时 SHALL 派生仅用于页面跳转的 `anchors`（`mainTask`、与 `tasks` 对齐的 `tasks[]`、与 `history` 对齐的 `history[]`，缺失位置为 `null`），随 `progress_update`、`get_state`、会话快照与上下文路由下发；持久化的 `pi-web:progress` 自定义条目 SHALL NOT 写入 `anchors`。锚点以任务执行区间起点为准：由 `update_progress` 调用开始的主任务或子任务，起点为包含该调用的 assistant 消息条目之后活跃分支上的第一条可渲染消息（assistant/user 消息或 compaction/branch_summary），没有后续消息时回退到包含该调用的 assistant 消息条目；完成任务 SHALL 延续其最近一次 `in_progress` 区间的起点，未观察到 `in_progress` 时回退到将其标为 `completed` 的调用消息；进行中子任务 SHALL 为最近一次进入 `in_progress` 的调用起点；待办任务为 `null`；归档历史主任务 SHALL 记录被归档主任务区间的起点；主任务未完成时改名 SHALL 保留起点，新主任务归档旧主任务时 SHALL 丢弃旧子任务锚点；没有对应工具调用的 settle 收尾条目 SHALL 保留已携带的锚点；清空条目 SHALL 重置锚点；`parseProgressState` SHALL 保留合法 wire anchors 并忽略非法 anchors 而不丢弃进度状态。进度面板在存在跳转回调与有效锚点时 SHALL 把历史主任务行、已完成/进行中子任务行和当前主任务行渲染为带 `data-progress-anchor` 的可点击按钮，待办子任务行与工具卡的 `ProgressTaskList` SHALL 保持不可点击；点击后会话 SHALL 定位到锚点消息并高亮，必要时展开折叠的 Process details、顺序加载更早历史页直到找到目标（已加载条目只扩大渲染窗口），会话切换或卸载 SHALL 中止加载，找不到目标时 SHALL 保持视图不变。
+服务端在读取活跃分支进度时 SHALL 派生仅用于页面跳转的 `anchors`（`mainTask`、与 `tasks` 对齐的 `tasks[]`、与 `history` 对齐的 `history[]`，缺失位置为 `null`），随 `progress_update`、`get_state`、会话快照与上下文路由下发；持久化的 `pi-web:progress` 自定义条目 SHALL NOT 写入 `anchors`。锚点以任务执行区间起点为准：由 `update_progress` 调用开始的主任务或子任务，起点为包含该调用的 assistant 消息条目之后活跃分支上的第一条可渲染消息（assistant/user 消息或 compaction/branch_summary），没有后续消息时回退到包含该调用的 assistant 消息条目；完成任务 SHALL 延续其最近一次 `in_progress` 区间的起点；未观察到 `in_progress` 就转为 `completed` 的任务 SHALL 回退到上一进度快照的工作窗口起点（即上一 `update_progress` 调用之后的第一条可渲染消息），仅在没有上一快照或其无标记时才回退到将其标为 `completed` 的调用消息；进行中子任务 SHALL 为最近一次进入 `in_progress` 的调用起点；待办任务为 `null`；归档历史主任务 SHALL 记录被归档主任务区间的起点；主任务未完成时改名 SHALL 保留起点，新主任务归档旧主任务时 SHALL 丢弃旧子任务锚点；没有对应工具调用的 settle 收尾条目 SHALL 保留已携带的锚点；清空条目 SHALL 重置锚点；`parseProgressState` SHALL 保留合法 wire anchors 并忽略非法 anchors 而不丢弃进度状态。进度面板在存在跳转回调与有效锚点时 SHALL 把历史主任务行、已完成/进行中子任务行和当前主任务行渲染为带 `data-progress-anchor` 的可点击按钮，待办子任务行与工具卡的 `ProgressTaskList` SHALL 保持不可点击；点击后会话 SHALL 定位到锚点消息并高亮，必要时展开折叠的 Process details、顺序加载更早历史页直到找到目标（已加载条目只扩大渲染窗口），会话切换或卸载 SHALL 中止加载，找不到目标时 SHALL 保持视图不变。
 
 #### Scenario: SCN-PROGRESS-035 derives execution interval anchors and parses wire anchors
 - **WHEN** 活跃分支依次包含开始/完成主任务与子任务的 `update_progress` 调用及其后的工作消息、归档历史主任务、未完成时改名、无工具调用的 settle 收尾、清空条目，以及带 `anchors` 的 wire payload 或非法 anchors
@@ -218,3 +218,17 @@ pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `
 - **WHEN** 用户点击面板中带锚点的任务行，目标条目已加载或位于更早的分页历史中
 - **THEN** 桌面与移动端面板都收到 `jumpToProgressAnchor` 回调；已加载目标只扩大渲染窗口并设置待跳转条目；未加载目标顺序分页直到某页包含目标，再扩大渲染窗口，找不到目标保持视图不变；跳转布局副作用等待条目加载并定位 `[data-entry-id]`，必要时扩大窗口或展开包含目标的折叠 Process details，找到后 `scrollToMessage` 滚动并闪烁高亮后清除待跳转；会话切换与卸载中止控制器并清除待跳转
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "progress task links jump the transcript to their anchor entry" components/ChatWindow.progress-panel.test.mjs`
+
+#### Scenario: SCN-PROGRESS-040 batched completions anchor at the previous work window's start
+- **WHEN** 任务在上一快照仍为 `pending`，在后续快照被一次性批量标为 `completed`（没有观测到其 `in_progress`），包括跨过一次只完成其他任务的中间快照，以及首个快照即已完成的任务
+- **THEN** 批量完成的任务锚点取上一快照的工作窗口起点（上一 `update_progress` 调用后的第一条可渲染消息，即该批工作实际发生区间的起点）而不是完成调用消息；跨中间快照时取紧邻的前一快照窗口；首个快照即已完成的任务仍回退到该快照的调用消息；路由测试中对应子任务的锚点同步为上一条快照后的第一条工作消息
+- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "batched completions anchor at the previous work window's start" lib/progress.test.mjs`
+
+### Requirement: 子代理委派的进度更新
+
+`update_progress` 的 description 与 prompt guidelines SHALL 明确要求：把子任务委派给 `Agent` 子代理前先把该子任务标为 `in_progress`，子代理完成/回报（前台结果或后台通知）后立即调用 `update_progress`，把已完成委派子任务标为 `completed` 并把下一个子任务标为 `in_progress`，且不得让委派子任务长时间保持 `pending` 后一次性补标。进度扩展 SHALL 在顶层 `tool_result` 的 `details.kind === "pi-web-subagent"` 结果上追加定向 `<progress-reminder>`：终态（`completed`/`failed`/`aborted`/`interrupted`）结果在计划未完成时提示子代理刚完成、立即更新进度并回显当前完整计划；`Agent` 启动的非终态结果在计划未完成时提示先标记被委派子任务 `in_progress`；追加时 SHALL 保留原结果的 `structuredContent` 并重置普通提醒计数；计划已完成或不存在、嵌套调用（`parentToolCallId`）与 `reminders: false` 时 SHALL 不追加定向提醒。
+
+#### Scenario: SCN-PROGRESS-039 subagent delegation guidance and targeted reminders
+- **WHEN** 扩展注册 `update_progress`，或顶层 `tool_result` 返回 `details.kind === "pi-web-subagent"` 的结果（前台完成、后台启动、计划已完成、无计划、嵌套调用或 `reminders: false`）
+- **THEN** description 与 guidelines 要求委派子任务给 `Agent` 前标 `in_progress`、子代理完成/回报后立即更新进度（覆盖前台结果与后台通知）、不把委派子任务留待最终一次性补标；完成的子代理结果在计划未完成时追加提醒要求立即更新进度并保留 `structuredContent`，`Agent` 后台启动结果追加提醒要求先标 `in_progress`；计划完成/不存在、嵌套调用和 `reminders: false` 不追加；追加定向提醒后不重复追加普通提醒
+- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "subagent guidance asks for progress updates around delegation|a subagent result reminds the model to update an open plan" lib/progress-extension.test.mjs`

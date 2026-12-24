@@ -31,11 +31,15 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   `in_progress` subtasks and the main task when no subtask is `pending`, or closes stale subtasks
   under a main task already marked completed), `progressInProgressTasks`, `progressPreviewText`
   (count and the current main task title), `progressResultText`, `progressTaskListText` (main task
-  line plus numbered subtasks) and the reminder/resync text helpers. Subtasks keep the submitted
-  plan order.
+  line plus numbered subtasks) and the reminder/resync text helpers, including
+  `progressSubagentStartedReminderText` and `progressSubagentFinishedReminderText` for targeted
+  subagent reminders. Subtasks keep the submitted plan order.
 - `lib/progress-extension.ts`: hidden inline extension `pi-web-progress` registering
   `update_progress` with TypeBox schema (`mainTask?: { title, status }`, `tasks: [...]`), prompt
-  guidelines and `execute` that validates, reads the previous active-branch state through
+  guidelines (including the Agent-subagent delegation rule: mark the delegated subtask
+  `in_progress` before the call, update immediately when the subagent finishes/reports, never
+  leave delegated subtasks pending for one final batch) and `execute` that validates, reads the
+  previous active-branch state through
   `ctx.sessionManager.getBranch()`, builds the next state with `nextProgressState`, and appends a
   `pi-web:progress` custom entry (`version: 2`, `mainTask`, `tasks`, `history`, `updatedAt`) or a
   cleared entry (no `mainTask`, empty `tasks`/`history`). `validateProgressInput` rejects a
@@ -58,7 +62,12 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   create the list (with a main task title and status) when the branch has none, or the current
   main task line plus complete subtask list when a plan has open subtasks. Successful
   `update_progress` and `agent_start` reset the count; completed plans are not nudged; nested calls
-  (`parentToolCallId`) are not counted. `session_compact` sets a one-shot flag consumed by
+  (`parentToolCallId`) are not counted. On a top-level `tool_result` whose `details.kind ===
+  "pi-web-subagent"`, appends a targeted `<progress-reminder>` to an open plan: terminal results
+  ask to update progress immediately and echo the full list; a non-terminal `Agent` start asks to
+  mark the delegated subtask `in_progress`; nested calls, complete/missing plans and
+  `reminders: false` get none; the normal call counter resets and `structuredContent` is
+  preserved. `session_compact` sets a one-shot flag consumed by
   `context`, which appends the current main task and subtask list as a transient user-role reminder
   to the next LLM request (not persisted); `session_compact_failed` clears the flag.
 - `lib/progress-copy.ts`: the panel's own five-locale copy table (`title`, `count`, `allDone`,
@@ -195,8 +204,11 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   completion entries have no marker). A marker snapshot's interval start is the first rendered
   message after the progress entry on the branch (assistant/user message, compaction or
   branch_summary), falling back to the marker message when none follows yet. `in_progress` carries
-  its start while it stays in progress; `completed` carries the last in-progress start (or falls
-  back to the completing marker when no in-progress snapshot was seen); pending is `null`. A
+  its start while it stays in progress; `completed` carries the last in-progress start, or for a
+  batch-completed task never seen `in_progress` falls back to the previous snapshot's interval
+  start (the first rendered message after the previous progress call, i.e. the work window's
+  start), using the completing marker only when there is no previous snapshot or it has no
+  marker; pending is `null`. A
   different title after a complete plan archives the previous main start and clears old subtask
   anchors; renaming an open main task keeps the main start; a cleared entry resets everything.
   History anchors are matched to the final history titles from the end; unmatched synthetic/legacy
@@ -290,4 +302,10 @@ collapse arrows and indented subtasks without a guide line). Task jump links are
 anchors`), `lib/progress-extension.integration.test.mjs` (the `update_progress persists...` test's
 live/get_state anchor assertions), `components/ProgressPanel.test.mjs` (`completed and running task
 rows link to their interval start anchors`), and `components/ChatWindow.progress-panel.test.mjs`
-(`progress task links jump the transcript to their anchor entry`).
+(`progress task links jump the transcript to their anchor entry`). Batch-completion fallback
+and subagent guidance/reminders are SCN-PROGRESS-039–040: `lib/progress.test.mjs` (`batched
+completions anchor at the previous work window's start`),
+`app/api/sessions/progress-route.test.mjs` (the batch anchor assertion in `snapshot and context
+routes attach progress interval anchors`), and `lib/progress-extension.test.mjs` (`subagent
+guidance asks for progress updates around delegation`, `a subagent result reminds the model to
+update an open plan`).

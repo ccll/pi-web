@@ -1,5 +1,6 @@
 import { Type } from "typebox";
 import { defineTool, type InlineExtension } from "@earendil-works/pi-coding-agent";
+import { isRecord } from "./is-record";
 import {
   PROGRESS_DATA_VERSION,
   PROGRESS_ENTRY_TYPE,
@@ -15,6 +16,8 @@ import {
   progressNoPlanReminderText,
   progressResultText,
   progressStaleReminderText,
+  progressSubagentFinishedReminderText,
+  progressSubagentStartedReminderText,
   readSessionProgress,
   validateProgressInput,
 } from "./progress";
@@ -59,6 +62,7 @@ const PROGRESS_DESCRIPTION = [
   "Use it when the work needs 3+ distinct actions (file reads, edits, commands) or will take more than a few minutes, even when it is one goal or you only know the first steps. Skip it for one-shot questions, a single trivial edit and purely conversational replies.",
   "Call it before the first tool call with the main task (title and status) and the subtasks you know, marking the one you are about to start in_progress; if you discover mid-way that the work is multi-step, create the list then.",
   "Always send the current main task and its complete subtask list in plan order, not just the changed subtask. Mark subtasks in_progress while they are being worked on; several may be in_progress at once when they run in parallel, and mark each completed as soon as it is done. Mark the main task completed once the whole block is done.",
+  "When delegating a subtask to a subagent with the Agent tool, mark that subtask in_progress before the call, and call update_progress immediately when the subagent finishes or reports (a foreground result or a background notification), marking the completed delegated subtasks and moving the next subtask to in_progress; never leave delegated subtasks pending through many tool calls and close them together in one final update.",
   "One main task is one block of work. When it is complete, the next main task you send archives it in the panel history; renaming an open main task edits it instead.",
   "Pass an empty tasks array without mainTask to clear the panel.",
 ].join(" ");
@@ -71,6 +75,7 @@ const PROGRESS_GUIDELINES = [
   "Every update_progress call sends the current main task and the complete subtask list in plan order; never send only the changed subtask.",
   "Keep one main task per block of work; a different title while the previous main task is still open edits the current main task, while a different title after it is completed archives the completed one in the panel history.",
   "Prefer one subtask in_progress at a time; several subtasks may be in_progress at once only when they genuinely run in parallel.",
+  "When delegating a subtask to a subagent (Agent tool), mark that subtask in_progress before the call and call update_progress immediately when the subagent finishes or reports, whether the result arrives in the foreground or as a background notification; mark the completed delegated subtasks completed and the next subtask in_progress. Never leave delegated subtasks pending through many tool calls and close them together in one final update.",
   "Keep the main task and subtask titles short and concrete, in the user's language.",
 ];
 
@@ -169,6 +174,27 @@ export function createProgressExtension(options: ProgressExtensionOptions = {}):
           return;
         }
         if (event.parentToolCallId) return;
+        if (isRecord(event.details) && event.details.kind === "pi-web-subagent") {
+          const status = event.details.status;
+          const terminal = status === "completed"
+            || status === "failed"
+            || status === "aborted"
+            || status === "interrupted";
+          const started = !terminal && event.toolName === "Agent";
+          if (terminal || started) {
+            const state = readSessionProgress(ctx.sessionManager.getBranch());
+            if (state && !progressIsComplete(state)) {
+              toolCallsSinceProgress = 0;
+              const text = terminal
+                ? progressSubagentFinishedReminderText(state)
+                : progressSubagentStartedReminderText(state);
+              return {
+                content: [...event.content, { type: "text" as const, text: `\n\n${text}` }],
+                ...(event.structuredContent !== undefined ? { structuredContent: event.structuredContent } : {}),
+              };
+            }
+          }
+        }
         toolCallsSinceProgress += 1;
         if (toolCallsSinceProgress < PROGRESS_REMINDER_AFTER_CALLS) return;
         toolCallsSinceProgress = 0;

@@ -133,7 +133,7 @@ test("snapshot and context routes attach progress interval anchors", async (t) =
     updatedAt: "2026-01-01T00:00:00.000Z",
   });
   const work1 = manager.appendMessage(assistantText("first work"));
-  const call2 = manager.appendMessage(progressCall("call-2"));
+  manager.appendMessage(progressCall("call-2"));
   manager.appendCustomEntry(PROGRESS_ENTRY_TYPE, {
     version: 2,
     mainTask: { title: "Main A", status: "completed" },
@@ -173,7 +173,7 @@ test("snapshot and context routes attach progress interval anchors", async (t) =
   const branchWork2 = await request(getContext, `/api/sessions/${id}/context?leafId=${work2}`, id);
   assert.deepEqual(branchWork2.context.progress.anchors, {
     mainTask: work1,
-    tasks: [work1, call2],
+    tasks: [work1, work1],
     history: [null],
   });
 

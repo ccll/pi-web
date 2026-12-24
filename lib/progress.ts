@@ -433,6 +433,7 @@ export function readSessionProgressWithAnchors(
   const branch = activeBranch(entries, leafId);
   let finalState: ProgressState | null = null;
   let previous: ProgressState | null = null;
+  let previousIntervalStart: string | undefined;
   let currentMainStart: string | undefined;
   let currentTaskAnchors = new Map<string, { status: ProgressTaskStatus; start?: string }>();
   let archived: { title: string; start?: string }[] = [];
@@ -445,6 +446,7 @@ export function readSessionProgressWithAnchors(
     if (snapshot === null) {
       finalState = null;
       previous = null;
+      previousIntervalStart = undefined;
       currentMainStart = undefined;
       currentTaskAnchors = new Map();
       archived = [];
@@ -494,12 +496,13 @@ export function readSessionProgressWithAnchors(
           && (previousAnchor.status === "in_progress" || previousAnchor.status === "completed")
           && previousAnchor.start !== undefined
           ? previousAnchor.start
-          : marker;
+          : previousIntervalStart ?? marker;
       }
       nextTaskAnchors.set(key, start !== undefined ? { status: task.status, start } : { status: task.status });
     }
     currentTaskAnchors = nextTaskAnchors;
     previous = snapshot;
+    previousIntervalStart = intervalStart;
     finalState = snapshot;
   }
 
@@ -637,6 +640,22 @@ export function progressStaleReminderText(state: ProgressState, toolCalls: numbe
     `update_progress has not been updated for ${toolCalls} tool calls. Current list (send the current main task and the complete subtask list in plan order when you call it):`,
     progressTaskListText(state),
     "Mark finished subtasks completed and the subtask being worked on in_progress; never batch completions. Mark the main task completed once its block of work is done.",
+  ].join("\n"));
+}
+
+/** Appended to a subagent start result when a plan is still open. */
+export function progressSubagentStartedReminderText(state: ProgressState): string {
+  return progressReminderBlock([
+    "A subagent is working on delegated work. Mark the delegated subtask(s) in_progress now before continuing, and update_progress as soon as its result arrives. Current list (send the current main task and the complete subtask list in plan order when you call it):",
+    progressTaskListText(state),
+  ].join("\n"));
+}
+
+/** Appended to a subagent completion result when a plan is still open. */
+export function progressSubagentFinishedReminderText(state: ProgressState): string {
+  return progressReminderBlock([
+    "A subagent run just finished. If it completes subtasks, call update_progress now before any other tool call: mark them completed and the next subtask in_progress (send the current main task and the complete list in plan order). Do not leave completed work pending for a later batch. Current list:",
+    progressTaskListText(state),
   ].join("\n"));
 }
 
