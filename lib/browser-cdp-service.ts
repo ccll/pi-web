@@ -121,27 +121,16 @@ class CdpBrowserManager {
       this.unsubscribeClose = conn.onClose(() => this.handleConnectionClosed(conn));
       await conn.send("Target.setDiscoverTargets", { discover: true }).catch(() => {});
       await conn.send("Browser.setDownloadBehavior", { behavior: "deny", eventsEnabled: false }).catch(() => {});
+      // Drop any unmanaged page targets (the headless launch's about:blank and
+      // session-restored headful windows). Headful Chrome stays alive with zero
+      // windows because of --keep-alive-for-test.
+      await this.closeUnmanagedPageTargets(conn);
       if (this.headful) {
-        // Headful Chrome starts with --no-startup-window: no unmanaged page to
-        // clean up, and headful pages keep their real UA/UA-CH untouched.
+        await sleep(120);
+        await this.closeUnmanagedPageTargets(conn);
+        // Headful pages keep their real UA/UA-CH untouched.
         this.identity = null;
       } else {
-        // The launch URL opens one unmanaged page target; drop it so only
-        // sidebar-owned tabs exist.
-        try {
-          const result = await conn.send("Target.getTargets");
-          const infos = Array.isArray(result.targetInfos) ? result.targetInfos : [];
-          for (const info of infos) {
-            if (!isRecord(info)) continue;
-            if (info.type !== "page") continue;
-            const targetId = typeof info.targetId === "string" ? info.targetId : "";
-            if (targetId !== "" && !this.targetToTab.has(targetId)) {
-              void conn.send("Target.closeTarget", { targetId }).catch(() => {});
-            }
-          }
-        } catch {
-          /* best effort */
-        }
         this.identity = await this.probeIdentity(conn);
       }
     })();
@@ -179,6 +168,23 @@ class CdpBrowserManager {
     }
     this.pages.clear();
     this.targetToTab.clear();
+  }
+
+  private async closeUnmanagedPageTargets(conn: CdpConnection): Promise<void> {
+    try {
+      const result = await conn.send("Target.getTargets");
+      const infos = Array.isArray(result.targetInfos) ? result.targetInfos : [];
+      for (const info of infos) {
+        if (!isRecord(info)) continue;
+        if (info.type !== "page") continue;
+        const targetId = typeof info.targetId === "string" ? info.targetId : "";
+        if (targetId !== "" && !this.targetToTab.has(targetId)) {
+          void conn.send("Target.closeTarget", { targetId }).catch(() => {});
+        }
+      }
+    } catch {
+      /* best effort */
+    }
   }
 
   /** Read Chrome's real UA-CH metadata from a secure context, then replace the HeadlessChrome UA token. */
