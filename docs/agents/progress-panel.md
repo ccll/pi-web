@@ -21,8 +21,9 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   `parseProgressState` (version 2 plus version 1 migration: a flat `tasks` list with optional
   `summary` becomes one current main task whose title is `summary`, else the in-progress or first
   subtask title), `readSessionProgress` (active branch walk from a leaf or last entry),
-  `progressCounts` (current subtasks only), `progressIsComplete` (main task marked completed or
-  all its subtasks completed), `completeProgressOnSettle` (settle-time completion: closes
+  `progressCounts` (current subtasks only), `progressIsComplete` (all subtasks completed when
+  there are subtasks, otherwise the main task marked completed; a main task marked completed with
+  unfinished subtasks is not complete), `completeProgressOnSettle` (settle-time completion: closes
   `in_progress` subtasks and the main task when no subtask is `pending`, or closes stale subtasks
   under a main task already marked completed), `progressInProgressTasks`, `progressPreviewText`
   (count and the current main task title), `progressResultText`, `progressTaskListText` (main task
@@ -33,7 +34,8 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   guidelines and `execute` that validates, reads the previous active-branch state through
   `ctx.sessionManager.getBranch()`, builds the next state with `nextProgressState`, and appends a
   `pi-web:progress` custom entry (`version: 2`, `mainTask`, `tasks`, `history`, `updatedAt`) or a
-  cleared entry (no `mainTask`, empty `tasks`/`history`). An empty task array without `mainTask`
+  cleared entry (no `mainTask`, empty `tasks`/`history`). `validateProgressInput` rejects a
+  `completed` mainTask while any subtask is not completed. An empty task array without `mainTask`
   clears the panel. The guidance asks for the current main task (title and status) plus the
   complete subtask list in plan order, says a new main task archives the completed one in the
   panel history, and gives concrete triggers (3+ distinct tool actions or more than a few minutes,
@@ -106,7 +108,7 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   the arc on its new share at once instead of snapping back to the old completed edge. Completed
   subtask titles fade to 80% with no strike-through and keep the original green circular check
   (success-filled circle with a check); history main task rows are faded rows with the same green circular check above the current main row,
-  spaced exactly like the other main task rows (2px 5px row padding, gap 0, no extra gap or divider line), and the current main row keeps its text color while work is open; once its subtasks are all completed (or its status is completed) it carries `data-progress-main-complete="true"`, swaps the chevron for the green circular check, and its title fades to 80% like the completed subtasks and history rows. Main task titles (history
+  spaced exactly like the other main task rows (2px 5px row padding, gap 0, no extra gap or divider line), and the current main row keeps its text color while work is open; once its subtasks are all completed (or, with no subtasks, its status is completed) it carries `data-progress-main-complete="true"`, swaps the chevron for the green circular check, and its title fades to 80% like the completed subtasks and history rows. Main task titles (history
   included) use regular weight (`font-weight: 400`), subtask titles are one size smaller (10.5px, line-height
   1.3), and rows sit tight (2px 5px padding, zero list gap). The in-progress subtask is neither
   bold nor boxed: no background tint, no highlighted border, only the accent spinner and body text
@@ -170,11 +172,15 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   Version 1 entries (flat tasks + optional summary) still parse into one current main task.
 - The state is the current main task plus its subtasks and history. `history` keeps only
   `{ title, status, completed, total }` of completed main tasks (never their subtasks); older
-  session entries on the branch still preserve every full snapshot. `nextProgressState` owns the
-  rollover rule: a different title after the previous main task was completed (marked completed
-  or all subtasks completed) archives it; a different title while the previous main task is open
-  edits the current main task and adds no history row; a same-title update never archives. History
-  is capped at 100 rows, oldest dropped.
+  session entries on the branch still preserve every full snapshot. `progressIsComplete` owns the
+  completion rule: a plan with subtasks is complete only when every subtask is completed; a plan
+  without subtasks is complete when the main task is marked completed. A main task marked
+  `completed` while subtasks are unfinished is therefore not complete (legacy entries still parse
+  and render incomplete; `validateProgressInput` rejects new calls with that combination).
+  `nextProgressState` owns the rollover rule: a different title after the previous plan was
+  complete archives it; a different title while the previous main task is open (including a
+  legacy completed main task with unfinished subtasks) edits the current main task and adds no
+  history row; a same-title update never archives. History is capped at 100 rows, oldest dropped.
 - Subtasks render in the submitted plan order, never regrouped by status, so the list reads as the
   plan's progression. Several subtasks may be `in_progress` at once: every one gets its own
   spinner, and the result text joins all their titles with `, `. The header's single-line title is

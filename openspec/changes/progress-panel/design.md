@@ -52,10 +52,11 @@ cache。side chat 的 tool policy 仍会拦下对 `update_progress` 的调用，
 
 工具描述与 `promptGuidelines` 明确告诉模型：多步任务开始时调用，每次发送当前主任务（标题
 与状态）及其按计划顺序排列的完整子任务表；允许多个子任务同时 `in_progress`（并行推进）；
-主任务标记 `completed` 后换新标题即归档旧主任务。`execute` 从活跃分支读上一次状态并用
-`nextProgressState` 折叠历史，模型只提交当前主任务。`TypeBox` schema 之外，`execute` 仍用
-`validateProgressInput` 做边界校验（主任务/子任务空标题、非法状态、超过 40 子任务或 200 字符
-上限、有子任务却缺 `mainTask`、历史计数非法都在写条目前拒绝）。
+有子任务时全部子任务 `completed`（无子任务时主任务标记 `completed`）后换新标题即归档旧主任务。
+`execute` 从活跃分支读上一次状态并用 `nextProgressState` 折叠历史，模型只提交当前主任务。
+`TypeBox` schema 之外，`execute` 仍用 `validateProgressInput` 做边界校验（主任务/子任务空标题、
+非法状态、超过 40 子任务或 200 字符上限、有子任务却缺 `mainTask`、主任务标 `completed` 但仍有
+未完成子任务、历史计数非法都在写条目前拒绝）。
 
 ## 激活与运行时提醒
 
@@ -81,7 +82,7 @@ cache。side chat 的 tool policy 仍会拦下对 `update_progress` 的调用，
 - 侧聊复用父会话工具表只为 prompt cache，调用也会被策略拦下，所以 `createProgressExtension({
   reminders: !isSideChat })` 对侧聊关闭全部提醒与压缩注入，工具本身照旧注册。
 
-- settle 收尾：模型偶尔会在完成最后一项工作后忘记再调用一次 `update_progress`，导致会话已空闲而面板仍显示最后一条任务 `in_progress` 并旋转。扩展监听 `agent_before_settle`，在 outcome 为 `completed` 时读取活跃分支进度并通过 boundary entries 追加一条收尾条目：主任务未完成且没有 `pending` 子任务时把全部 `in_progress` 子任务与主任务标为 `completed`（保留计划顺序、标题、历史与 `updatedAt` 更新时间）；主任务已标 `completed` 却仍有未完成子任务时把它们补齐为 `completed`；有 `pending` 子任务表示这一轮尚未完成计划，中止/出错（outcome 不是 `completed`）表示结果不可信，均不修改。boundary 追加经 `_commitBoundaryDrafts` 触发 `entry_appended`，wrapper 立即向页面推送 `progress_update`，`get_state` 与快照也读到收尾后的完成态；侧聊 `reminders: false` 不注册该行为。
+- settle 收尾：模型偶尔会在完成最后一项工作后忘记再调用一次 `update_progress`，导致会话已空闲而面板仍显示最后一条任务 `in_progress` 并旋转。扩展监听 `agent_before_settle`，在 outcome 为 `completed` 时读取活跃分支进度并通过 boundary entries 追加一条收尾条目：主任务未完成且没有 `pending` 子任务时把全部 `in_progress` 子任务与主任务标为 `completed`（保留计划顺序、标题、历史与 `updatedAt` 更新时间）；旧条目中主任务已标 `completed` 却仍有未完成子任务时把它们补齐为 `completed`；有 `pending` 子任务表示这一轮尚未完成计划，中止/出错（outcome 不是 `completed`）表示结果不可信，均不修改。boundary 追加经 `_commitBoundaryDrafts` 触发 `entry_appended`，wrapper 立即向页面推送 `progress_update`，`get_state` 与快照也读到收尾后的完成态；侧聊 `reminders: false` 不注册该行为。
 
 阈值为 8 次工具调用：普通 3–8 步任务通常会在 8 次调用内由模型主动建表，提醒只在模型漏掉
 时补位；对真正琐碎但调用很多的收尾工作，提醒文案允许忽略。
@@ -136,11 +137,13 @@ cache。side chat 的 tool policy 仍会拦下对 `update_progress` 的调用，
   圆形勾，标题变淡且不渲染其子任务），当前主任务排在最后并展开（左侧是向下展开箭头），其子任务按提交时的自然顺序缩进展开在其下；子任务只用缩进（18px，让图标左缘与父任务标题
   文字左缘对齐）体现父子关系，不画竖向引导线；主任务标题（含历史行）用常规字重 400，子任务标题 10.5px、行高 1.3，行内边距 2px 5px 且列表 gap 0 更紧凑（历史与当前主任务同用这套行距，不额外加间距或分隔线）；
   进行中子任务不加粗、不加高亮外框或背景色，只用 accent 八点旋转环（可同时多行，不是封闭圆圈）
-  与正文色标识；完成项文字变淡并用绿色圆形勾（保留原实心圆样式），当前主任务全部子任务完成（或标记 completed）后其标题也变淡为 80% `--text-dim`、左侧展开箭头改为绿色圆形勾（带 `data-progress-main-complete`），子任务仍显示在其下；待办用空心圆；旋转环（extent 7.6667）、绿勾（外径 11.475px）与空心圆（11.5px）可视外径一致且行内圆心同为 y=7px；总高度超过面板上限时在唯一的
+  与正文色标识；完成项文字变淡并用绿色圆形勾（保留原实心圆样式），当前主任务全部子任务完成（无子任务时主任务标记 completed）后其标题也变淡为 80% `--text-dim`、左侧展开箭头改为绿色圆形勾（带 `data-progress-main-complete`），子任务仍显示在其下；待办用空心圆；旋转环（extent 7.6667）、绿勾（外径 11.475px）与空心圆（11.5px）可视外径一致且行内圆心同为 y=7px；总高度超过面板上限时在唯一的
   `.progress-panel-body` 内纵向滚动；任务状态变化或重新展开时 `ProgressPanelView` 把主体 `scrollTop` 设为 `scrollHeight`，自动滚到底部最新任务区域；
-- 当前主任务完成（标记 `completed` 或子任务全部完成）时面板加 `is-complete`，环、进度条与计数
-  切换为 success 色并显示「全部完成」，标题仍是主任务标题，但不给面板本身加成功色边框或任何
-  外发光/光晕特效；
+- 当前主任务完成（有子任务时全部子任务 `completed`，无子任务时主任务 `completed`）时面板加
+  `is-complete`，环、进度条与计数切换为 success 色并显示「全部完成」，标题仍是主任务标题，但不给
+  面板本身加成功色边框或任何外发光/光晕特效；主任务状态为 `completed` 但仍有未完成子任务时不
+  算完成，标题栏计数、环、进度条与主任务行都按未完成显示（旧条目可能带这种不一致状态，新的
+  `update_progress` 调用会被校验拒绝）；
 - `prefers-reduced-motion` 下关闭旋转、两种进度环呼吸动画（切片呼吸与整环呼吸）、进度条
   进行中段的呼吸动画与过渡；进行中切片和进度条进行中段保持静态 0.55 透明度，仍能与实心
   完成弧区分；
@@ -155,9 +158,10 @@ min-height: 0` 只占用面板剩余的高度并在内部滚动，避免两者�
 
 状态是 `mainTask`（标题与状态）+ 当前主任务的 `tasks` + `history`。历史项只存
 `{ title, status: "completed", completed, total }`，最多 100 条：旧主任务的子任务不进入面板
-状态，分支条目本身仍保留每次更新的完整快照。归档规则集中在一个纯函数 `nextProgressState`：
-上一个主任务已完成（`mainTask.status === "completed"` 或子任务全部完成）且新主任务标题不同时
-把旧主任务压入历史；上一个主任务未完成时改标题视为编辑当前主任务，不产生历史行；标题相同
+状态，分支条目本身仍保留每次更新的完整快照。完成判定 `progressIsComplete` 有子任务时只看全部
+子任务是否 `completed`，无子任务时才看主任务状态；主任务标 `completed` 但仍有未完成子任务不算
+完成。归档规则集中在一个纯函数 `nextProgressState`：上一个计划已完成（有子任务时全部子任务
+`completed`，无子任务时主任务 `completed`）且新主任务标题不同时把旧主任务压入历史；上一个主任务未完成时改标题视为编辑当前主任务，不产生历史行；标题相同
 不归档；空 `tasks` 且无 `mainTask` 清空整个面板并遮蔽更早计划。version 1 扁平任务表（可带
 `summary`）解析迁移为单个当前主任务（标题取 `summary`，否则进行中或首个子任务标题，状态按
 是否全部完成）。v2 清空条目是无 `mainTask` 的 `{ version: 2, tasks: [], history: [], updatedAt }`。

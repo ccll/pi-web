@@ -171,3 +171,8 @@
 - [x] 28.1 `lib/progress.ts`：新增 `completeProgressOnSettle`，主任务未完成且没有 `pending` 子任务时把 `in_progress` 子任务与主任务标为 `completed`，主任务已 `completed` 但仍有未完成子任务时补齐为 `completed`，保留标题、计划顺序、历史并更新 `updatedAt`
 - [x] 28.2 `lib/progress-extension.ts`：`agent_before_settle` 在 outcome 为 `completed` 时返回 boundary custom entry 追加收尾进度条目，经 `entry_appended` 推送 `progress_update`；有 `pending` 子任务、无进度、中止/出错或 `reminders: false` 时不追加
 - [x] 28.3 测试与说明：`lib/progress.test.mjs`、`lib/progress-extension.test.mjs`、`lib/progress-extension.integration.test.mjs` 新增收尾与跳过用例并更新受影响的集成断言；`spec.md` 新增 SCN-PROGRESS-032；`design.md`、`proposal.md`、`docs/agents/progress-panel.md` 同步；`fork/verify-scenarios.sh progress-panel`、`ledger.py --change progress-panel --check`、`tsc --noEmit`、`npm run lint` 全绿
+
+## 29. 完成态与子任务一致性
+
+- [x] 29.1 `lib/progress.ts`：`progressIsComplete` 有子任务时只看全部子任务 `completed`，无子任务时才看主任务状态；`validateProgressInput` 拒绝 mainTask 标 `completed` 但仍有未完成子任务的调用；`nextProgressState` 对旧的不一致状态按未完成处理（改标题不归档）
+- [x] 29.2 测试与说明：`lib/progress.test.mjs`、`lib/progress-extension.test.mjs`、`components/ProgressPanel.test.mjs` 新增不一致状态与校验用例；`spec.md` 新增 SCN-PROGRESS-034 并更新任务模型/校验/显示要求；`design.md`、`proposal.md`、`docs/agents/progress-panel.md` 同步；`fork/verify-scenarios.sh progress-panel`、`ledger.py --change progress-panel --check`、`tsc --noEmit`、`npm run lint` 全绿

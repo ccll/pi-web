@@ -165,6 +165,13 @@ export function validateProgressInput(input: unknown): ProgressInput {
   }
   const mainTask = checkMainTask(input.mainTask);
   if (!mainTask.ok) throw new Error(mainTask.error);
+  if (
+    mainTask.value.status === "completed"
+    && tasks.value.length > 0
+    && !tasks.value.every((task) => task.status === "completed")
+  ) {
+    throw new Error("mainTask.status completed requires all subtasks completed");
+  }
   return { mainTask: mainTask.value, tasks: tasks.value };
 }
 
@@ -338,10 +345,10 @@ export function progressCounts(state: Pick<ProgressState, "tasks">): ProgressCou
   };
 }
 
-/** A main task is complete when marked completed or when all its subtasks are. */
+/** A plan with subtasks is complete only when every subtask is completed; without subtasks the main task's status decides. */
 export function progressIsComplete(state: Pick<ProgressState, "mainTask" | "tasks">): boolean {
-  if (state.mainTask.status === "completed") return true;
-  return state.tasks.length > 0 && state.tasks.every((task) => task.status === "completed");
+  if (state.tasks.length > 0) return state.tasks.every((task) => task.status === "completed");
+  return state.mainTask.status === "completed";
 }
 
 /**
@@ -355,9 +362,8 @@ export function completeProgressOnSettle(
   state: ProgressState,
   updatedAt = new Date().toISOString(),
 ): ProgressState | null {
-  const allTasksCompleted = state.tasks.every((task) => task.status === "completed");
-  if (progressIsComplete(state)) {
-    if (allTasksCompleted) return null;
+  if (progressIsComplete(state)) return null;
+  if (state.mainTask.status === "completed") {
     return {
       ...state,
       tasks: state.tasks.map((task) => task.status === "completed" ? task : { ...task, status: "completed" }),

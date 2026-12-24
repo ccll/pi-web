@@ -660,6 +660,31 @@ test("a tiny active share falls back to breathing the whole ring", () => {
   assert.match(reducedMotion, /\.progress-panel-ring-active,\s*\.progress-panel-meter-active \{\s*opacity: 0\.55;/);
 });
 
+test("a completed main task with unfinished subtasks keeps the plan incomplete", () => {
+  const html = renderView({
+    version: 2,
+    mainTask: { title: "Wrap up the panel", status: "completed" },
+    tasks: [
+      { title: "One", status: "completed" },
+      { title: "Two", status: "in_progress" },
+      { title: "Three", status: "pending" },
+    ],
+    history: [],
+  });
+  assert.match(html, /class="progress-panel(?=\s|")/);
+  assert.doesNotMatch(html, /data-progress-complete="true"/);
+  assert.doesNotMatch(html, /data-progress-main-complete/);
+  assert.doesNotMatch(html, /class="progress-panel-ring is-complete/);
+  assert.doesNotMatch(html, /progress-panel-ring-check/);
+  assert.match(html, />1 of 3</);
+  assert.equal(headerTitle(html), "Wrap up the panel");
+  assert.match(html, /class="progress-panel-ring is-active is-active-slice"/);
+  assert.match(html, /class="progress-spinner"/);
+  assert.match(html, /data-progress-status="pending"/);
+  assert.match(html, /progress-main-chevron/);
+  assert.doesNotMatch(html, /All done/);
+});
+
 test("an empty plan renders nothing", () => {
   assert.equal(renderView({ version: 2, tasks: [], history: [] }), "");
   assert.equal(renderView({ version: 1, tasks: [] }), "");
