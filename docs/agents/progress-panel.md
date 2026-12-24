@@ -35,22 +35,26 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   `progressSubagentStartedReminderText` and `progressSubagentFinishedReminderText` for targeted
   subagent reminders. Subtasks keep the submitted plan order.
 - `lib/progress-extension.ts`: hidden inline extension `pi-web-progress` registering
-  `update_progress` with TypeBox schema (`mainTask?: { title, status }`, `tasks: [...]`), prompt
-  guidelines (including the Agent-subagent delegation rule: mark the delegated subtask
-  `in_progress` before the call, update immediately when the subagent finishes/reports, never
-  leave delegated subtasks pending for one final batch) and `execute` that validates, reads the
-  previous active-branch state through
+  `update_progress` with TypeBox schema (`mainTask?: { title, status }`, `tasks: [...]`; the title
+  field descriptions carry the short-title/user-language/length rule, while the `mainTask` and
+  `tasks` descriptions carry the rename/archive, whole-list and clear contract) plus a description
+  and prompt guidelines split by pi's channels. The description is the tool contract with a
+  one-line summary as its first line, the complete-list/plan-order rule, parallel `in_progress`
+  allowance, archive/rename and clear semantics, and the concrete triggers (3+ distinct tool
+  actions or more than a few minutes, even for a single goal with only first steps known) and skip
+  rules (one-shot questions, a single trivial edit, purely conversational replies). The prompt
+  guidelines are behavioral rules that each name `update_progress` (or the `Agent` tool): create
+  before the first tool call with the current subtask `in_progress`, revise partial plans, send the
+  complete list every call, complete immediately without batching, prefer one `in_progress`
+  (several only for genuine parallelism), the new-main-task archive rule, and the Agent-subagent
+  delegation rule (mark the delegated subtask `in_progress` before the call, update immediately
+  when the subagent finishes/reports, never leave delegated subtasks pending for one final batch).
+  `execute` validates, reads the previous active-branch state through
   `ctx.sessionManager.getBranch()`, builds the next state with `nextProgressState`, and appends a
   `pi-web:progress` custom entry (`version: 2`, `mainTask`, `tasks`, `history`, `updatedAt`) or a
   cleared entry (no `mainTask`, empty `tasks`/`history`). `validateProgressInput` rejects a
   `completed` mainTask while any subtask is not completed. An empty task array without `mainTask`
-  clears the panel. The guidance asks for the current main task (title and status) plus the
-  complete subtask list in plan order, says a new main task archives the completed one in the
-  panel history, and gives concrete triggers (3+ distinct tool actions or more than a few minutes,
-  even for a single goal with only first steps known), skip rules (one-shot questions, a single
-  trivial edit, purely conversational replies), create-before-first-tool-call with the current
-  subtask `in_progress`, revising partial plans, and immediate completion without batching;
-  several subtasks may be `in_progress` at once for parallel work.
+  clears the panel.
   With `reminders` on (default; off for side chats) the same factory installs runtime hooks:
   `agent_before_settle` with outcome `completed` reads the active branch's progress and, through
   boundary entries, appends a completed progress entry when a plan is open without `pending`

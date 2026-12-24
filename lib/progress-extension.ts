@@ -42,7 +42,7 @@ const MAIN_TASK_SCHEMA = Type.Object({
   }),
   status: STATUS_SCHEMA,
 }, {
-  description: "The current main task. Mark it completed when its block of work is done; starting a new main task archives the completed one in the panel history.",
+  description: "The current main task. Renaming it while open edits it; a different title after the previous task is completed archives the completed one in the panel history.",
 });
 
 const PROGRESS_PARAMETERS = Type.Object({
@@ -53,30 +53,24 @@ const PROGRESS_PARAMETERS = Type.Object({
     }),
     status: STATUS_SCHEMA,
   }), {
-    description: `The complete subtask list of the current main task in plan order, at most ${PROGRESS_MAX_TASKS} items. Send an empty array without mainTask to clear the panel.`,
+    description: `The complete subtask list of the current main task in plan order, at most ${PROGRESS_MAX_TASKS} items. Every call sends the whole list, not only changed subtasks; an empty array without mainTask clears the panel.`,
   }),
 });
 
 const PROGRESS_DESCRIPTION = [
-  "Track multi-step work in the progress panel beside the conversation: the current main task and its completed, in progress and upcoming subtasks.",
-  "Use it when the work needs 3+ distinct actions (file reads, edits, commands) or will take more than a few minutes, even when it is one goal or you only know the first steps. Skip it for one-shot questions, a single trivial edit and purely conversational replies.",
-  "Call it before the first tool call with the main task (title and status) and the subtasks you know, marking the one you are about to start in_progress; if you discover mid-way that the work is multi-step, create the list then.",
-  "Always send the current main task and its complete subtask list in plan order, not just the changed subtask. Mark subtasks in_progress while they are being worked on; several may be in_progress at once when they run in parallel, and mark each completed as soon as it is done. Mark the main task completed once the whole block is done.",
-  "When delegating a subtask to a subagent with the Agent tool, mark that subtask in_progress before the call, and call update_progress immediately when the subagent finishes or reports (a foreground result or a background notification), marking the completed delegated subtasks and moving the next subtask to in_progress; never leave delegated subtasks pending through many tool calls and close them together in one final update.",
-  "One main task is one block of work. When it is complete, the next main task you send archives it in the panel history; renaming an open main task edits it instead.",
-  "Pass an empty tasks array without mainTask to clear the panel.",
-].join(" ");
+  "Track multi-step work in the progress panel beside the conversation: one main task with its in-progress, completed and upcoming subtasks.",
+  "Every call sends the current main task (title and status) and the complete subtask list in plan order; several may be in_progress at once. A different main task title after the previous one is completed archives it to the panel history; renaming an open main task edits it. Pass an empty tasks array without mainTask to clear the panel. Use it when the work needs 3+ distinct actions or will take more than a few minutes; skip one-shot questions, a single trivial edit and purely conversational replies.",
+].join("\n");
 
 const PROGRESS_GUIDELINES = [
   "Use update_progress when the work needs 3+ distinct actions (file reads, edits, commands) or will take more than a few minutes, even when it is one goal or you only know the first steps. Skip it for one-shot questions, a single trivial edit and purely conversational replies.",
-  "Create the list before the first tool call with a short main task title and status plus the subtasks you know, marking the one you are about to start in_progress; if the work turns out multi-step mid-way, create the list then.",
-  "Start with the steps you know and revise the subtask list as you learn; adding, splitting or dropping subtasks is fine.",
-  "Mark a subtask completed as soon as it is done and the next one in_progress before starting it; never batch completions or leave finished work in_progress. Mark the main task completed once its block of work is done.",
+  "Call update_progress before the first tool call with a short main task title and status plus the subtasks you know, marking the one you are about to start in_progress; create the list when the work turns out to be multi-step mid-way.",
+  "With update_progress, start with the steps you know and revise the subtask list as you learn; adding, splitting or dropping subtasks is fine.",
   "Every update_progress call sends the current main task and the complete subtask list in plan order; never send only the changed subtask.",
-  "Keep one main task per block of work; a different title while the previous main task is still open edits the current main task, while a different title after it is completed archives the completed one in the panel history.",
-  "Prefer one subtask in_progress at a time; several subtasks may be in_progress at once only when they genuinely run in parallel.",
-  "When delegating a subtask to a subagent (Agent tool), mark that subtask in_progress before the call and call update_progress immediately when the subagent finishes or reports, whether the result arrives in the foreground or as a background notification; mark the completed delegated subtasks completed and the next subtask in_progress. Never leave delegated subtasks pending through many tool calls and close them together in one final update.",
-  "Keep the main task and subtask titles short and concrete, in the user's language.",
+  "With update_progress, mark a subtask completed as soon as it is done and the next one in_progress before starting it; never batch completions or leave finished work in_progress. Mark the main task completed once its block of work is done.",
+  "With update_progress, prefer one subtask in_progress at a time; several subtasks may be in_progress at once only when they genuinely run in parallel.",
+  "Keep one main task per block of work in update_progress; a different title while the previous main task is still open edits the current main task, while a different title after it is completed archives the completed one in the panel history.",
+  "When delegating a subtask to a subagent with the Agent tool, use update_progress to mark that subtask in_progress before the call and call update_progress immediately when the subagent finishes or reports (a foreground result or a background notification), marking the completed delegated subtasks completed and the next subtask in_progress; never leave delegated subtasks pending through many tool calls and close them together in one final update.",
 ];
 
 /**

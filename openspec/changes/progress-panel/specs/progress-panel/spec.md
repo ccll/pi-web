@@ -8,11 +8,11 @@
 
 ### Requirement: 进度工具
 
-pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `update_progress`，SHALL 在 description 与 prompt guidelines 中给出可判定的触发条件（3+ 个不同工具动作或预计数分钟）与跳过条件（一问一答、单次小改、纯聊天），要求每次发送当前主任务（标题与状态）及当前主任务的完整子任务表（按计划顺序），把当前子任务标为 `in_progress`、允许只列已知步骤后再修订、完成即标记且禁止批量补标（并允许并行标记多个 `in_progress`），主任务完成后再发送不同标题的新主任务时旧主任务归档到历史；传入空任务表且不传 `mainTask` 清空面板；并且 SHALL 在写入会话条目前校验参数（主任务与子任务标题非空且不超过 200 字符、状态为三态之一、子任务最多 40 项、有子任务时必须带主任务、主任务标 `completed` 时所有子任务必须已 `completed`、历史每项计数满足 0 <= completed <= total <= 40 且最多 100 条）。
+pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `update_progress`：description SHALL 说明工具契约（首行是一句用途摘要；每次发送当前主任务（标题与状态）及当前主任务的完整子任务表（按计划顺序）、允许多个子任务同时处于 `in_progress`、主任务完成后再发送不同标题的新主任务时旧主任务归档到历史及改名编辑规则、传入空任务表且不传 `mainTask` 清空面板）并给出可判定的触发条件（3+ 个不同工具动作或预计数分钟）与跳过条件（一问一答、单次小改、纯聊天）；prompt guidelines SHALL 给出行为规则且每条自带工具名（`update_progress` 或 `Agent` 工具）：第一次工具调用前建表并把当前子任务标为 `in_progress`、允许先列已知步骤后再修订、每次发送完整子任务表、完成即标记且禁止批量补标（允许并行标记多个 `in_progress`，偏好一次一个）、新主任务归档规则；并且 SHALL 在写入会话条目前校验参数（主任务与子任务标题非空且不超过 200 字符、状态为三态之一、子任务最多 40 项、有子任务时必须带主任务、主任务标 `completed` 时所有子任务必须已 `completed`、历史每项计数满足 0 <= completed <= total <= 40 且最多 100 条）。
 
 #### Scenario: SCN-PROGRESS-001 update_progress registers its model guidance
 - **WHEN** 扩展加载并注册工具
-- **THEN** 注册的是 `update_progress`，描述与 prompt guidelines 要求多步任务发送当前主任务（标题与状态）与按计划顺序的完整子任务表、允许多个子任务同时处于 `in_progress`，并说明新主任务归档已完成的主任务
+- **THEN** 注册的是 `update_progress`，description 给出当前主任务与按计划顺序的完整子任务表、允许多个 `in_progress`、归档与清空契约，prompt guidelines 要求每次发送当前主任务与完整子任务表并保留并行规则
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "registers update_progress with plan guidance for the model" lib/progress-extension.test.mjs`
 
 #### Scenario: SCN-PROGRESS-002 the tool persists the complete plan
@@ -226,9 +226,9 @@ pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `
 
 ### Requirement: 子代理委派的进度更新
 
-`update_progress` 的 description 与 prompt guidelines SHALL 明确要求：把子任务委派给 `Agent` 子代理前先把该子任务标为 `in_progress`，子代理完成/回报（前台结果或后台通知）后立即调用 `update_progress`，把已完成委派子任务标为 `completed` 并把下一个子任务标为 `in_progress`，且不得让委派子任务长时间保持 `pending` 后一次性补标。进度扩展 SHALL 在顶层 `tool_result` 的 `details.kind === "pi-web-subagent"` 结果上追加定向 `<progress-reminder>`：终态（`completed`/`failed`/`aborted`/`interrupted`）结果在计划未完成时提示子代理刚完成、立即更新进度并回显当前完整计划；`Agent` 启动的非终态结果在计划未完成时提示先标记被委派子任务 `in_progress`；追加时 SHALL 保留原结果的 `structuredContent` 并重置普通提醒计数；计划已完成或不存在、嵌套调用（`parentToolCallId`）与 `reminders: false` 时 SHALL 不追加定向提醒。
+`update_progress` 的 prompt guidelines SHALL 明确要求：把子任务委派给 `Agent` 子代理前先把该子任务标为 `in_progress`，子代理完成/回报（前台结果或后台通知）后立即调用 `update_progress`，把已完成委派子任务标为 `completed` 并把下一个子任务标为 `in_progress`，且不得让委派子任务长时间保持 `pending` 后一次性补标。进度扩展 SHALL 在顶层 `tool_result` 的 `details.kind === "pi-web-subagent"` 结果上追加定向 `<progress-reminder>`：终态（`completed`/`failed`/`aborted`/`interrupted`）结果在计划未完成时提示子代理刚完成、立即更新进度并回显当前完整计划；`Agent` 启动的非终态结果在计划未完成时提示先标记被委派子任务 `in_progress`；追加时 SHALL 保留原结果的 `structuredContent` 并重置普通提醒计数；计划已完成或不存在、嵌套调用（`parentToolCallId`）与 `reminders: false` 时 SHALL 不追加定向提醒。
 
 #### Scenario: SCN-PROGRESS-039 subagent delegation guidance and targeted reminders
 - **WHEN** 扩展注册 `update_progress`，或顶层 `tool_result` 返回 `details.kind === "pi-web-subagent"` 的结果（前台完成、后台启动、计划已完成、无计划、嵌套调用或 `reminders: false`）
-- **THEN** description 与 guidelines 要求委派子任务给 `Agent` 前标 `in_progress`、子代理完成/回报后立即更新进度（覆盖前台结果与后台通知）、不把委派子任务留待最终一次性补标；完成的子代理结果在计划未完成时追加提醒要求立即更新进度并保留 `structuredContent`，`Agent` 后台启动结果追加提醒要求先标 `in_progress`；计划完成/不存在、嵌套调用和 `reminders: false` 不追加；追加定向提醒后不重复追加普通提醒
+- **THEN** guidelines 要求委派子任务给 `Agent` 前标 `in_progress`、子代理完成/回报后立即更新进度（覆盖前台结果与后台通知）、不把委派子任务留待最终一次性补标；完成的子代理结果在计划未完成时追加提醒要求立即更新进度并保留 `structuredContent`，`Agent` 后台启动结果追加提醒要求先标 `in_progress`；计划完成/不存在、嵌套调用和 `reminders: false` 不追加；追加定向提醒后不重复追加普通提醒
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "subagent guidance asks for progress updates around delegation|a subagent result reminds the model to update an open plan" lib/progress-extension.test.mjs`
