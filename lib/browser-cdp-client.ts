@@ -62,3 +62,22 @@ export async function cdpCommand(
 export function cdpStreamUrl(tabId: string): string {
   return `/api/browser/cdp/stream?tabId=${encodeURIComponent(tabId)}`;
 }
+
+const releaseTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+export function cancelScheduledCdpRelease(tabId: string): void {
+  const timer = releaseTimers.get(tabId);
+  if (timer === undefined) return;
+  clearTimeout(timer);
+  releaseTimers.delete(tabId);
+}
+
+/** Release the server page after a tab unmounts; canceled on a quick remount (StrictMode). */
+export function scheduleCdpRelease(tabId: string, delayMs = 1000): void {
+  cancelScheduledCdpRelease(tabId);
+  const timer = setTimeout(() => {
+    releaseTimers.delete(tabId);
+    void cdpCommand(tabId, { type: "release" }).catch(() => {});
+  }, delayMs);
+  releaseTimers.set(tabId, timer);
+}

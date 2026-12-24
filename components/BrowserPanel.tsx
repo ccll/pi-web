@@ -27,7 +27,7 @@ import type {
 } from "@/lib/browser-protocol";
 import { detectBrowserCarrier, getDesktopBrowserBridge, type DesktopBrowserLeaseId, type WebviewElement } from "@/lib/desktop-bridge";
 import { ensureBrowserRuntime, executePageAction, readPageInfo } from "@/lib/browser-page-actions";
-import { resolveBrowserCarrier } from "@/lib/browser-cdp-client";
+import { cancelScheduledCdpRelease, resolveBrowserCarrier, scheduleCdpRelease } from "@/lib/browser-cdp-client";
 import { CdpTabController } from "@/lib/browser-cdp-controller";
 import type { CdpInputEvent } from "@/lib/browser-cdp-protocol";
 
@@ -299,6 +299,7 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
   useEffect(() => {
     if (carrier !== "cdp-stream") return;
     const tabId = tab.id;
+    cancelScheduledCdpRelease(tabId);
     const controller = new CdpTabController({
       tabId,
       initialFacts: {
@@ -327,6 +328,7 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
       if (handleRef.current === controller.handle) handleRef.current = null;
       controller.dispose();
       if (cdpControllerRef.current === controller) cdpControllerRef.current = null;
+      scheduleCdpRelease(tabId);
     };
   }, [carrier, drawFrame, tab.id]);
 
