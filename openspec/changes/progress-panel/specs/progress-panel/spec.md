@@ -197,16 +197,16 @@ pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `
 
 ### Requirement: 进度任务区间锚点与跳转
 
-服务端在读取活跃分支进度时 SHALL 派生仅用于页面跳转的 `anchors`（`mainTask`、与 `tasks` 对齐的 `tasks[]`、与 `history` 对齐的 `history[]`，缺失位置为 `null`），随 `progress_update`、`get_state`、会话快照与上下文路由下发；持久化的 `pi-web:progress` 自定义条目 SHALL NOT 写入 `anchors`。锚点以任务执行区间起点为准：由 `update_progress` 调用开始的主任务或子任务，起点为包含该调用的 assistant 消息条目之后活跃分支上的第一条可渲染消息（assistant/user 消息或 compaction/branch_summary），没有后续消息时回退到包含该调用的 assistant 消息条目；完成任务 SHALL 延续其最近一次 `in_progress` 区间的起点；未观察到 `in_progress` 就转为 `completed` 的任务，若将其标为 `completed` 的 assistant 调用消息本身还包含除 `update_progress` 外的其它工具调用（工作就在该消息内发生），SHALL 锚定到该调用消息，否则 SHALL 回退到上一进度快照的工作窗口起点（即上一 `update_progress` 调用之后的第一条可渲染消息），仅在没有上一快照或其无标记时才回退到将其标为 `completed` 的调用消息；进行中子任务 SHALL 为最近一次进入 `in_progress` 的调用起点；待办任务为 `null`；归档历史主任务 SHALL 记录被归档主任务区间的起点；主任务未完成时改名 SHALL 保留起点，新主任务归档旧主任务时 SHALL 丢弃旧子任务锚点；没有对应工具调用的 settle 收尾条目 SHALL 保留已携带的锚点；清空条目 SHALL 重置锚点；`parseProgressState` SHALL 保留合法 wire anchors 并忽略非法 anchors 而不丢弃进度状态。进度面板在存在跳转回调与有效锚点时 SHALL 把历史主任务行、已完成/进行中子任务行和当前主任务行渲染为带 `data-progress-anchor` 的可点击按钮，待办子任务行与工具卡的 `ProgressTaskList` SHALL 保持不可点击；点击后会话 SHALL 定位到锚点消息并高亮，必要时展开折叠的 Process details、顺序加载更早历史页直到找到目标（已加载条目只扩大渲染窗口），会话切换或卸载 SHALL 中止加载，找不到目标时 SHALL 保持视图不变。
+服务端在读取活跃分支进度时 SHALL 派生仅用于页面跳转的 `anchors`（`mainTask`、与 `tasks` 对齐的 `tasks[]`、与 `history` 对齐的 `history[]`，缺失位置为 `null`），随 `progress_update`、`get_state`、会话快照与上下文路由下发；持久化的 `pi-web:progress` 自定义条目 SHALL NOT 写入 `anchors`。主任务与归档历史主任务锚点 SHALL 指向触发该主任务创建的用户消息：当前主任务 `mainTask` 为首次创建该主任务的进度快照之前活跃分支上最近一条 user 角色消息条目，主任务未完成时改名或后续快照保持已记录的触发消息，新主任务归档旧主任务时归档旧主任务的触发消息并取新快照前最近一条用户消息；创建该主任务的快照之前没有用户消息时回退到该主任务创建调用的执行区间起点（包含 `update_progress` 调用的 assistant 消息条目之后活跃分支上的第一条可渲染消息，没有后续消息时回退到包含该调用的 assistant 消息条目）。子任务锚点以任务执行区间起点为准：由 `update_progress` 调用开始的子任务，起点为包含该调用的 assistant 消息条目之后活跃分支上的第一条可渲染消息（assistant/user 消息或 compaction/branch_summary），没有后续消息时回退到包含该调用的 assistant 消息条目；完成任务 SHALL 延续其最近一次 `in_progress` 区间的起点；未观察到 `in_progress` 就转为 `completed` 的任务，若将其标为 `completed` 的 assistant 调用消息本身还包含除 `update_progress` 外的其它工具调用（工作就在该消息内发生），SHALL 锚定到该调用消息，否则 SHALL 回退到上一进度快照的工作窗口起点（即上一 `update_progress` 调用之后的第一条可渲染消息），仅在没有上一快照或其无标记时才回退到将其标为 `completed` 的调用消息；进行中子任务 SHALL 为最近一次进入 `in_progress` 的调用起点；待办任务为 `null`；归档历史主任务 SHALL 记录被归档主任务创建时的触发用户消息（无用户消息时回退其执行区间起点）；主任务未完成时改名 SHALL 保留已记录的触发用户消息，新主任务归档旧主任务时 SHALL 丢弃旧子任务锚点；没有对应工具调用的 settle 收尾条目 SHALL 保留已携带的锚点；清空条目 SHALL 重置锚点；`parseProgressState` SHALL 保留合法 wire anchors 并忽略非法 anchors 而不丢弃进度状态。进度面板在存在跳转回调与有效锚点时 SHALL 把历史主任务行、已完成/进行中子任务行和当前主任务行渲染为带 `data-progress-anchor` 的可点击按钮，待办子任务行与工具卡的 `ProgressTaskList` SHALL 保持不可点击；点击后会话 SHALL 定位到锚点消息并高亮，必要时展开折叠的 Process details、顺序加载更早历史页直到找到目标（已加载条目只扩大渲染窗口），会话切换或卸载 SHALL 中止加载，找不到目标时 SHALL 保持视图不变。
 
 #### Scenario: SCN-PROGRESS-035 derives execution interval anchors and parses wire anchors
-- **WHEN** 活跃分支依次包含开始/完成主任务与子任务的 `update_progress` 调用及其后的工作消息、归档历史主任务、未完成时改名、无工具调用的 settle 收尾、清空条目，以及带 `anchors` 的 wire payload 或非法 anchors
-- **THEN** 锚点按任务区间起点对齐：后续第一条可渲染消息优先、无后续时回退调用消息，完成的子任务延续其进行中起点，归档历史主任务保留旧主任务起点，改名保留主任务起点，新主任务不继承同标题旧子任务锚点，settle 收尾保留已携带锚点，待办为 `null`，清空重置锚点；`parseProgressState` 保留合法 anchors（含 JSON 后的 `null` 项）并忽略非法 anchors 而不拒绝计划，会话快照与上下文路由按 `leafId` 返回对齐的锚点
+- **WHEN** 活跃分支依次包含创建/归档主任务前的用户消息、开始/完成子任务的 `update_progress` 调用及其后的工作消息、归档历史主任务、主任务未完成时改名、无工具调用的 settle 收尾、清空条目，以及带 `anchors` 的 wire payload 或非法 anchors
+- **THEN** 主任务与归档历史主任务锚点指向创建各自主任务前的最近一条用户消息（主任务未完成时改名或后续快照保留原触发消息，新主任务归档旧主任务时归档旧触发消息并取新触发用户消息，创建前没有用户消息时回退创建调用后的区间起点），子任务锚点按执行区间起点对齐：后续第一条可渲染消息优先、无后续时回退调用消息，完成的子任务延续其进行中起点，新主任务不继承同标题旧子任务锚点，settle 收尾保留已携带锚点，待办为 `null`，清空重置锚点（清空后的新主任务重新取其触发用户消息）；`parseProgressState` 保留合法 anchors（含 JSON 后的 `null` 项）并忽略非法 anchors 而不拒绝计划，会话快照与上下文路由按 `leafId` 返回对齐的锚点
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "derives execution interval anchors|parses wire anchors|snapshot and context routes attach progress interval anchors" lib/progress.test.mjs app/api/sessions/progress-route.test.mjs`
 
 #### Scenario: SCN-PROGRESS-036 live progress_update and get_state carry wire anchors without persisting them
 - **WHEN** 模型在一轮里两次调用 `update_progress` 更新同一份计划后运行结束，页面收到实时 `progress_update` 并读取 `get_state`
-- **THEN** 实时事件与 `get_state` 的进度都带 `anchors`（首次调用回退到其 assistant 调用消息，第二次更新后主任务起点解析为第一次调用后的下一条可渲染消息，子任务延续各自进行中起点），而持久化的 `pi-web:progress` 条目数据不含 `anchors`
+- **THEN** 实时事件与 `get_state` 的进度都带 `anchors`（主任务锚定到触发该计划的用户消息并在两次更新间保持不变，首次子任务调用回退到其 assistant 调用消息，第二次更新后子任务延续各自进行中起点），而持久化的 `pi-web:progress` 条目数据不含 `anchors`
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "update_progress persists the plan, relays progress_update, and get_state reports it" lib/progress-extension.integration.test.mjs`
 
 #### Scenario: SCN-PROGRESS-037 completed and running task rows link to their interval start anchors
@@ -221,8 +221,13 @@ pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `
 
 #### Scenario: SCN-PROGRESS-040 batched completions anchor at the work window or the completing marker
 - **WHEN** 任务在上一快照仍为 `pending`，在后续快照被一次性批量标为 `completed`（没有观测到其 `in_progress`），包括跨过一次只完成其他任务的中间快照、完成调用消息同时携带实际工作工具调用，以及首个快照即已完成的任务
-- **THEN** 完成调用消息只含 `update_progress` 时，批量完成的任务锚点取上一快照的工作窗口起点（上一 `update_progress` 调用后的第一条可渲染消息，即该批工作实际发生区间的起点）而不是完成调用消息；跨中间快照时取紧邻的前一快照窗口；完成调用消息还携带其它工具调用（例如与 `update_progress` 并行的 `bash` commit）时，该类任务的锚点取该完成调用消息，已在上一快照 `in_progress` 的任务仍保留自己的工作窗口起点；首个快照即已完成的任务仍回退到该快照的调用消息；路由测试中对应子任务的锚点同步为上一条快照后的第一条工作消息
+- **THEN** 完成调用消息只含 `update_progress` 时，批量完成的任务锚点取上一快照的工作窗口起点（上一 `update_progress` 调用后的第一条可渲染消息，即该批工作实际发生区间的起点）而不是完成调用消息；跨中间快照时取紧邻的前一快照窗口；完成调用消息还携带其它工具调用（例如与 `update_progress` 并行的 `bash` commit）时，该类任务的锚点取该完成调用消息，已在上一快照 `in_progress` 的任务仍保留自己的工作窗口起点；首个快照即已完成的任务仍回退到该快照的调用消息；主任务与归档历史行锚点仍按触发用户消息；路由测试中对应子任务与主任务/历史行的锚点同步为新规则
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "batched completions anchor at the work window or the completing marker" lib/progress.test.mjs`
+
+#### Scenario: SCN-PROGRESS-041 main task and history rows jump to their triggering user message
+- **WHEN** 活跃分支包含多个用户消息与由 `update_progress` 创建、改名、归档的主任务，以及一个之前没有用户消息的主任务快照
+- **THEN** 当前主任务与每个归档历史主任务行分别锚定到触发它们创建的用户消息（主任务未完成时改名或中途的新用户消息不改变其触发锚点，新主任务取创建它的最近用户消息，归档行保留旧主任务的触发用户消息），创建快照之前没有用户消息时回退到创建调用的区间起点；子任务锚点不受影响
+- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "main task and history anchors point at the triggering user message" lib/progress.test.mjs`
 
 ### Requirement: 子代理委派的进度更新
 

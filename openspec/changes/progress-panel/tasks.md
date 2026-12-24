@@ -195,3 +195,8 @@
 
 - [x] 32.1 `lib/progress.ts`：抽出 `assistantToolCallNames` 供 `assistantHasProgressCall` 与 `assistantHasNonProgressToolCall` 复用；`readSessionProgressWithAnchors` 对从未观测到 `in_progress` 的完成任务，在完成 marker 消息除 `update_progress` 外还有其它工具调用时取 marker，否则保持回退上一快照工作窗口起点（无上一快照或无标记仍回退 marker）
 - [x] 32.2 测试与说明：`lib/progress.test.mjs` 的批量锚点测试改名为 `batched completions anchor at the work window or the completing marker` 并新增 marker 携带工作工具调用的用例；`spec.md` 更新锚点要求与 SCN-PROGRESS-040，同步 `design.md`、`README.md`、`docs/agents/progress-panel.md`；用真实会话验证最后一条 `提交并快进合并到 main` 从 bg_run 消息改锚到 commit 调用消息；`fork/verify-scenarios.sh progress-panel`、`ledger.py --change progress-panel --check`、`tsc --noEmit`、`npm run lint`、`npm test` 全绿
+
+## 33. 主任务与历史行锚定到触发用户消息
+
+- [x] 33.1 `lib/progress.ts`：新增 `triggeringUserMessageId` 在活跃分支上向前取当前进度快照之前最近一条 user 消息；`readSessionProgressWithAnchors` 的当前主任务与归档历史行改用该触发用户消息（创建快照无用户消息时回退到原执行区间起点），未完成改名与同标题后续快照保留原触发，新主任务归档旧触发并取新触发，清空重置；`ProgressAnchors` 注释同步主任务/历史含义，子任务区间起点规则不变
+- [x] 33.2 测试与说明：`lib/progress.test.mjs` 新增 `main task and history anchors point at the triggering user message`（多用户消息、归档、改名、无用户回退）并更新锚点断言；`lib/progress-extension.integration.test.mjs`、`app/api/sessions/progress-route.test.mjs` 更新主任务/历史锚点为触发用户消息；`spec.md` 更新锚点要求与 SCN-PROGRESS-035/036/040 并新增 SCN-PROGRESS-041，同步 `design.md`、`proposal.md`、`README.md`、`docs/agents/progress-panel.md`；真实会话验证当前主任务锚到用户消息 `3a6c3a08`（隐藏滚动条反而让我更疑惑…）、历史主任务锚到 `37993adc`（git history面板中的diff view里…）；`fork/verify-scenarios.sh progress-panel`、`ledger.py --change progress-panel --check`、`tsc --noEmit`、`npm run lint`、`npm test` 全绿

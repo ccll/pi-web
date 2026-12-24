@@ -40,11 +40,11 @@ export interface ProgressHistoryItem {
 }
 
 export interface ProgressAnchors {
-  /** Entry id where the current main task's execution interval starts. */
+  /** Entry id of the user message that triggered the current main task. */
   mainTask?: string;
-  /** Aligned with tasks; null for pending/unknown. */
+  /** Aligned with tasks; execution interval start, null for pending/unknown. */
   tasks: (string | null)[];
-  /** Aligned with history; null when unknown. */
+  /** Aligned with history; triggering user message per completed main task, null when unknown. */
   history: (string | null)[];
 }
 
@@ -54,7 +54,7 @@ export interface ProgressState {
   tasks: ProgressTask[];
   history: ProgressHistoryItem[];
   updatedAt?: string;
-  /** Wire-only execution interval anchors; never persisted in progress entries. */
+  /** Wire-only jump anchors; never persisted in progress entries. */
   anchors?: ProgressAnchors;
 }
 
@@ -401,6 +401,14 @@ function isRenderedProgressMessage(entry: SessionEntry): boolean {
   return entry.message.role === "assistant" || entry.message.role === "user";
 }
 
+function triggeringUserMessageId(branch: readonly SessionEntry[], index: number): string | undefined {
+  for (let candidateIndex = index - 1; candidateIndex >= 0; candidateIndex -= 1) {
+    const candidate = branch[candidateIndex];
+    if (candidate.type === "message" && candidate.message.role === "user") return candidate.id;
+  }
+  return undefined;
+}
+
 function taskAnchorKeys(tasks: readonly ProgressTask[]): string[] {
   const occurrences = new Map<string, number>();
   return tasks.map((task) => {
@@ -412,7 +420,7 @@ function taskAnchorKeys(tasks: readonly ProgressTask[]): string[] {
 
 function alignHistoryAnchors(
   history: readonly ProgressHistoryItem[],
-  archived: readonly { title: string; start?: string }[],
+  archived: readonly { title: string; anchor?: string }[],
 ): (string | null)[] {
   const anchors: (string | null)[] = history.map(() => null);
   let archiveIndex = archived.length - 1;
@@ -420,18 +428,21 @@ function alignHistoryAnchors(
     const item = history[index];
     const archivedItem = archived[archiveIndex];
     if (item.title !== archivedItem.title) continue;
-    anchors[index] = archivedItem.start ?? null;
+    anchors[index] = archivedItem.anchor ?? null;
     archiveIndex -= 1;
   }
   return anchors;
 }
 
 /**
- * The active branch's newest progress state with wire-only execution interval
- * anchors: the first rendered transcript message after each update_progress
- * call that started a main task or subtask interval (or the assistant marker
- * when no message follows yet), aligned to the final main task, tasks and
- * history. `readSessionProgress` stays the pure persisted-state read.
+ * The active branch's newest progress state with wire-only jump anchors:
+ * the current main task and each archived history row point at the user
+ * message that triggered that main task (falling back to the creation
+ * interval start when no user message precedes the snapshot), while each
+ * subtask points at the first rendered transcript message after the
+ * update_progress call that started its interval (or the assistant marker
+ * when no message follows yet). `readSessionProgress` stays the pure
+ * persisted-state read.
  */
 export function readSessionProgressWithAnchors(
   entries: readonly SessionEntry[],
@@ -444,9 +455,9 @@ export function readSessionProgressWithAnchors(
   let finalState: ProgressState | null = null;
   let previous: ProgressState | null = null;
   let previousIntervalStart: string | undefined;
-  let currentMainStart: string | undefined;
+  let currentMainAnchor: string | undefined;
   let currentTaskAnchors = new Map<string, { status: ProgressTaskStatus; start?: string }>();
-  let archived: { title: string; start?: string }[] = [];
+  let archived: { title: string; anchor?: string }[] = [];
 
   for (let index = 0; index < branch.length; index += 1) {
     const entry = branch[index];
@@ -457,7 +468,7 @@ export function readSessionProgressWithAnchors(
       finalState = null;
       previous = null;
       previousIntervalStart = undefined;
-      currentMainStart = undefined;
+      currentMainAnchor = undefined;
       currentTaskAnchors = new Map();
       archived = [];
       continue;
@@ -477,13 +488,15 @@ export function readSessionProgressWithAnchors(
       }
     }
 
+    const triggerUserId = triggeringUserMessageId(branch, index);
+    const nextMainAnchor = triggerUserId ?? (marker ? intervalStart : undefined);
     if (!previous) {
-      currentMainStart = marker ? intervalStart : undefined;
+      currentMainAnchor = nextMainAnchor;
     } else if (previous.mainTask.title !== snapshot.mainTask.title) {
       if (progressIsComplete(previous)) {
-        archived.push({ title: previous.mainTask.title, start: currentMainStart });
+        archived.push({ title: previous.mainTask.title, anchor: currentMainAnchor });
         if (archived.length > PROGRESS_MAX_HISTORY) archived = archived.slice(-PROGRESS_MAX_HISTORY);
-        currentMainStart = marker ? intervalStart : undefined;
+        currentMainAnchor = nextMainAnchor;
         currentTaskAnchors = new Map();
       }
     }
@@ -521,7 +534,7 @@ export function readSessionProgressWithAnchors(
   if (!finalState) return null;
   const mainTaskAnchor = (
     finalState.mainTask.status === "in_progress" || finalState.mainTask.status === "completed"
-  ) ? currentMainStart : undefined;
+  ) ? currentMainAnchor : undefined;
   const taskKeys = taskAnchorKeys(finalState.tasks);
   const taskAnchors = taskKeys.map((key) => currentTaskAnchors.get(key)?.start ?? null);
   const historyAnchors = alignHistoryAnchors(finalState.history, archived);

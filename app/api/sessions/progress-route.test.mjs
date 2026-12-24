@@ -120,7 +120,7 @@ test("snapshot and context routes attach progress interval anchors", async (t) =
     timestamp: Date.now(),
   });
 
-  manager.appendMessage({ role: "user", content: "start", timestamp: Date.now() });
+  const u0 = manager.appendMessage({ role: "user", content: "start", timestamp: Date.now() });
   manager.appendMessage(progressCall("call-1"));
   manager.appendCustomEntry(PROGRESS_ENTRY_TYPE, {
     version: 2,
@@ -145,6 +145,7 @@ test("snapshot and context routes attach progress interval anchors", async (t) =
     updatedAt: "2026-01-01T00:01:00.000Z",
   });
   const work2 = manager.appendMessage(assistantText("second work"));
+  const u1 = manager.appendMessage({ role: "user", content: "next request", timestamp: Date.now() });
   const call3 = manager.appendMessage(progressCall("call-3"));
   const p3 = manager.appendCustomEntry(PROGRESS_ENTRY_TYPE, {
     version: 2,
@@ -158,28 +159,28 @@ test("snapshot and context routes attach progress interval anchors", async (t) =
 
   const snapshot = await request(getSession, `/api/sessions/${id}`, id);
   assert.deepEqual(snapshot.context.progress.anchors, {
-    mainTask: work3,
+    mainTask: u1,
     tasks: [work3],
-    history: [null, work1],
+    history: [null, u0],
   });
 
   const branchP3 = await request(getContext, `/api/sessions/${id}/context?leafId=${p3}`, id);
   assert.deepEqual(branchP3.context.progress.anchors, {
-    mainTask: call3,
+    mainTask: u1,
     tasks: [call3],
-    history: [null, work1],
+    history: [null, u0],
   });
 
   const branchWork2 = await request(getContext, `/api/sessions/${id}/context?leafId=${work2}`, id);
   assert.deepEqual(branchWork2.context.progress.anchors, {
-    mainTask: work1,
+    mainTask: u0,
     tasks: [work1, work1],
     history: [null],
   });
 
   const branchWork1 = await request(getContext, `/api/sessions/${id}/context?leafId=${work1}`, id);
   assert.deepEqual(branchWork1.context.progress.anchors, {
-    mainTask: work1,
+    mainTask: u0,
     tasks: [work1, null],
     history: [null],
   });

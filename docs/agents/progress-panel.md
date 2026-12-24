@@ -21,10 +21,11 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   `parseProgressState` (version 2 plus version 1 migration: a flat `tasks` list with optional
   `summary` becomes one current main task whose title is `summary`, else the in-progress or first
   subtask title), `readSessionProgress` (active branch walk from a leaf or last entry),
-  `readSessionProgressWithAnchors` (same state plus wire-only `anchors`: the execution interval
-  start entry id for the current main task, each task and each history row, derived by replaying
-  the branch's progress snapshots and their assistant `update_progress` markers; `parseProgressState`
-  preserves valid wire `anchors` and ignores malformed ones),
+  `readSessionProgressWithAnchors` (same state plus wire-only `anchors`: the triggering user
+  message entry id for the current main task and each history row, and the execution interval
+  start entry id for each task, derived by replaying the branch's progress snapshots and their
+  assistant `update_progress` markers; `parseProgressState` preserves valid wire `anchors` and
+  ignores malformed ones),
   `progressCounts` (current subtasks only), `progressIsComplete` (all subtasks completed when
   there are subtasks, otherwise the main task marked completed; a main task marked completed with
   unfinished subtasks is not complete), `completeProgressOnSettle` (settle-time completion: closes
@@ -202,25 +203,31 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   forks and branch switches and is not affected by history pagination. A cleared entry (no
   `mainTask`, empty tasks) hides older plans on the branch; malformed entries are skipped.
   Version 1 entries (flat tasks + optional summary) still parse into one current main task.
-- Execution interval anchors are wire-only: no progress custom entry stores them. Replay walks
-  the active branch's valid progress snapshots in order. A snapshot's marker is its immediate
-  parent when that is an assistant message containing an `update_progress` tool call (settle
-  completion entries have no marker). A marker snapshot's interval start is the first rendered
-  message after the progress entry on the branch (assistant/user message, compaction or
-  branch_summary), falling back to the marker message when none follows yet. `in_progress` carries
-  its start while it stays in progress; `completed` carries the last in-progress start. For a
-  batch-completed task never seen `in_progress`, the completing marker wins when that assistant
-  message also carries another tool call (the work happened in the same message, as with a bash
-  commit beside `update_progress`); otherwise it falls back to the previous snapshot's interval
-  start (the first rendered message after the previous progress call, i.e. the work window's
-  start), using the completing marker only when there is no previous snapshot or it has no
-  marker; pending is `null`. A
-  different title after a complete plan archives the previous main start and clears old subtask
-  anchors; renaming an open main task keeps the main start; a cleared entry resets everything.
-  History anchors are matched to the final history titles from the end; unmatched synthetic/legacy
-  rows are `null`. Because live `progress_update` arrives at tool execution before any following
-  message exists, its anchor may still be the marker until the next progress event or state read
-  recomputes it.
+- Jump anchors are wire-only: no progress custom entry stores them. The current main task and
+  each archived history row point at the user message that triggered that main task: replay finds
+  the nearest user-role message entry before the snapshot that created it on the active branch.
+  Mid-run user messages and renames keep the original trigger; a new main task archives the
+  previous trigger and takes the nearest user message before its own snapshot; a snapshot with no
+  preceding user message falls back to the creation interval start (first rendered message after
+  the creating `update_progress` call, else the assistant marker). Subtask anchors are execution
+  interval starts: replay walks the active branch's valid progress snapshots in order. A
+  snapshot's marker is its immediate parent when that is an assistant message containing an
+  `update_progress` tool call (settle completion entries have no marker). A marker snapshot's
+  interval start is the first rendered message after the progress entry on the branch
+  (assistant/user message, compaction or branch_summary), falling back to the marker message
+  when none follows yet. `in_progress` carries its start while it stays in progress; `completed`
+  carries the last in-progress start. For a batch-completed task never seen `in_progress`, the
+  completing marker wins when that assistant message also carries another tool call (the work
+  happened in the same message, as with a bash commit beside `update_progress`); otherwise it
+  falls back to the previous snapshot's interval start (the first rendered message after the
+  previous progress call, i.e. the work window's start), using the completing marker only when
+  there is no previous snapshot or it has no marker; pending is `null`. A different title after
+  a complete plan archives the previous main trigger and clears old subtask anchors; renaming an
+  open main task keeps the main trigger; a cleared entry resets everything. History anchors are
+  matched to the final history titles from the end; unmatched synthetic/legacy rows are `null`.
+  Because live `progress_update` arrives at tool execution before any following message exists,
+  a subtask anchor may still be the marker until the next progress event or state read recomputes
+  it.
 - The state is the current main task plus its subtasks and history. `history` keeps only
   `{ title, status, completed, total }` of completed main tasks (never their subtasks); older
   session entries on the branch still preserve every full snapshot. `progressIsComplete` owns the
@@ -308,7 +315,9 @@ collapse arrows and indented subtasks without a guide line). Task jump links are
 anchors`), `lib/progress-extension.integration.test.mjs` (the `update_progress persists...` test's
 live/get_state anchor assertions), `components/ProgressPanel.test.mjs` (`completed and running task
 rows link to their interval start anchors`), and `components/ChatWindow.progress-panel.test.mjs`
-(`progress task links jump the transcript to their anchor entry`). Batch-completion fallback
+(`progress task links jump the transcript to their anchor entry`). Main-task trigger anchors are
+SCN-PROGRESS-041: `lib/progress.test.mjs` (`main task and history anchors point at the
+triggering user message`). Batch-completion fallback
 and subagent guidance/reminders are SCN-PROGRESS-039–040: `lib/progress.test.mjs` (`batched
 completions anchor at the work window or the completing marker`),
 `app/api/sessions/progress-route.test.mjs` (the batch anchor assertion in `snapshot and context
