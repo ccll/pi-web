@@ -208,8 +208,10 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   completion entries have no marker). A marker snapshot's interval start is the first rendered
   message after the progress entry on the branch (assistant/user message, compaction or
   branch_summary), falling back to the marker message when none follows yet. `in_progress` carries
-  its start while it stays in progress; `completed` carries the last in-progress start, or for a
-  batch-completed task never seen `in_progress` falls back to the previous snapshot's interval
+  its start while it stays in progress; `completed` carries the last in-progress start. For a
+  batch-completed task never seen `in_progress`, the completing marker wins when that assistant
+  message also carries another tool call (the work happened in the same message, as with a bash
+  commit beside `update_progress`); otherwise it falls back to the previous snapshot's interval
   start (the first rendered message after the previous progress call, i.e. the work window's
   start), using the completing marker only when there is no previous snapshot or it has no
   marker; pending is `null`. A
@@ -308,7 +310,7 @@ live/get_state anchor assertions), `components/ProgressPanel.test.mjs` (`complet
 rows link to their interval start anchors`), and `components/ChatWindow.progress-panel.test.mjs`
 (`progress task links jump the transcript to their anchor entry`). Batch-completion fallback
 and subagent guidance/reminders are SCN-PROGRESS-039–040: `lib/progress.test.mjs` (`batched
-completions anchor at the previous work window's start`),
+completions anchor at the work window or the completing marker`),
 `app/api/sessions/progress-route.test.mjs` (the batch anchor assertion in `snapshot and context
 routes attach progress interval anchors`), and `lib/progress-extension.test.mjs` (`subagent
 guidance asks for progress updates around delegation`, `a subagent result reminds the model to

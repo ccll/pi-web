@@ -374,15 +374,25 @@ function activeBranch(entries: readonly SessionEntry[], leafId?: string | null):
   return branch.reverse();
 }
 
-function assistantHasProgressCall(entry: SessionEntry): boolean {
-  if (entry.type !== "message" || entry.message.role !== "assistant") return false;
+function assistantToolCallNames(entry: SessionEntry | undefined): string[] {
+  if (!entry || entry.type !== "message" || entry.message.role !== "assistant") return [];
   const content: unknown = entry.message.content;
-  if (!Array.isArray(content)) return false;
-  return content.some((block) => (
-    isRecord(block)
-    && block.type === "toolCall"
-    && (block.name === PROGRESS_TOOL_NAME || block.toolName === PROGRESS_TOOL_NAME)
-  ));
+  if (!Array.isArray(content)) return [];
+  const names: string[] = [];
+  for (const block of content) {
+    if (!isRecord(block) || block.type !== "toolCall") continue;
+    const name = typeof block.name === "string" ? block.name : block.toolName;
+    if (typeof name === "string") names.push(name);
+  }
+  return names;
+}
+
+function assistantHasProgressCall(entry: SessionEntry): boolean {
+  return assistantToolCallNames(entry).includes(PROGRESS_TOOL_NAME);
+}
+
+function assistantHasNonProgressToolCall(entry: SessionEntry | undefined): boolean {
+  return assistantToolCallNames(entry).some((name) => name !== PROGRESS_TOOL_NAME);
 }
 
 function isRenderedProgressMessage(entry: SessionEntry): boolean {
@@ -496,7 +506,9 @@ export function readSessionProgressWithAnchors(
           && (previousAnchor.status === "in_progress" || previousAnchor.status === "completed")
           && previousAnchor.start !== undefined
           ? previousAnchor.start
-          : previousIntervalStart ?? marker;
+          : marker !== undefined && assistantHasNonProgressToolCall(parent)
+            ? marker
+            : previousIntervalStart ?? marker;
       }
       nextTaskAnchors.set(key, start !== undefined ? { status: task.status, start } : { status: task.status });
     }
