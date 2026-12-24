@@ -118,7 +118,6 @@ import { useFilesPlacement } from "@/hooks/useFilesPlacement";
 import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile, useTouchRows } from "@/hooks/useIsMobile";
 import { useResizablePanel } from "@/hooks/useResizablePanel";
-import { useScrollbarVisibility } from "@/hooks/useScrollbarVisibility";
 import { useSessionUiState } from "@/hooks/useSessionUiState";
 import { archiveViewState, filesFoldState, useSidebarMotion } from "@/hooks/useSidebarMotion";
 import { DirectoryPicker } from "./DirectoryPicker";
@@ -823,11 +822,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     if (id) readIfSeen(id, false);
   }), [readIfSeen]);
 
-  // The explorer's scroll container is always mounted (empty without a cwd),
-  // so the scrollbar hook stays bound to the element that is on the page.
   const headerRef = useRef<HTMLDivElement>(null);
-  const explorerScrollRef = useRef<HTMLDivElement>(null);
-  useScrollbarVisibility(explorerScrollRef);
   // The toolbar row's search button: always there and enabled, so focus has
   // somewhere to go when there are no tabs (selectedTabButton).
   const searchButtonRef = useRef<HTMLButtonElement>(null);
@@ -3068,7 +3063,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
           {/* Mounted whenever there is a cwd, also while the tab or the folded
               section hides it, so the expanded tree, a search and an upload in
               progress survive a switch. */}
-          <div ref={explorerScrollRef} className="sidebar-files-scroll scrollbar-subtle">
+          <div className="sidebar-files-scroll">
             {explorerCwd && (
               <FileExplorer
                 ref={fileExplorerRef}

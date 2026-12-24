@@ -12,7 +12,7 @@ test("desktop docks the progress panel beside the messages and mobile keeps the 
   assert.ok(scrollStart >= 0 && railStart > scrollStart && spacerStart > railStart, "the desktop rail lives inside the scroll container, before the minimap spacer");
   // The scroll box keeps its full width (flex-1, no width-stealing flex-basis), so
   // the session scrollbar stays at its original right edge.
-  assert.match(chatWindow.slice(scrollStart, railStart), /className="scrollbar-subtle min-w-0 flex-1 overflow-x-hidden overflow-y-auto pt-4 \[scrollbar-gutter:stable\]"\s*style=\{\{ visibility: pendingScrollRestore \? "hidden" : undefined \}\}/);
+  assert.match(chatWindow.slice(scrollStart, railStart), /className="chat-transcript-scroll min-w-0 flex-1 overflow-x-hidden overflow-y-auto pt-4 \[scrollbar-gutter:stable\]"\s*style=\{\{ visibility: pendingScrollRestore \? "hidden" : undefined \}\}/);
   assert.doesNotMatch(chatWindow.slice(scrollStart, spacerStart), /flexBasis:/);
 
   // Desktop: a right rail inside the scroll layer, beside the message wrapper.

@@ -66,7 +66,6 @@ import type { StreamingStore } from "@/lib/streaming-message";
 import { streamRateKey } from "@/lib/stream-token-rate";
 import { useDragDrop } from "@/hooks/useDragDrop";
 import { useIsMobile } from "@/hooks/useIsMobile";
-import { useScrollbarVisibility } from "@/hooks/useScrollbarVisibility";
 import { useSkipOffscreenRows } from "@/hooks/useSkipOffscreenRows";
 import type { DebugClientSession } from "@/lib/debug-types";
 import type { AppUpdateResponse } from "@/lib/api-types";
@@ -1241,7 +1240,6 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
     setVisibleCount((current) => Math.max(current, messages.length * 2));
   }, [messages.length]);
 
-  useScrollbarVisibility(scrollContainerRef, Boolean(session?.id) || !isEmptyNew);
   // The transcript reserves its scrollbar's room on the right (scrollbar-gutter:
   // stable), so its column centres in a box that much narrower than the
   // composer's. Its width depends on the browser (Chromium's styled 10px, 6px
@@ -1590,7 +1588,7 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
           // so it shows its scrollbar instead of hiding it behind the minimap (#788).
           // A stable gutter keeps the centred column from shifting when a short
           // session grows past one screen.
-          className="scrollbar-subtle min-w-0 flex-1 overflow-x-hidden overflow-y-auto pt-4 [scrollbar-gutter:stable]"
+          className="chat-transcript-scroll min-w-0 flex-1 overflow-x-hidden overflow-y-auto pt-4 [scrollbar-gutter:stable]"
           style={{ visibility: pendingScrollRestore ? "hidden" : undefined }}
         >
           <div style={{ minWidth: 0, padding: `0 ${CHAT_COLUMN_PADDING}px` }}>

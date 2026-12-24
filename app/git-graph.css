@@ -573,8 +573,6 @@
   flex: 1 1 auto;
   min-height: 0;
   margin: 0;
-  /* No `scrollbar-subtle`: the pane opens with its scrollbar already there, so a long
-     message says so at a glance instead of waiting for the pointer to arrive. */
   overflow-y: auto;
   color: var(--text-muted);
   font-family: var(--font-mono);

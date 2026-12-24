@@ -315,7 +315,7 @@ try {
     // first and then moved this row down by the page's height.
     const startAnchorRowSampling = () => page.evaluate(() => {
       const read = () => {
-        const container = document.querySelector(".transcript-rows")?.closest(".scrollbar-subtle");
+        const container = document.querySelector(".transcript-rows")?.closest(".chat-transcript-scroll");
         if (!container) return null;
         const anchor = window.__anchorRowId
           ? container.querySelector(`.transcript-rows > [data-entry-id="${CSS.escape(window.__anchorRowId)}"]`)
@@ -354,7 +354,7 @@ try {
       // before the next evaluate would otherwise have moved the top row already.
       const before = await sentinel.evaluate((element) => {
         element.scrollIntoView({ block: "start", behavior: "instant" });
-        const container = document.querySelector(".transcript-rows").closest(".scrollbar-subtle");
+        const container = document.querySelector(".transcript-rows").closest(".chat-transcript-scroll");
         const top = container.getBoundingClientRect().top;
         const row = Array.from(container.querySelectorAll(".transcript-rows > [data-entry-id]"))
           .find((candidate) => candidate.getBoundingClientRect().bottom > top + 1);
@@ -406,7 +406,7 @@ try {
         // Resolve on the scroll event itself: the re-capture runs in the same
         // dispatch, ahead of this listener, while the gate still holds the page.
         const anchor = await page.evaluate(() => new Promise((resolve) => {
-          const container = document.querySelector(".transcript-rows").closest(".scrollbar-subtle");
+          const container = document.querySelector(".transcript-rows").closest(".chat-transcript-scroll");
           const read = () => {
             const top = container.getBoundingClientRect().top;
             const row = Array.from(container.querySelectorAll(".transcript-rows > [data-entry-id]"))
@@ -432,7 +432,7 @@ try {
         await page.getByText(firstMessage, { exact: true }).waitFor({ state: "attached" });
         await page.evaluate(() => new Promise(requestAnimationFrame));
         const landedOffset = await page.evaluate((entryId) => {
-          const container = document.querySelector(".transcript-rows").closest(".scrollbar-subtle");
+          const container = document.querySelector(".transcript-rows").closest(".chat-transcript-scroll");
           const top = container.getBoundingClientRect().top;
           const row = container.querySelector(`.transcript-rows > [data-entry-id="${CSS.escape(entryId)}"]`);
           return row ? Math.round(row.getBoundingClientRect().top - top) : null;

@@ -569,7 +569,7 @@ test("loading replaces the rows; the empty label shows only without session, gro
   assert.doesNotMatch(loading, /No sessions found/);
 
   const empty = render({ rows: footer, emptyLabel: "No sessions found" });
-  assert.match(empty, /<div class="session-tree-message">No sessions found<\/div><div class="session-tree-scroll scrollbar-subtle">/);
+  assert.match(empty, /<div class="session-tree-message">No sessions found<\/div><div class="session-tree-scroll">/);
   assert.deepEqual(renderedKeys(empty), ["footer-open"]);
 
   assert.doesNotMatch(render({ rows: [groupRow(), ...footer], emptyLabel: "No sessions found" }), /No sessions found/);

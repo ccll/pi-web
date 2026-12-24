@@ -38,7 +38,6 @@ import { formatRelativeTime, formatShortRelativeTime } from "@/lib/i18n/format";
 import { skillExpansionToCommand } from "@/lib/slash-display";
 import { useGroupDrag, type GroupDragHandlers } from "@/hooks/useGroupDrag";
 import { useI18n } from "@/hooks/useI18n";
-import { useScrollbarVisibility } from "@/hooks/useScrollbarVisibility";
 import type { SidebarMenuAnchor } from "./SidebarMenu";
 import {
   ArchiveIcon,
@@ -208,7 +207,6 @@ export function SessionTree(props: SessionTreeProps): ReactNode {
   const scrollRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const ghostRef = useRef<HTMLDivElement>(null);
-  useScrollbarVisibility(scrollRef);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(0);
   const [focusedRowKey, setFocusedRowKey] = useState<string | null>(null);
@@ -430,7 +428,7 @@ export function SessionTree(props: SessionTreeProps): ReactNode {
       {showEmpty && <div className="session-tree-message">{emptyLabel}</div>}
       <div
         ref={scrollRef}
-        className="session-tree-scroll scrollbar-subtle"
+        className="session-tree-scroll"
         onScroll={handleScroll}
         onFocus={handleFocus}
         onBlur={handleBlur}

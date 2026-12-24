@@ -7,7 +7,6 @@ import { getFileApiUrl } from "@/hooks/useFileWatch";
 import { useI18n } from "@/hooks/useI18n";
 import { usePrismLanguage } from "@/hooks/usePrismLanguages";
 import { useResizablePanel } from "@/hooks/useResizablePanel";
-import { useScrollbarVisibility } from "@/hooks/useScrollbarVisibility";
 import { useTheme } from "@/hooks/useTheme";
 import { EXT_TO_LANGUAGE } from "@/lib/file-languages";
 import { getFileName, joinFilePath } from "@/lib/file-paths";
@@ -137,14 +136,6 @@ export function GitGraphPanel({ cwd, refreshKey = 0, onOpenFile }: Props) {
   const patchHeightRef = useRef(PATCH_DEFAULT_HEIGHT);
   const listRef = useRef<HTMLDivElement>(null);
   const commitRef = useRef<HTMLDivElement>(null);
-  const commitScrollRef = useRef<HTMLDivElement>(null);
-  const patchScrollRef = useRef<HTMLDivElement>(null);
-  useScrollbarVisibility(listRef, true);
-  // The two commit panes exist only once the commit, or its selected file, is in hand.
-  useScrollbarVisibility(commitScrollRef, view.view === "commit" && detail !== null);
-  useScrollbarVisibility(patchScrollRef, view.view === "commit" && selectedFile !== null);
-  // The message pane's scrollbar is always there: the pane is a document, and its thumb
-  // says at a glance that there is more message below.
   // The diff layout is the reader's, not the pane's width: one key switches it.
   const [diffLayout, setDiffLayout] = useState<DiffLayout>("split");
   const toggleDiffLayout = useCallback(() => {
@@ -524,7 +515,7 @@ export function GitGraphPanel({ cwd, refreshKey = 0, onOpenFile }: Props) {
             </button>
           )}
         </div>
-        <div ref={listRef} className="git-history-list scrollbar-subtle">
+        <div ref={listRef} className="git-history-list">
           {page.rows.map((row, index) => {
             const commit = page.commits[index];
             return (
@@ -619,7 +610,7 @@ export function GitGraphPanel({ cwd, refreshKey = 0, onOpenFile }: Props) {
             <>
               {/* The message and the changed files scroll on their own, so picking a
                   file further down the list never scrolls the patch out of view. */}
-              <div ref={commitScrollRef} className="git-history-commit-scroll scrollbar-subtle">
+              <div className="git-history-commit-scroll">
                 <h2 className="git-history-subject">{detail.subject || t("i18n.noMessage")}</h2>
                 <div className="git-history-commit-meta">
                   <span className="git-history-author" title={detail.authorEmail}>{detail.author}</span>
@@ -732,7 +723,7 @@ export function GitGraphPanel({ cwd, refreshKey = 0, onOpenFile }: Props) {
                         </button>
                       )}
                     </div>
-                    <div ref={patchScrollRef} className="git-history-patch-diff scrollbar-subtle">
+                    <div className="git-history-patch-diff">
                       {showPreview && selectedPath ? (
                         <FileViewer
                           key={selectedPath}
