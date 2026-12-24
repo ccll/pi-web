@@ -113,13 +113,14 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: #fff;
+  background: #111;
 }
 
 .browser-cdp-canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
   display: block;
-  width: 100%;
-  height: 100%;
   outline: none;
   cursor: default;
   touch-action: none;

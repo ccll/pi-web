@@ -88,6 +88,13 @@ export interface ChromeLaunchOptions {
   env?: NodeJS.ProcessEnv;
   width?: number;
   height?: number;
+  headless?: boolean;
+}
+
+/** Whether the sidebar browser should open a real desktop window instead of headless Chrome. */
+export function isHeadfulBrowser(env: NodeJS.ProcessEnv = process.env): boolean {
+  const raw = (env.PI_WEB_BROWSER_HEADFUL ?? "").trim().toLowerCase();
+  return raw === "1" || raw === "true" || raw === "yes" || raw === "on";
 }
 
 export interface ChromeProcess {
@@ -103,9 +110,22 @@ export function defaultBrowserProfileDir(env: NodeJS.ProcessEnv = process.env): 
   return path.join(os.homedir(), ".pi-web-browser");
 }
 
-function chromeLaunchArgs(options: { profileDir: string; width: number; height: number; env: NodeJS.ProcessEnv }): string[] {
+function headfulGpuArgs(env: NodeJS.ProcessEnv): string[] {
+  if (process.platform !== "linux" || env.PI_WEB_BROWSER_GPU === "off") return [];
+  const args = ["--enable-gpu", "--ignore-gpu-blocklist"];
+  try {
+    if (fs.existsSync("/dev/nvidiactl") && fs.existsSync("/usr/share/vulkan/icd.d/nvidia_icd.json")) {
+      args.push("--use-gl=angle", "--use-angle=vulkan", "--enable-features=Vulkan");
+    }
+  } catch {
+    /* keep the generic GPU flags */
+  }
+  return args;
+}
+
+function chromeLaunchArgs(options: { profileDir: string; width: number; height: number; env: NodeJS.ProcessEnv; headless: boolean }): string[] {
   const args = [
-    "--headless=new",
+    ...(options.headless ? ["--headless=new"] : []),
     "--remote-debugging-port=0",
     `--user-data-dir=${options.profileDir}`,
     "--no-first-run",
@@ -117,7 +137,16 @@ function chromeLaunchArgs(options: { profileDir: string; width: number; height: 
     "--mute-audio",
     "--password-store=basic",
     `--window-size=${options.width},${options.height}`,
-    "about:blank",
+    ...(options.headless
+      ? ["about:blank"]
+      : [
+          "--no-startup-window",
+          "--keep-alive-for-test",
+          "--disable-background-timer-throttling",
+          "--disable-backgrounding-occluded-windows",
+          "--disable-renderer-backgrounding",
+          ...headfulGpuArgs(options.env),
+        ]),
   ];
   const noSandbox = options.env.PI_WEB_BROWSER_NO_SANDBOX === "1" || (typeof process.getuid === "function" && process.getuid() === 0);
   if (noSandbox) args.unshift("--no-sandbox");
@@ -169,6 +198,15 @@ export async function launchChrome(options: ChromeLaunchOptions = {}): Promise<C
   const env = options.env ?? process.env;
   const binary = options.binary ?? findChromeBinary(env);
   if (binary === null) throw new Error("No Chrome or Chromium browser binary was found for the sidebar browser");
+  const headless = options.headless !== false;
+  if (!headless && !env.DISPLAY) {
+    throw new Error("The headful sidebar browser requires DISPLAY (set PI_WEB_BROWSER_HEADFUL=1 with DISPLAY=:0)");
+  }
+  const spawnEnv: NodeJS.ProcessEnv = { ...env };
+  if (!headless && !spawnEnv.XAUTHORITY && typeof process.getuid === "function") {
+    const fallbackXauthority = `/run/user/${process.getuid()}/gdm/Xauthority`;
+    if (fs.existsSync(fallbackXauthority)) spawnEnv.XAUTHORITY = fallbackXauthority;
+  }
   const profileDir = options.profileDir ?? defaultBrowserProfileDir(env);
   fs.mkdirSync(profileDir, { recursive: true });
   try {
@@ -180,9 +218,10 @@ export async function launchChrome(options: ChromeLaunchOptions = {}): Promise<C
     profileDir,
     width: options.width ?? 1280,
     height: options.height ?? 800,
-    env,
+    env: spawnEnv,
+    headless,
   });
-  const child = spawn(binary, args, { stdio: ["ignore", "ignore", "pipe"], env });
+  const child = spawn(binary, args, { stdio: ["ignore", "ignore", "pipe"], env: spawnEnv });
   let stderrText = "";
   child.stderr?.setEncoding("utf8");
   child.stderr?.on("data", (chunk: string) => {

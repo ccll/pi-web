@@ -5,6 +5,7 @@ import {
   CdpConnection,
   defaultBrowserProfileDir,
   findChromeBinary,
+  isHeadfulBrowser,
   launchChrome,
   type CdpEventMessage,
 } from "./browser-cdp-connection";
@@ -73,6 +74,7 @@ class CdpBrowserManager {
   private unsubscribeEvents: (() => void) | null = null;
   private unsubscribeClose: (() => void) | null = null;
   private identity: CdpBrowserIdentity | null = null;
+  private headful = false;
 
   capabilities(): CdpCapabilities {
     const toggle = (process.env.PI_WEB_BROWSER_CDP ?? "").trim().toLowerCase();
@@ -82,6 +84,9 @@ class CdpBrowserManager {
     const binary = findChromeBinary();
     if (binary === null) {
       return { available: false, reason: "No Chrome or Chromium browser was found on the Pi Web server." };
+    }
+    if (isHeadfulBrowser(process.env) && (process.env.DISPLAY ?? "").trim() === "") {
+      return { available: false, reason: "PI_WEB_BROWSER_HEADFUL=1 requires a desktop DISPLAY (for example DISPLAY=:0)." };
     }
     return { available: true, browser: binary };
   }
@@ -102,10 +107,12 @@ class CdpBrowserManager {
       return this.conn;
     }
     this.launchPromise = (async () => {
+      this.headful = isHeadfulBrowser(process.env);
       const launch = await launchChrome({
         profileDir: defaultBrowserProfileDir(),
         width: DEFAULT_VIEWPORT.width,
         height: DEFAULT_VIEWPORT.height,
+        headless: !this.headful,
       });
       this.child = launch.child;
       const conn = await CdpConnection.connect(launch.wsUrl);
@@ -114,23 +121,29 @@ class CdpBrowserManager {
       this.unsubscribeClose = conn.onClose(() => this.handleConnectionClosed(conn));
       await conn.send("Target.setDiscoverTargets", { discover: true }).catch(() => {});
       await conn.send("Browser.setDownloadBehavior", { behavior: "deny", eventsEnabled: false }).catch(() => {});
-      // The launch URL opens one unmanaged page target; drop it so only
-      // sidebar-owned tabs exist.
-      try {
-        const result = await conn.send("Target.getTargets");
-        const infos = Array.isArray(result.targetInfos) ? result.targetInfos : [];
-        for (const info of infos) {
-          if (!isRecord(info)) continue;
-          if (info.type !== "page") continue;
-          const targetId = typeof info.targetId === "string" ? info.targetId : "";
-          if (targetId !== "" && !this.targetToTab.has(targetId)) {
-            void conn.send("Target.closeTarget", { targetId }).catch(() => {});
+      if (this.headful) {
+        // Headful Chrome starts with --no-startup-window: no unmanaged page to
+        // clean up, and headful pages keep their real UA/UA-CH untouched.
+        this.identity = null;
+      } else {
+        // The launch URL opens one unmanaged page target; drop it so only
+        // sidebar-owned tabs exist.
+        try {
+          const result = await conn.send("Target.getTargets");
+          const infos = Array.isArray(result.targetInfos) ? result.targetInfos : [];
+          for (const info of infos) {
+            if (!isRecord(info)) continue;
+            if (info.type !== "page") continue;
+            const targetId = typeof info.targetId === "string" ? info.targetId : "";
+            if (targetId !== "" && !this.targetToTab.has(targetId)) {
+              void conn.send("Target.closeTarget", { targetId }).catch(() => {});
+            }
           }
+        } catch {
+          /* best effort */
         }
-      } catch {
-        /* best effort */
+        this.identity = await this.probeIdentity(conn);
       }
-      this.identity = await this.probeIdentity(conn);
     })();
     try {
       await this.launchPromise;
@@ -292,20 +305,29 @@ class CdpBrowserManager {
     }
   }
 
-  private async createPage(tabId: string, viewport: CdpViewportSize): Promise<CdpPage> {
+  private async createPage(tabId: string, viewport: CdpViewportSize, explicitViewport: boolean): Promise<CdpPage> {
     const conn = await this.ensureConnection();
-    const created = await conn.send<{ targetId?: string }>("Target.createTarget", { url: "about:blank" });
+    const targetParams: Record<string, unknown> = { url: "about:blank" };
+    if (this.headful) {
+      targetParams.newWindow = true;
+      targetParams.width = viewport.width;
+      targetParams.height = viewport.height;
+    }
+    const created = await conn.send<{ targetId?: string }>("Target.createTarget", targetParams);
     const targetId = typeof created.targetId === "string" ? created.targetId : "";
     if (targetId === "") throw new Error("Chrome did not create a browser target");
     const attached = await conn.send<{ sessionId?: string }>("Target.attachToTarget", { targetId, flatten: true });
     const sessionId = typeof attached.sessionId === "string" ? attached.sessionId : "";
     if (sessionId === "") throw new Error("Chrome did not attach to the browser target");
-    const page = new CdpPage(conn, tabId, targetId, sessionId, viewport, this.identity);
+    const page = new CdpPage(conn, tabId, targetId, sessionId, viewport, {
+      mode: this.headful ? "gui" : "headless",
+      identity: this.identity,
+    });
     this.pages.set(tabId, page);
     this.targetToTab.set(targetId, tabId);
     page.updateBlockedUrls(this.blockedPatterns);
     try {
-      await page.init();
+      await page.init({ explicitViewport: this.headful && explicitViewport });
     } catch (error) {
       this.pages.delete(tabId);
       this.targetToTab.delete(targetId);
@@ -322,11 +344,12 @@ class CdpBrowserManager {
   ): Promise<CdpPage> {
     this.addBlockedOrigin(options.appOrigin);
     this.sweepPages();
+    const hasSize = options.width !== undefined && options.height !== undefined;
     const existing = this.pages.get(tabId);
     if (existing !== undefined && !existing.isClosed) {
       existing.lastUsed = Date.now();
-      if (options.width !== undefined && options.height !== undefined) {
-        existing.setLayoutViewport(options.width, options.height);
+      if (hasSize) {
+        await existing.setLayoutViewport(options.width as number, options.height as number);
       }
       return existing;
     }
@@ -336,17 +359,13 @@ class CdpBrowserManager {
       height: options.height ?? DEFAULT_VIEWPORT.height,
     };
     if (pending === undefined) {
-      pending = this.createPage(tabId, initialViewport);
+      pending = this.createPage(tabId, initialViewport, hasSize);
       this.creating.set(tabId, pending);
       void pending.finally(() => {
         if (this.creating.get(tabId) === pending) this.creating.delete(tabId);
       });
     }
-    const page = await pending;
-    if (options.width !== undefined && options.height !== undefined) {
-      page.setLayoutViewport(options.width, options.height);
-    }
-    return page;
+    return pending;
   }
 
   releasePage(tabId: string): void {
@@ -419,7 +438,7 @@ class CdpBrowserManager {
       }
       case "viewport": {
         const page = await this.ensurePage(request.tabId, appOrigin === undefined ? {} : { appOrigin });
-        const result: BrowserViewportResult = page.setAgentViewport({
+        const result: BrowserViewportResult = await page.setAgentViewport({
           ...(request.width === undefined ? {} : { width: request.width }),
           ...(request.height === undefined ? {} : { height: request.height }),
           ...(request.reset === true ? { reset: true } : {}),
@@ -428,7 +447,7 @@ class CdpBrowserManager {
       }
       case "layout": {
         const page = await this.ensurePage(request.tabId, appOrigin === undefined ? {} : { appOrigin });
-        page.setLayoutViewport(request.width, request.height);
+        await page.setLayoutViewport(request.width, request.height);
         return { viewport: page.viewport() };
       }
       case "facts": {

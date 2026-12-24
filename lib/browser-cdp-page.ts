@@ -31,6 +31,17 @@ export interface CdpBrowserIdentity {
   userAgentMetadata: Record<string, unknown>;
 }
 
+export type CdpBrowserMode = "headless" | "gui";
+
+export interface CdpPageOptions {
+  identity?: CdpBrowserIdentity | null;
+  mode?: CdpBrowserMode;
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 interface LoadWaiter {
   resolve: () => void;
   reject: (error: Error) => void;
@@ -142,6 +153,7 @@ export class CdpPage {
 
   private readonly conn: CdpConnection;
   private readonly identity: CdpBrowserIdentity | null;
+  private readonly mode: CdpBrowserMode;
   private initialized = false;
   private closed = false;
   private mainFrameId: string | null = null;
@@ -156,6 +168,11 @@ export class CdpPage {
   private layout: CdpViewportSize;
   private override: CdpViewportSize | null = null;
   private styleViewport: { width?: number; height?: number } | null = null;
+  private guiViewport: CdpViewportSize;
+  private windowChromeDelta = { x: 0, y: 0 };
+  private windowId: number | null = null;
+  private windowResizeChain: Promise<void> = Promise.resolve();
+  private viewportRefreshTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly eventListeners = new Map<string, Set<(event: unknown) => void>>();
   private readonly loadWaiters = new Set<LoadWaiter>();
   private readonly viewers = new Set<CdpViewer>();
@@ -173,14 +190,16 @@ export class CdpPage {
     targetId: string,
     sessionId: string,
     initialViewport: CdpViewportSize,
-    identity: CdpBrowserIdentity | null = null,
+    options: CdpPageOptions = {},
   ) {
     this.conn = conn;
     this.tabId = tabId;
     this.targetId = targetId;
     this.sessionId = sessionId;
     this.layout = initialViewport;
-    this.identity = identity;
+    this.guiViewport = initialViewport;
+    this.identity = options.identity ?? null;
+    this.mode = options.mode ?? "headless";
     this.style = new CdpStyle(this);
     this.unsubscribeConnection = conn.onEvent((event) => {
       if (event.sessionId !== this.sessionId) return;
@@ -196,22 +215,26 @@ export class CdpPage {
     return this.viewers.size > 0;
   }
 
-  async init(): Promise<void> {
-    await this.applyIdentity();
+  async init(options: { explicitViewport?: boolean } = {}): Promise<void> {
+    if (this.mode === "headless") await this.applyIdentity();
     await this.conn.send("Page.enable", {}, this.sessionId);
     await this.conn.send("Page.setLifecycleEventsEnabled", { enabled: true }, this.sessionId);
     await this.conn.send("Network.enable", {}, this.sessionId);
     await this.conn.send("Page.setDownloadBehavior", { behavior: "deny" }, this.sessionId).catch(() => {});
-    await this.conn.send("Emulation.setFocusEmulationEnabled", { enabled: true }, this.sessionId);
-    const viewport = this.effectiveViewport();
-    await this.conn.send("Emulation.setDeviceMetricsOverride", {
-      width: viewport.width,
-      height: viewport.height,
-      deviceScaleFactor: 1,
-      mobile: false,
-      screenWidth: viewport.width,
-      screenHeight: viewport.height,
-    }, this.sessionId);
+    if (this.mode === "headless") {
+      await this.conn.send("Emulation.setFocusEmulationEnabled", { enabled: true }, this.sessionId);
+      const viewport = this.effectiveViewport();
+      await this.conn.send("Emulation.setDeviceMetricsOverride", {
+        width: viewport.width,
+        height: viewport.height,
+        deviceScaleFactor: 1,
+        mobile: false,
+        screenWidth: viewport.width,
+        screenHeight: viewport.height,
+      }, this.sessionId);
+    } else {
+      await this.initializeGuiWindow(options.explicitViewport === true);
+    }
     if (this.blockedPatterns.length > 0) {
       await this.conn.send("Network.setBlockedURLs", { urls: this.blockedPatterns }, this.sessionId).catch(() => {});
     }
@@ -224,7 +247,153 @@ export class CdpPage {
       /* mainFrameId is learned from the first frameNavigated */
     }
     this.initialized = true;
+    if (this.mode === "gui") await this.refreshGuiViewport();
     void this.refreshHistory();
+  }
+
+  private async windowMetrics(): Promise<{ innerWidth: number; innerHeight: number; outerWidth: number; outerHeight: number } | null> {
+    try {
+      const value = await this.evaluate(
+        "({ innerWidth: window.innerWidth, innerHeight: window.innerHeight, outerWidth: window.outerWidth, outerHeight: window.outerHeight })",
+        { returnByValue: true },
+      );
+      if (typeof value === "object" && value !== null) {
+        const record = value as Record<string, unknown>;
+        const numbers = [record.innerWidth, record.innerHeight, record.outerWidth, record.outerHeight];
+        if (numbers.every((entry) => typeof entry === "number" && Number.isFinite(entry))) {
+          return {
+            innerWidth: Math.max(1, Math.round(record.innerWidth as number)),
+            innerHeight: Math.max(1, Math.round(record.innerHeight as number)),
+            outerWidth: Math.max(1, Math.round(record.outerWidth as number)),
+            outerHeight: Math.max(1, Math.round(record.outerHeight as number)),
+          };
+        }
+      }
+    } catch {
+      /* the page may be between contexts */
+    }
+    return null;
+  }
+
+  private async initializeGuiWindow(explicitViewport: boolean): Promise<void> {
+    let metrics = await this.windowMetrics();
+    for (let attempt = 0; metrics === null && attempt < 24; attempt += 1) {
+      await delay(30);
+      metrics = await this.windowMetrics();
+    }
+    if (metrics !== null) {
+      this.guiViewport = { width: metrics.innerWidth, height: metrics.innerHeight };
+      this.windowChromeDelta = {
+        x: Math.max(0, metrics.outerWidth - metrics.innerWidth),
+        y: Math.max(0, metrics.outerHeight - metrics.innerHeight),
+      };
+    }
+    for (let attempt = 0; this.windowId === null && attempt < 20; attempt += 1) {
+      if (attempt > 0) await delay(30);
+      try {
+        const windowResult = await this.conn.send("Browser.getWindowForTarget", { targetId: this.targetId });
+        if (typeof windowResult.windowId === "number") this.windowId = windowResult.windowId;
+      } catch {
+        /* the window may not be registered yet */
+      }
+    }
+    if (explicitViewport) {
+      await this.resizeWindowToInner(this.layout.width, this.layout.height);
+    } else {
+      this.layout = { width: this.guiViewport.width, height: this.guiViewport.height };
+    }
+  }
+
+  private scheduleGuiViewportRefresh(): void {
+    if (this.mode !== "gui" || this.closed) return;
+    if (this.viewportRefreshTimer !== null) return;
+    this.viewportRefreshTimer = setTimeout(() => {
+      this.viewportRefreshTimer = null;
+      void this.refreshGuiViewport();
+    }, 80);
+  }
+
+  private async refreshGuiViewport(): Promise<void> {
+    if (this.mode !== "gui" || this.closed || !this.initialized) return;
+    const metrics = await this.windowMetrics();
+    if (metrics === null) return;
+    const nextDelta = {
+      x: Math.max(0, metrics.outerWidth - metrics.innerWidth),
+      y: Math.max(0, metrics.outerHeight - metrics.innerHeight),
+    };
+    this.windowChromeDelta = nextDelta;
+    if (metrics.innerWidth === this.guiViewport.width && metrics.innerHeight === this.guiViewport.height) return;
+    this.guiViewport = { width: metrics.innerWidth, height: metrics.innerHeight };
+    this.scheduleBroadcast();
+  }
+
+  private resizeWindowToInner(width: number, height: number): Promise<void> {
+    const run = async (): Promise<void> => {
+      if (this.closed) return;
+      const targetWidth = Math.max(240, Math.round(width));
+      const targetHeight = Math.max(160, Math.round(height));
+      let windowId = this.windowId;
+      if (windowId === null) {
+        try {
+          const windowResult = await this.conn.send("Browser.getWindowForTarget", { targetId: this.targetId });
+          if (typeof windowResult.windowId === "number") {
+            windowId = windowResult.windowId;
+            this.windowId = windowId;
+          }
+        } catch {
+          /* no window id */
+        }
+      }
+      if (windowId === null) return;
+      const appliedWidth = Math.max(320, targetWidth + this.windowChromeDelta.x);
+      const appliedHeight = Math.max(240, targetHeight + this.windowChromeDelta.y);
+      try {
+        await this.conn.send("Browser.setWindowBounds", {
+          windowId,
+          bounds: { width: appliedWidth, height: appliedHeight, windowState: "normal" },
+        });
+      } catch {
+        return;
+      }
+      let last = this.guiViewport;
+      let stable = 0;
+      for (let attempt = 0; attempt < 32; attempt += 1) {
+        await delay(25);
+        if (this.closed) return;
+        const metrics = await this.windowMetrics();
+        if (metrics === null) continue;
+        const next = { width: metrics.innerWidth, height: metrics.innerHeight };
+        if (next.width === last.width && next.height === last.height) {
+          stable += 1;
+        } else {
+          stable = 0;
+          last = next;
+          this.guiViewport = next;
+          this.scheduleBroadcast();
+        }
+        const closeToTarget = Math.abs(next.width - targetWidth) <= 2 && Math.abs(next.height - targetHeight) <= 2;
+        if (stable >= 1 && closeToTarget) break;
+        if (attempt >= 4) {
+          try {
+            const boundsResult = await this.conn.send("Browser.getWindowBounds", { windowId });
+            const bounds = boundsResult.bounds as Record<string, unknown> | undefined;
+            if (
+              bounds !== undefined
+              && typeof bounds.width === "number"
+              && typeof bounds.height === "number"
+              && (Math.abs(bounds.width - appliedWidth) > 2 || Math.abs(bounds.height - appliedHeight) > 2)
+            ) {
+              break;
+            }
+          } catch {
+            /* ignore */
+          }
+        }
+      }
+    };
+    const chained = this.windowResizeChain.then(run, run);
+    this.windowResizeChain = chained.catch(() => {});
+    return chained;
   }
 
   private async applyIdentity(): Promise<void> {
@@ -269,6 +438,7 @@ export class CdpPage {
   }
 
   viewport(): CdpViewportSize {
+    if (this.mode === "gui") return { width: this.guiViewport.width, height: this.guiViewport.height };
     return this.effectiveViewport();
   }
 
@@ -282,7 +452,7 @@ export class CdpPage {
   }
 
   private applyEffectiveViewport(): void {
-    if (!this.initialized || this.closed) return;
+    if (this.mode !== "headless" || !this.initialized || this.closed) return;
     const viewport = this.effectiveViewport();
     void this.conn.send("Emulation.setDeviceMetricsOverride", {
       width: viewport.width,
@@ -305,15 +475,28 @@ export class CdpPage {
     if (this.styleViewport !== null && this.styleViewport.width === undefined && this.styleViewport.height === undefined) {
       this.styleViewport = null;
     }
-    this.applyEffectiveViewport();
+    if (this.mode === "headless") this.applyEffectiveViewport();
   }
 
-  setLayoutViewport(width: number, height: number): void {
+  async setLayoutViewport(width: number, height: number): Promise<void> {
     this.layout = { width, height };
+    if (this.mode === "gui") {
+      await this.resizeWindowToInner(width, height);
+      return;
+    }
     if (this.override === null && this.styleViewport === null) this.applyEffectiveViewport();
   }
 
-  setAgentViewport(options: { width?: number; height?: number; reset?: boolean }): BrowserViewportResult {
+  async setAgentViewport(options: { width?: number; height?: number; reset?: boolean }): Promise<BrowserViewportResult> {
+    if (this.mode === "gui") {
+      if (options.reset === true) {
+        await this.resizeWindowToInner(this.layout.width, this.layout.height);
+      } else {
+        const base = this.guiViewport;
+        await this.resizeWindowToInner(options.width ?? base.width, options.height ?? base.height);
+      }
+      return { viewport: this.viewport(), zoom: 1, url: this.url, title: this.title };
+    }
     if (options.reset === true) {
       this.override = null;
     } else {
@@ -375,6 +558,9 @@ export class CdpPage {
       /* ignore */
     }
     if (this.viewers.size === 1) {
+      if (this.mode === "gui") {
+        void this.conn.send("Target.activateTarget", { targetId: this.targetId }).catch(() => {});
+      }
       this.startScreencast();
       void this.captureInitialFrame();
     }
@@ -505,6 +691,7 @@ export class CdpPage {
         this.url = url;
         this.error = null;
         this.emit("did-navigate", { url, isMainFrame: true });
+        this.scheduleGuiViewportRefresh();
         void this.refreshHistory();
         void this.refreshTitle();
         this.scheduleBroadcast();
@@ -529,6 +716,7 @@ export class CdpPage {
         break;
       }
       case "Page.loadEventFired": {
+        this.scheduleGuiViewportRefresh();
         this.emit("did-finish-load", {});
         break;
       }
@@ -537,6 +725,7 @@ export class CdpPage {
         if (this.mainFrameId !== null && frameId !== this.mainFrameId) return;
         this.loading = false;
         this.emit("did-stop-loading", {});
+        this.scheduleGuiViewportRefresh();
         this.resolveLoadWaiters();
         void this.refreshHistory();
         void this.refreshTitle();
@@ -560,6 +749,10 @@ export class CdpPage {
         if (params.canceled === true) return;
         const errorText = typeof params.errorText === "string" && params.errorText !== "" ? params.errorText : "navigation failed";
         this.reportNavigationFailure(this.url, errorText);
+        break;
+      }
+      case "Page.frameResized": {
+        this.scheduleGuiViewportRefresh();
         break;
       }
       case "Page.javascriptDialogOpening": {
@@ -751,6 +944,10 @@ export class CdpPage {
     if (this.stateTimer !== null) {
       clearTimeout(this.stateTimer);
       this.stateTimer = null;
+    }
+    if (this.viewportRefreshTimer !== null) {
+      clearTimeout(this.viewportRefreshTimer);
+      this.viewportRefreshTimer = null;
     }
     this.unsubscribeConnection();
     for (const waiter of [...this.loadWaiters]) waiter.reject(new Error(reason));
@@ -1134,7 +1331,14 @@ export class CdpPage {
 
   async capturePage(rect?: { x: number; y: number; width: number; height: number }): Promise<WebviewNativeImage> {
     this.lastUsed = Date.now();
-    const viewport = this.effectiveViewport();
+    const viewport = this.mode === "gui"
+      ? (this.styleViewport === null
+          ? { width: this.guiViewport.width, height: this.guiViewport.height }
+          : {
+              width: this.styleViewport.width ?? this.guiViewport.width,
+              height: this.styleViewport.height ?? this.guiViewport.height,
+            })
+      : this.effectiveViewport();
     let clip: { x: number; y: number; width: number; height: number };
     if (rect !== undefined) {
       const scroll = await this.scrollOffsets();

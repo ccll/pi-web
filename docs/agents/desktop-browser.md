@@ -39,7 +39,15 @@ carrier is resolved once per page load (`resolveBrowserCarrier`):
   once (`--headless=new --remote-debugging-port=0`,
   `--disable-blink-features=AutomationControlled`, persistent user-data-dir,
   `--no-sandbox` only for root or `PI_WEB_BROWSER_NO_SANDBOX=1`), and
-  multiplexes page targets over one browser WebSocket. The
+  multiplexes page targets over one browser WebSocket. With
+  `PI_WEB_BROWSER_HEADFUL=1` (and a desktop `DISPLAY`, e.g. `:0` on this
+  server, plus GDM `XAUTHORITY` when unset) the host launches a real GUI Chrome
+  instead: no `--headless=new`, `--no-startup-window --keep-alive-for-test`,
+  background-throttling/occlusion switches, and Linux GPU flags
+  `--enable-gpu --ignore-gpu-blocklist` plus NVIDIA Vulkan flags when
+  `/dev/nvidiactl` and the NVIDIA Vulkan ICD exist (`PI_WEB_BROWSER_GPU=off`
+  drops the GPU flags). Headful pages keep Chrome's real UA/UA-CH, so no
+  `Emulation.setUserAgentOverride` or identity probe is applied. The
   AutomationControlled switch makes `navigator.webdriver` false. Before each
   page's first navigation, `CdpPage` overrides its identity with
   `Emulation.setUserAgentOverride`: the UA replaces `HeadlessChrome/` with
@@ -63,6 +71,28 @@ carrier is resolved once per page load (`resolveBrowserCarrier`):
   pages), and downloads are denied; popups are closed and reported as
   `{type:"popup"}` so the panel opens them as a new sidebar tab. Manager state
   lives on a `globalThis` symbol so dev HMR keeps one Chrome process.
+- **Headful GUI mode** — each sidebar tab is its own real Chrome window
+  (`Target.createTarget({newWindow: true})`). `CdpPage` measures
+  `outerWidth - innerWidth` / `outerHeight - innerHeight` per window and uses
+  `Browser.setWindowBounds` to make the real window's inner viewport match the
+  sidebar container (agent `viewport` resizes the window; `reset` restores the
+  layout size). It does not call `Emulation.setDeviceMetricsOverride` or
+  `Emulation.setFocusEmulationEnabled` in GUI mode; `Page.frameResized` plus
+  navigation/load events refresh the actual inner viewport so manual window
+  resizes are reported. Full-page screenshots use `captureBeyondViewport` with
+  the style clip instead of emulating a taller viewport. The first viewer
+  subscription calls `Target.activateTarget` to raise that window, and
+  `--disable-backgrounding-occluded-windows` / `--disable-renderer-backgrounding`
+  / `--disable-background-timer-throttling` keep unfocused windows painting and
+  streaming. `BrowserPanel` fits the frame into the panel with
+  `fitRemoteCanvas` (letterboxing when a real window is clamped or resized) and
+  maps pointer coordinates through the fitted canvas box and reported viewport.
+  On this server the systemd drop-in sets `PI_WEB_BROWSER_HEADFUL=1`,
+  `DISPLAY=:0`, `XAUTHORITY=/run/user/1000/gdm/Xauthority`; the GNOME desktop
+  is on `:0` (VNC/NoVNC on 5900/6080). GUI Chrome is still a Linux Chrome on
+  the server (1920×1080, 32 cores, Tesla P40 Vulkan renderer, server IP), not
+  the user's laptop identity; a locked desktop hides the window for manual
+  desktop takeover while the sidebar stream and CDP control keep working.
 - **CDP routes** — `app/api/browser/cdp/route.ts`: GET returns
   `{available, browser?, reason?}` without launching Chrome; POST validates one
   strict `CdpRequest` (ensure/release/navigate/reload/back/forward/zoom/
@@ -287,5 +317,6 @@ carrier is resolved once per page load (`resolveBrowserCarrier`):
   `lib/browser-tab-state.test.mjs`, `lib/browser-proxy.test.mjs`,
   `lib/browser-cdp-protocol.test.mjs`, `lib/browser-cdp.test.mjs` (real Chrome
   integration: navigation, page actions, full-page/clip screenshots, manual
-  input, frame stream, failed navigation, app-origin rejection; skipped when no
-  Chrome binary is present), `lib/external-links.test.mjs`.
+  input, frame stream, failed navigation, app-origin rejection, plus a headful
+  `DISPLAY` case that checks window sizing and real viewport reporting; headful
+  case skipped when `DISPLAY` is unset), `lib/external-links.test.mjs`.

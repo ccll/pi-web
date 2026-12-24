@@ -123,6 +123,20 @@ function base64ToBytes(data: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
+function fitRemoteCanvas(canvas: HTMLCanvasElement | null, container: HTMLElement | null): void {
+  if (canvas === null || container === null) return;
+  if (canvas.width <= 0 || canvas.height <= 0) return;
+  const rect = container.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
+  const scale = Math.min(rect.width / canvas.width, rect.height / canvas.height);
+  const width = Math.max(1, Math.floor(canvas.width * scale));
+  const height = Math.max(1, Math.floor(canvas.height * scale));
+  canvas.style.width = `${width}px`;
+  canvas.style.height = `${height}px`;
+  canvas.style.left = `${Math.round((rect.width - width) / 2)}px`;
+  canvas.style.top = `${Math.round((rect.height - height) / 2)}px`;
+}
+
 async function drawJpegFrame(canvas: HTMLCanvasElement, base64: string): Promise<void> {
   const bytes = base64ToBytes(base64);
   const context = canvas.getContext("2d");
@@ -258,6 +272,7 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
           const canvas = canvasRef.current;
           if (canvas !== null) {
             await drawJpegFrame(canvas, current);
+            fitRemoteCanvas(canvas, containerRef.current);
             if (!frameDrawnRef.current) {
               frameDrawnRef.current = true;
               setHasFrame(true);
@@ -336,6 +351,7 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
     if (element === null) return;
     const report = () => {
       const rect = element.getBoundingClientRect();
+      fitRemoteCanvas(canvasRef.current, element);
       if (rect.width >= 120 && rect.height >= 120) cdpControllerRef.current?.setLayout(rect.width, rect.height);
     };
     report();
