@@ -3,8 +3,10 @@
 An Electron shell around Pi Web that gives the right-panel browser tab its
 native `<webview>` carrier: a real Chromium guest with live page state, manual
 toolbar control and agent control through `sidebar_browser` / `sidebar_page`.
-The plain Web app still shows browser tabs, as sandboxed iframes for manual
-browsing and tab management only.
+The plain Web app still shows browser tabs. With a Chrome/Chromium binary on
+the Pi Web server it hosts a headless Chrome and streams each page into the
+panel as a live view with manual input and agent page control; without one it
+falls back to sandboxed iframes for manual browsing and tab management only.
 
 ## Run
 
@@ -22,9 +24,12 @@ Electron is a dev dependency and is not installed by the root project.
 - **Electron wrapper**: open, navigate, reload, back/forward, zoom, viewport
   sizing, snapshots, reads, clicks/typing/keys, dialogs and screenshots through
   the native guest. Popup links open as new browser tabs.
-- **Plain Web**: browser tabs are sandboxed cross-origin iframes. Manual
-  browsing, tab management, navigate, reload and URL updates work; page content
-  control, history back/forward, zoom, viewport and screenshots need the wrapper.
+- **Plain Web**: with Chrome on the server, browser tabs are live CDP-streamed
+  pages with manual mouse/keyboard/IME input and full agent page control (zoom
+  is not available yet). Without Chrome the tab is a sandboxed cross-origin
+  iframe: manual browsing, navigation and reload work; page content control,
+  history back/forward, zoom, viewport and screenshots need the wrapper or a
+  server Chrome binary.
 
 ## Security model
 

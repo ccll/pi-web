@@ -441,18 +441,55 @@ export async function captureScreenshot(
     if (width < 1 || height < 1) throw new Error("[bad-clip] clip width and height must be positive");
     clip = { x: Math.max(0, Math.round(x)), y: Math.max(0, Math.round(y)), width: Math.round(width), height: Math.round(height) };
   }
-  let image;
   try {
-    image = await withTimeout(
-      Promise.resolve().then(() => (clip === undefined ? webview.capturePage() : webview.capturePage(clip))),
-      PAGE_TIMEOUTS.capture,
-      "The screenshot",
-    );
-  } catch (error) {
-    if (messageOf(error).includes("did not finish within")) throw error;
-    throw new Error(
-      `The native page could not be captured (${messageOf(error)}). Chromium cannot capture a guest whose conversation is hidden; switch back to the calling conversation or focus its browser tab, then retry the screenshot.`,
-    );
+    let image;
+    try {
+      image = await withTimeout(
+        Promise.resolve().then(() => (clip === undefined ? webview.capturePage() : webview.capturePage(clip))),
+        PAGE_TIMEOUTS.capture,
+        "The screenshot",
+      );
+    } catch (error) {
+      if (messageOf(error).includes("did not finish within")) throw error;
+      throw new Error(
+        `The native page could not be captured (${messageOf(error)}). Chromium cannot capture a guest whose conversation is hidden; switch back to the calling conversation or focus its browser tab, then retry the screenshot.`,
+      );
+    }
+    const size = image.getSize();
+    let output = image;
+    let width = size.width;
+    const widths = [MAX_SCREENSHOT_WIDTH, 1200, 1000, 800];
+    for (const candidate of widths) {
+      if (width <= candidate) break;
+      output = await Promise.resolve(image.resize({ width: candidate, quality: "good" }));
+      width = output.getSize().width;
+      const probe = output.toDataURL();
+      if (probe.length - probe.indexOf(",") - 1 <= MAX_SCREENSHOT_BASE64) break;
+    }
+    let dataUrl = output.toDataURL();
+    let base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+    while (base64.length > MAX_SCREENSHOT_BASE64) {
+      const nextWidth = Math.floor(width * 0.85);
+      if (nextWidth < 320) break;
+      output = await Promise.resolve(image.resize({ width: nextWidth, quality: "good" }));
+      width = output.getSize().width;
+      dataUrl = output.toDataURL();
+      base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+    }
+    if (base64.length === 0) throw new Error("the native guest returned an empty screenshot");
+    if (base64.length > MAX_SCREENSHOT_BASE64) throw new Error("the screenshot is too large to transfer; scroll or zoom out and retry");
+    const finalSize = output.getSize();
+    const result: ScreenshotResult = {
+      base64,
+      width: finalSize.width,
+      height: finalSize.height,
+      originalWidth: size.width,
+      originalHeight: size.height,
+    };
+    if (clip !== undefined) result.clip = clip;
+    if (fullPage) result.fullPage = true;
+    if (fullPageTruncated) result.fullPageTruncated = true;
+    return result;
   } finally {
     if (fullPageFill !== null) {
       const style = webview.style;
@@ -465,41 +502,6 @@ export async function captureScreenshot(
       style.maxHeight = fullPageFill.maxHeight;
     }
   }
-  const size = image.getSize();
-  let output = image;
-  let width = size.width;
-  const widths = [MAX_SCREENSHOT_WIDTH, 1200, 1000, 800];
-  for (const candidate of widths) {
-    if (width <= candidate) break;
-    output = image.resize({ width: candidate, quality: "good" });
-    width = output.getSize().width;
-    const probe = output.toDataURL();
-    if (probe.length - probe.indexOf(",") - 1 <= MAX_SCREENSHOT_BASE64) break;
-  }
-  let dataUrl = output.toDataURL();
-  let base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
-  while (base64.length > MAX_SCREENSHOT_BASE64) {
-    const nextWidth = Math.floor(width * 0.85);
-    if (nextWidth < 320) break;
-    output = image.resize({ width: nextWidth, quality: "good" });
-    width = output.getSize().width;
-    dataUrl = output.toDataURL();
-    base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
-  }
-  if (base64.length === 0) throw new Error("the native guest returned an empty screenshot");
-  if (base64.length > MAX_SCREENSHOT_BASE64) throw new Error("the screenshot is too large to transfer; scroll or zoom out and retry");
-  const finalSize = output.getSize();
-  const result: ScreenshotResult = {
-    base64,
-    width: finalSize.width,
-    height: finalSize.height,
-    originalWidth: size.width,
-    originalHeight: size.height,
-  };
-  if (clip !== undefined) result.clip = clip;
-  if (fullPage) result.fullPage = true;
-  if (fullPageTruncated) result.fullPageTruncated = true;
-  return result;
 }
 
 // ---------------------------------------------------------------------------

@@ -2,24 +2,82 @@
 
 Right-panel browser tabs: a shared live page the person can drive by hand and
 the agent can drive with `sidebar_browser` and `sidebar_page`. The browser
-carrier is chosen once per page load:
+carrier is resolved once per page load (`resolveBrowserCarrier`):
 
 - **Electron wrapper** (`desktop/`): a native `<webview>` guest. Manual
   toolbar control, history, zoom, viewport sizing, dialog recording, screenshots
   and all page actions.
-- **Plain Web** (`desktop-detected === false`): a sandboxed cross-origin
-  `<iframe>` with `sandbox="allow-scripts allow-forms allow-same-origin"`.
-  Manual browsing, tab management, open/navigate/reload and URL updates work;
-  page content control, back/forward, zoom and viewport throw `[unsupported]`.
-  When Pi Web itself is opened from a non-loopback origin, an HTTP(S) loopback
-  target (`localhost`, `127.0.0.0/8`, `::1`, `0.0.0.0`) is instead loaded
-  through the server's token-scoped dev preview proxy inside an opaque-origin
-  sandbox (`sandbox="allow-scripts allow-forms allow-modals"`); relative and
+- **CDP stream** (plain Web with a Chrome/Chromium binary on the server): the
+  Pi Web server launches one headless Chrome and drives one page target per
+  sidebar tab over CDP. The browser panel draws that page as a live JPEG
+  screencast on a canvas, and manual mouse, wheel, keyboard and IME input are
+  forwarded to the same page the agent drives. Raw iframe framing rules
+  (`X-Frame-Options`, CSP `frame-ancestors`) do not apply, because the page is
+  a real top-level browser page. Back/forward, viewport sizing, snapshots,
+  reads, input, dialogs and screenshots all work; zoom is not implemented yet.
+  The browser profile persists on the server (`PI_WEB_BROWSER_PROFILE_DIR`,
+  default `~/.pi-web-browser`).
+- **Web iframe** (plain Web when no Chrome binary is found, or
+  `PI_WEB_BROWSER_CDP=off`): a sandboxed cross-origin `<iframe>` with
+  `sandbox="allow-scripts allow-forms allow-same-origin"`. Manual browsing, tab
+  management, open/navigate/reload and URL updates work; page content control,
+  back/forward, zoom and viewport throw `[unsupported]`. When Pi Web itself is
+  opened from a non-loopback origin, an HTTP(S) loopback target (`localhost`,
+  `127.0.0.0/8`, `::1`, `0.0.0.0`) is instead loaded through the server's
+  token-scoped dev preview proxy inside an opaque-origin sandbox
+  (`sandbox="allow-scripts allow-forms allow-modals"`); relative and
   root-relative URLs, fetch/XHR/EventSource, DOM URL properties and HMR
   WebSockets are mapped into the proxy prefix at runtime.
 
 ## Architecture
 
+- **CDP browser host** — `lib/browser-cdp-connection.ts`,
+  `lib/browser-cdp-page.ts`, `lib/browser-cdp-service.ts`,
+  `lib/browser-cdp-protocol.ts`, `lib/browser-cdp-input.ts`, client
+  `lib/browser-cdp-client.ts`, `lib/browser-cdp-controller.ts`. The connection
+  finds Chrome (`PI_WEB_BROWSER_CHROME`, then platform paths/PATH), launches it
+  once (`--headless=new --remote-debugging-port=0`, persistent user-data-dir,
+  `--no-sandbox` only for root or `PI_WEB_BROWSER_NO_SANDBOX=1`), and
+  multiplexes page targets over one browser WebSocket. `CdpPage` keeps one
+  target's URL/title/loading/history/viewport/error and implements the
+  Electron-`<webview>`-shaped surface (`executeJavaScript`, `sendInputEvent`,
+  `capturePage`, navigation events) that `lib/browser-page-actions.ts` already
+  uses, so snapshots, reads, input, waits, dialogs and screenshots reuse the
+  page runtime and action layer; `captureScreenshot` awaits image resize and
+  restores a temporary full-page viewport after capture. CDP clip coordinates
+  are document coordinates, so the adapter adds the page scroll offset to the
+  viewport-relative `capturePage(rect)` rect; `resize` re-captures with a clip
+  scale. The app origin derived from the API request is blocked in every page
+  through `Network.setBlockedURLs`, and server-side navigation validation runs
+  `parseBrowserAddress` with that origin. Pages are keyed by the client's
+  `browser:<id>` tab id, are swept after 10 idle minutes with no viewer (max 32
+  pages), and downloads are denied; popups are closed and reported as
+  `{type:"popup"}` so the panel opens them as a new sidebar tab. Manager state
+  lives on a `globalThis` symbol so dev HMR keeps one Chrome process.
+- **CDP routes** — `app/api/browser/cdp/route.ts`: GET returns
+  `{available, browser?, reason?}` without launching Chrome; POST validates one
+  strict `CdpRequest` (ensure/release/navigate/reload/back/forward/zoom/
+  viewport/layout/facts/pageInfo/pageAction/input) and executes it. Stream:
+  `app/api/browser/cdp/stream/route.ts` (GET `?tabId=`) returns NDJSON
+  `frame` (JPEG base64 + metadata), `state` (facts/viewport/error), `popup` and
+  `error` messages; a viewer starts `Page.startScreencast` (quality 70, max
+  1600 px) plus one initial screenshot frame, and the last viewer leaving stops
+  it. Both routes sit behind `isApiRequestAllowed`.
+- **CDP client** — `lib/browser-cdp-controller.ts` is the tab's
+  `BrowserTabHandle` on the client: it caches facts from stream `state` and
+  command responses, forwards `loadUrl`/`reload`/`goBack`/`goForward`/
+  `setViewport`/`executePageAction` to the command route, serializes manual input
+  POSTs, and debounces container-size `layout` updates. `BrowserPanel` resolves
+  the carrier asynchronously, mounts a canvas plus an invisible textarea for
+  IME/paste, draws frames (latest pending frame wins), maps pointer coordinates
+  through the server-reported CSS viewport, forwards mouse down/up/move/click,
+  wheel, keyboard presses (printable keys carry `text`, `Ctrl/Cmd+V` lets the
+  textarea paste event insert text) and composition end as `Input.insertText`,
+  and streams only while `active && document.visibilityState === "visible"`.
+  `useBrowserSidebar` resolves the carrier once (`resolveBrowserCarrier`, cached
+  GET probe), enables page actions/back/forward/viewport on both native
+  carriers, updates the dialog policy from a `dialog` action result, and reports
+  `carrier=cdp-stream` with native page control in `sidebar_browser status`.
 - **URL parsing** — `lib/browser-url.ts`: `parseBrowserAddress(input, appOrigin)`
   validates length (`MAX_BROWSER_URL_LENGTH`), scheme (HTTP(S) only), rejects
   credentials and the Pi Web application origin; scheme-less input becomes
@@ -174,8 +232,17 @@ carrier is chosen once per page load:
   hidden tabs and carry a view note; screenshots require the tab visible
   (`mounted && expanded && active`).
 - The Web iframe carrier never attempts page content control; page actions
-  return a message pointing to the Electron wrapper. Tab management and
-  navigation still work so the agent can drive the iframe's URL.
+  return a message pointing to the Electron wrapper or the server CDP browser.
+  Tab management and navigation still work so the agent can drive the iframe's
+  URL.
+- The CDP carrier renders untrusted pages in a server-side Chrome process that
+  keeps a persistent profile and can reach server-local networks, so it keeps
+  Chrome's sandbox by default, denies downloads, blocks the Pi Web application
+  origin, and rejects app-origin navigation server-side. `PI_WEB_BROWSER_CDP=off`
+  or a missing Chrome binary falls back to the iframe carrier. Screenshots on
+  the CDP carrier are captured from the real page, so the `[offscreen]` guard is
+  the caller-provided view context rather than Chromium refusing a hidden guest.
+  Zoom is not implemented on the CDP carrier yet.
 - Page content is untrusted; snapshot/read are the source of truth and eval is a
   last resort. Renderers label observations and view flags on every result.
 - The preview proxy is a capability URL, not an open forwarder: tokens are
@@ -198,4 +265,7 @@ carrier is chosen once per page load:
 - Tests: `lib/browser-url.test.mjs`, `lib/browser-protocol.test.mjs`,
   `lib/browser-bridge.test.mjs`, `lib/browser-extension.test.mjs`,
   `lib/browser-tab-state.test.mjs`, `lib/browser-proxy.test.mjs`,
-  `lib/external-links.test.mjs`.
+  `lib/browser-cdp-protocol.test.mjs`, `lib/browser-cdp.test.mjs` (real Chrome
+  integration: navigation, page actions, full-page/clip screenshots, manual
+  input, frame stream, failed navigation, app-origin rejection; skipped when no
+  Chrome binary is present), `lib/external-links.test.mjs`.

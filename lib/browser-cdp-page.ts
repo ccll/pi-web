@@ -1,0 +1,1168 @@
+/**
+ * One Chrome page target driven over CDP, adapted to the Electron `<webview>`
+ * surface the existing page-action layer expects.
+ *
+ * Navigation, history, native input, screenshots and the JPEG screencast all
+ * go through the host process's single CDP connection. The browser-side live
+ * view only draws frames and posts manual input.
+ */
+
+import type {
+  BrowserCommandFields,
+  BrowserPageInfo,
+  BrowserViewportResult,
+  BrowserZoomResult,
+  PageActionContext,
+} from "./browser-protocol";
+import { executePageAction, readPageInfo } from "./browser-page-actions";
+import type { CdpConnection, CdpEventMessage } from "./browser-cdp-connection";
+import type { CdpInputEvent, CdpPageFacts, CdpScreencastFrameMetadata, CdpStreamMessage, CdpViewportSize } from "./browser-cdp-protocol";
+import { cdpButtonMask, cdpModifierMask, electronKeyDescriptor } from "./browser-cdp-input";
+import type { WebviewElement, WebviewInputEvent, WebviewNativeImage } from "./desktop-bridge";
+
+export interface CdpViewer {
+  send(message: CdpStreamMessage): void;
+  close(): void;
+}
+
+interface LoadWaiter {
+  resolve: () => void;
+  reject: (error: Error) => void;
+}
+
+interface ScreenshotSpec {
+  clipX: number;
+  clipY: number;
+  clipWidth: number;
+  clipHeight: number;
+  imageWidth: number;
+  imageHeight: number;
+}
+
+const SCREENCAST_QUALITY = 70;
+const SCREENCAST_MAX_SIDE = 1600;
+const MAX_LOAD_WAIT_MS = 15_000;
+const STATE_THROTTLE_MS = 40;
+
+function errorMessageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function pxValue(value: string): number | undefined {
+  const match = /^\s*(\d+(?:\.\d+)?)px\s*$/.exec(value);
+  if (match === null) return undefined;
+  const number = Number(match[1]);
+  return Number.isFinite(number) && number > 0 ? Math.round(number) : undefined;
+}
+
+interface CdpErrorDetails {
+  exception?: { description?: string };
+  text?: string;
+}
+
+function evaluateFailure(details: Record<string, unknown>): string {
+  const record = details as CdpErrorDetails;
+  if (typeof record.exception?.description === "string" && record.exception.description !== "") return record.exception.description;
+  if (typeof record.text === "string" && record.text !== "") return record.text;
+  return "page script failed";
+}
+
+class CdpNativeImage implements WebviewNativeImage {
+  private readonly page: CdpPage;
+  private readonly base64: string;
+  private readonly width: number;
+  private readonly height: number;
+  private readonly spec: ScreenshotSpec;
+
+  constructor(page: CdpPage, base64: string, width: number, height: number, spec: ScreenshotSpec) {
+    this.page = page;
+    this.base64 = base64;
+    this.width = width;
+    this.height = height;
+    this.spec = spec;
+  }
+
+  getSize(): { width: number; height: number } {
+    return { width: this.width, height: this.height };
+  }
+
+  toDataURL(): string {
+    return `data:image/png;base64,${this.base64}`;
+  }
+
+  resize(options: { width?: number; height?: number; quality?: "good" | "better" | "best" }): Promise<WebviewNativeImage> {
+    if (options.width === undefined) return Promise.resolve(this);
+    return this.page.resizeScreenshot(this, this.spec, options.width);
+  }
+}
+
+/** The inline stylesheet surface `captureScreenshot` reads and temporarily resizes. */
+class CdpStyle {
+  private _width = "";
+  private _height = "";
+  flex = "";
+  minWidth = "";
+  minHeight = "";
+  maxWidth = "";
+  maxHeight = "";
+
+  constructor(private readonly page: CdpPage) {}
+
+  get width(): string {
+    return this._width;
+  }
+
+  set width(value: string) {
+    this._width = String(value ?? "");
+    this.page.onStyleDimension("width", this._width);
+  }
+
+  get height(): string {
+    return this._height;
+  }
+
+  set height(value: string) {
+    this._height = String(value ?? "");
+    this.page.onStyleDimension("height", this._height);
+  }
+}
+
+export class CdpPage {
+  readonly tabId: string;
+  readonly targetId: string;
+  readonly sessionId: string;
+  readonly style: CdpStyle;
+  lastUsed = Date.now();
+
+  private readonly conn: CdpConnection;
+  private initialized = false;
+  private closed = false;
+  private mainFrameId: string | null = null;
+  private pendingLoaderId: string | null = null;
+  private mainDocumentRequests = new Set<string>();
+  private url = "";
+  private title = "";
+  private loading = false;
+  private backAvailable = false;
+  private forwardAvailable = false;
+  private error: string | null = null;
+  private layout: CdpViewportSize;
+  private override: CdpViewportSize | null = null;
+  private styleViewport: { width?: number; height?: number } | null = null;
+  private readonly eventListeners = new Map<string, Set<(event: unknown) => void>>();
+  private readonly loadWaiters = new Set<LoadWaiter>();
+  private readonly viewers = new Set<CdpViewer>();
+  private screencastActive = false;
+  private lastFrame: Extract<CdpStreamMessage, { type: "frame" }> | null = null;
+  private stateTimer: ReturnType<typeof setTimeout> | null = null;
+  private inputChain: Promise<void> = Promise.resolve();
+  private pendingPopupUrls: string[] = [];
+  private blockedPatterns: string[] = [];
+  private readonly unsubscribeConnection: () => void;
+
+  constructor(conn: CdpConnection, tabId: string, targetId: string, sessionId: string, initialViewport: CdpViewportSize) {
+    this.conn = conn;
+    this.tabId = tabId;
+    this.targetId = targetId;
+    this.sessionId = sessionId;
+    this.layout = initialViewport;
+    this.style = new CdpStyle(this);
+    this.unsubscribeConnection = conn.onEvent((event) => {
+      if (event.sessionId !== this.sessionId) return;
+      this.handlePageEvent(event);
+    });
+  }
+
+  get isClosed(): boolean {
+    return this.closed;
+  }
+
+  hasViewers(): boolean {
+    return this.viewers.size > 0;
+  }
+
+  async init(): Promise<void> {
+    await this.conn.send("Page.enable", {}, this.sessionId);
+    await this.conn.send("Page.setLifecycleEventsEnabled", { enabled: true }, this.sessionId);
+    await this.conn.send("Network.enable", {}, this.sessionId);
+    await this.conn.send("Page.setDownloadBehavior", { behavior: "deny" }, this.sessionId).catch(() => {});
+    await this.conn.send("Emulation.setFocusEmulationEnabled", { enabled: true }, this.sessionId);
+    const viewport = this.effectiveViewport();
+    await this.conn.send("Emulation.setDeviceMetricsOverride", {
+      width: viewport.width,
+      height: viewport.height,
+      deviceScaleFactor: 1,
+      mobile: false,
+      screenWidth: viewport.width,
+      screenHeight: viewport.height,
+    }, this.sessionId);
+    if (this.blockedPatterns.length > 0) {
+      await this.conn.send("Network.setBlockedURLs", { urls: this.blockedPatterns }, this.sessionId).catch(() => {});
+    }
+    try {
+      const tree = await this.conn.send("Page.getFrameTree", {}, this.sessionId);
+      const frameTree = tree.frameTree as Record<string, unknown> | undefined;
+      const frame = frameTree?.frame as Record<string, unknown> | undefined;
+      if (typeof frame?.id === "string") this.mainFrameId = frame.id;
+    } catch {
+      /* mainFrameId is learned from the first frameNavigated */
+    }
+    this.initialized = true;
+    void this.refreshHistory();
+  }
+
+  // -------------------------------------------------------------------------
+  // Facts, viewport and state
+  // -------------------------------------------------------------------------
+
+  facts(): CdpPageFacts {
+    return {
+      url: this.url,
+      title: this.title,
+      loading: this.loading,
+      canGoBack: this.backAvailable,
+      canGoForward: this.forwardAvailable,
+      zoom: 1,
+    };
+  }
+
+  errorMessage(): string | null {
+    return this.error;
+  }
+
+  viewport(): CdpViewportSize {
+    return this.effectiveViewport();
+  }
+
+  private effectiveViewport(): CdpViewportSize {
+    const base = this.override ?? this.layout;
+    if (this.styleViewport === null) return { width: base.width, height: base.height };
+    return {
+      width: this.styleViewport.width ?? base.width,
+      height: this.styleViewport.height ?? base.height,
+    };
+  }
+
+  private applyEffectiveViewport(): void {
+    if (!this.initialized || this.closed) return;
+    const viewport = this.effectiveViewport();
+    void this.conn.send("Emulation.setDeviceMetricsOverride", {
+      width: viewport.width,
+      height: viewport.height,
+      deviceScaleFactor: 1,
+      mobile: false,
+      screenWidth: viewport.width,
+      screenHeight: viewport.height,
+    }, this.sessionId).catch(() => {});
+    this.scheduleBroadcast();
+  }
+
+  onStyleDimension(dimension: "width" | "height", value: string): void {
+    const pixels = pxValue(value);
+    if (pixels === undefined) {
+      if (this.styleViewport !== null) delete this.styleViewport[dimension];
+    } else {
+      this.styleViewport = { ...(this.styleViewport ?? {}), [dimension]: pixels };
+    }
+    if (this.styleViewport !== null && this.styleViewport.width === undefined && this.styleViewport.height === undefined) {
+      this.styleViewport = null;
+    }
+    this.applyEffectiveViewport();
+  }
+
+  setLayoutViewport(width: number, height: number): void {
+    this.layout = { width, height };
+    if (this.override === null && this.styleViewport === null) this.applyEffectiveViewport();
+  }
+
+  setAgentViewport(options: { width?: number; height?: number; reset?: boolean }): BrowserViewportResult {
+    if (options.reset === true) {
+      this.override = null;
+    } else {
+      const base = this.override ?? this.layout;
+      this.override = {
+        width: options.width ?? base.width,
+        height: options.height ?? base.height,
+      };
+    }
+    this.applyEffectiveViewport();
+    const viewport = this.effectiveViewport();
+    return { viewport, zoom: 1, url: this.url, title: this.title };
+  }
+
+  updateBlockedUrls(patterns: string[]): void {
+    this.blockedPatterns = [...patterns];
+    if (this.initialized && !this.closed) {
+      void this.conn.send("Network.setBlockedURLs", { urls: this.blockedPatterns }, this.sessionId).catch(() => {});
+    }
+  }
+
+  private scheduleBroadcast(): void {
+    if (this.closed || this.viewers.size === 0) return;
+    if (this.stateTimer !== null) return;
+    this.stateTimer = setTimeout(() => {
+      this.stateTimer = null;
+      this.broadcastState();
+    }, STATE_THROTTLE_MS);
+  }
+
+  broadcastState(): void {
+    if (this.closed) return;
+    const message: CdpStreamMessage = {
+      type: "state",
+      facts: this.facts(),
+      viewport: this.viewport(),
+      error: this.error,
+    };
+    for (const viewer of [...this.viewers]) {
+      try {
+        viewer.send(message);
+      } catch {
+        /* a dropped viewer unsubscribes itself */
+      }
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Viewers and screencast
+  // -------------------------------------------------------------------------
+
+  subscribeViewer(viewer: CdpViewer): () => void {
+    this.lastUsed = Date.now();
+    this.viewers.add(viewer);
+    try {
+      viewer.send({ type: "state", facts: this.facts(), viewport: this.viewport(), error: this.error });
+      if (this.lastFrame !== null) viewer.send(this.lastFrame);
+    } catch {
+      /* ignore */
+    }
+    if (this.viewers.size === 1) {
+      this.startScreencast();
+      void this.captureInitialFrame();
+    }
+    return () => {
+      this.viewers.delete(viewer);
+      if (this.viewers.size === 0) this.stopScreencast();
+    };
+  }
+
+  private startScreencast(): void {
+    if (this.screencastActive || this.closed || !this.initialized) return;
+    this.screencastActive = true;
+    const viewport = this.viewport();
+    void this.conn.send("Page.startScreencast", {
+      format: "jpeg",
+      quality: SCREENCAST_QUALITY,
+      maxWidth: Math.min(SCREENCAST_MAX_SIDE, Math.max(640, viewport.width)),
+      maxHeight: Math.min(SCREENCAST_MAX_SIDE, Math.max(480, viewport.height)),
+      everyNthFrame: 1,
+    }, this.sessionId).catch(() => {
+      this.screencastActive = false;
+    });
+  }
+
+  private stopScreencast(): void {
+    if (!this.screencastActive) return;
+    this.screencastActive = false;
+    if (!this.closed) {
+      void this.conn.send("Page.stopScreencast", {}, this.sessionId).catch(() => {});
+    }
+  }
+
+  private async captureInitialFrame(): Promise<void> {
+    try {
+      const before = this.lastFrame;
+      if (before !== null) return;
+      const result = await this.conn.send("Page.captureScreenshot", { format: "jpeg", quality: SCREENCAST_QUALITY }, this.sessionId);
+      if (this.closed || this.lastFrame !== null) return;
+      const data = typeof result.data === "string" ? result.data : "";
+      if (data === "") return;
+      const viewport = this.viewport();
+      const frame: Extract<CdpStreamMessage, { type: "frame" }> = {
+        type: "frame",
+        data,
+        metadata: { deviceWidth: viewport.width, deviceHeight: viewport.height, pageScaleFactor: 1 },
+      };
+      this.lastFrame = frame;
+      for (const viewer of [...this.viewers]) {
+        try {
+          viewer.send(frame);
+        } catch {
+          /* ignore */
+        }
+      }
+    } catch {
+      /* the screencast's own frames will arrive */
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Event adapter (Electron webview-like listeners + window listeners)
+  // -------------------------------------------------------------------------
+
+  addEventListener(name: string, listener: (event: unknown) => void): void {
+    let set = this.eventListeners.get(name);
+    if (set === undefined) {
+      set = new Set();
+      this.eventListeners.set(name, set);
+    }
+    set.add(listener);
+  }
+
+  removeEventListener(name: string, listener: (event: unknown) => void): void {
+    this.eventListeners.get(name)?.delete(listener);
+  }
+
+  private emit(name: string, detail: Record<string, unknown>): void {
+    const set = this.eventListeners.get(name);
+    if (set === undefined) return;
+    for (const listener of [...set]) {
+      try {
+        listener(detail);
+      } catch {
+        /* ignore listener failures */
+      }
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // CDP event handling
+  // -------------------------------------------------------------------------
+
+  private handlePageEvent(event: CdpEventMessage): void {
+    if (this.closed) return;
+    const params = event.params;
+    switch (event.method) {
+      case "Page.frameStartedNavigating": {
+        const frameId = typeof params.frameId === "string" ? params.frameId : "";
+        if (this.mainFrameId !== null && frameId !== this.mainFrameId) return;
+        const url = typeof params.url === "string" ? params.url : "";
+        const sameDocument = params.navigationType === "sameDocument";
+        if (typeof params.loaderId === "string") this.pendingLoaderId = params.loaderId;
+        if (!sameDocument && url !== "" && !url.startsWith("chrome-error://")) {
+          this.url = url;
+          this.loading = true;
+          this.error = null;
+        }
+        this.emit("did-start-navigation", { url, isMainFrame: true, ...(sameDocument ? { isInPlace: true } : {}) });
+        if (!sameDocument) this.emit("did-start-loading", {});
+        this.scheduleBroadcast();
+        break;
+      }
+      case "Page.frameStartedLoading": {
+        const frameId = typeof params.frameId === "string" ? params.frameId : "";
+        if (this.mainFrameId !== null && frameId !== this.mainFrameId) return;
+        this.loading = true;
+        this.scheduleBroadcast();
+        break;
+      }
+      case "Page.frameNavigated": {
+        const frame = params.frame as Record<string, unknown> | undefined;
+        if (frame === undefined || typeof frame !== "object") return;
+        if (typeof frame.parentId === "string" && frame.parentId !== "") return;
+        if (typeof frame.id === "string") this.mainFrameId = frame.id;
+        const url = typeof frame.url === "string" ? frame.url : "";
+        if (url.startsWith("chrome-error://")) return;
+        if (url === "about:blank" && this.url === "") return;
+        this.url = url;
+        this.error = null;
+        this.emit("did-navigate", { url, isMainFrame: true });
+        void this.refreshHistory();
+        void this.refreshTitle();
+        this.scheduleBroadcast();
+        break;
+      }
+      case "Page.navigatedWithinDocument": {
+        const frameId = typeof params.frameId === "string" ? params.frameId : "";
+        if (this.mainFrameId !== null && frameId !== this.mainFrameId) return;
+        const url = typeof params.url === "string" ? params.url : "";
+        if (url !== "") this.url = url;
+        this.error = null;
+        this.loading = false;
+        this.emit("did-navigate-in-page", { url, isMainFrame: true, isInPlace: true });
+        this.resolveLoadWaiters();
+        void this.refreshHistory();
+        void this.refreshTitle();
+        this.scheduleBroadcast();
+        break;
+      }
+      case "Page.domContentEventFired": {
+        this.emit("dom-ready", {});
+        break;
+      }
+      case "Page.loadEventFired": {
+        this.emit("did-finish-load", {});
+        break;
+      }
+      case "Page.frameStoppedLoading": {
+        const frameId = typeof params.frameId === "string" ? params.frameId : "";
+        if (this.mainFrameId !== null && frameId !== this.mainFrameId) return;
+        this.loading = false;
+        this.emit("did-stop-loading", {});
+        this.resolveLoadWaiters();
+        void this.refreshHistory();
+        void this.refreshTitle();
+        this.scheduleBroadcast();
+        break;
+      }
+      case "Network.requestWillBeSent": {
+        const type = params.type;
+        if (type !== "Document" || typeof params.requestId !== "string") return;
+        const frameId = typeof params.frameId === "string" ? params.frameId : "";
+        const loaderId = typeof params.loaderId === "string" ? params.loaderId : "";
+        const mainFrame = this.mainFrameId !== null && frameId === this.mainFrameId;
+        const mainLoader = this.pendingLoaderId !== null && loaderId === this.pendingLoaderId;
+        if (mainFrame || mainLoader || this.mainFrameId === null) this.mainDocumentRequests.add(params.requestId);
+        break;
+      }
+      case "Network.loadingFailed": {
+        const requestId = typeof params.requestId === "string" ? params.requestId : "";
+        if (params.type !== "Document" || !this.mainDocumentRequests.has(requestId)) return;
+        this.mainDocumentRequests.delete(requestId);
+        if (params.canceled === true) return;
+        const errorText = typeof params.errorText === "string" && params.errorText !== "" ? params.errorText : "navigation failed";
+        this.reportNavigationFailure(this.url, errorText);
+        break;
+      }
+      case "Page.javascriptDialogOpening": {
+        void this.conn.send("Page.handleJavaScriptDialog", { accept: false }, this.sessionId).catch(() => {});
+        break;
+      }
+      case "Page.screencastFrame": {
+        const data = typeof params.data === "string" ? params.data : "";
+        const frameSessionId = params.sessionId;
+        if (typeof frameSessionId === "number") {
+          void this.conn.send("Page.screencastFrameAck", { sessionId: frameSessionId }, this.sessionId).catch(() => {});
+        }
+        if (data === "") return;
+        const rawMetadata = typeof params.metadata === "object" && params.metadata !== null
+          ? params.metadata as Record<string, unknown>
+          : {};
+        const metadata: CdpScreencastFrameMetadata = {
+          ...(typeof rawMetadata.deviceWidth === "number" ? { deviceWidth: rawMetadata.deviceWidth } : {}),
+          ...(typeof rawMetadata.deviceHeight === "number" ? { deviceHeight: rawMetadata.deviceHeight } : {}),
+          ...(typeof rawMetadata.pageScaleFactor === "number" ? { pageScaleFactor: rawMetadata.pageScaleFactor } : {}),
+          ...(typeof rawMetadata.offsetTop === "number" ? { offsetTop: rawMetadata.offsetTop } : {}),
+          ...(typeof rawMetadata.scrollOffsetX === "number" ? { scrollOffsetX: rawMetadata.scrollOffsetX } : {}),
+          ...(typeof rawMetadata.scrollOffsetY === "number" ? { scrollOffsetY: rawMetadata.scrollOffsetY } : {}),
+          ...(typeof rawMetadata.timestamp === "number" ? { timestamp: rawMetadata.timestamp } : {}),
+        };
+        const message: Extract<CdpStreamMessage, { type: "frame" }> = { type: "frame", data, metadata };
+        this.lastFrame = message;
+        for (const viewer of [...this.viewers]) {
+          try {
+            viewer.send(message);
+          } catch {
+            /* ignore */
+          }
+        }
+        break;
+      }
+      case "Page.windowOpen": {
+        const url = typeof params.url === "string" ? params.url : "";
+        if (url !== "") this.pendingPopupUrls.push(url);
+        break;
+      }
+      case "Inspector.targetCrashed": {
+        this.loading = false;
+        this.error = "The page process stopped; reload the tab.";
+        this.emit("did-fail-load", { errorCode: -1, errorDescription: this.error, isMainFrame: true });
+        this.rejectLoadWaiters(new Error(this.error));
+        this.scheduleBroadcast();
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  private resolveLoadWaiters(): void {
+    for (const waiter of [...this.loadWaiters]) waiter.resolve();
+  }
+
+  private rejectLoadWaiters(error: Error): void {
+    for (const waiter of [...this.loadWaiters]) waiter.reject(error);
+  }
+
+  private createLoadWaiter(timeoutMs = MAX_LOAD_WAIT_MS): { promise: Promise<void>; cancel: () => void } {
+    let settled = false;
+    let resolvePromise: () => void = () => {};
+    let rejectPromise: (error: Error) => void = () => {};
+    const promise = new Promise<void>((resolve, reject) => {
+      resolvePromise = resolve;
+      rejectPromise = reject;
+    });
+    promise.catch(() => {});
+    const waiter: LoadWaiter = {
+      resolve: () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        this.loadWaiters.delete(waiter);
+        resolvePromise();
+      },
+      reject: (error: Error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        this.loadWaiters.delete(waiter);
+        rejectPromise(error);
+      },
+    };
+    const timer = setTimeout(() => waiter.resolve(), timeoutMs);
+    this.loadWaiters.add(waiter);
+    return {
+      promise,
+      cancel: () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        this.loadWaiters.delete(waiter);
+      },
+    };
+  }
+
+  private reportNavigationFailure(url: string, errorText: string): void {
+    const duplicate = !this.loading && this.error === errorText;
+    if (url !== "" && !url.startsWith("chrome-error://")) this.url = url;
+    this.loading = false;
+    this.error = errorText;
+    if (!duplicate) {
+      this.emit("did-fail-load", { errorCode: -1, errorDescription: errorText, isMainFrame: true });
+      this.emit("did-stop-loading", {});
+      this.rejectLoadWaiters(new Error(errorText));
+    }
+    this.scheduleBroadcast();
+  }
+
+  async refreshHistory(): Promise<void> {
+    if (this.closed) return;
+    try {
+      const result = await this.conn.send("Page.getNavigationHistory", {}, this.sessionId);
+      const currentIndex = Number(result.currentIndex);
+      const entries = Array.isArray(result.entries) ? result.entries : [];
+      const canGoBack = currentIndex > 0;
+      const canGoForward = currentIndex >= 0 && currentIndex < entries.length - 1;
+      if (canGoBack !== this.backAvailable || canGoForward !== this.forwardAvailable) {
+        this.backAvailable = canGoBack;
+        this.forwardAvailable = canGoForward;
+        this.scheduleBroadcast();
+      }
+    } catch {
+      /* page may be navigating */
+    }
+  }
+
+  async refreshTitle(): Promise<void> {
+    if (this.closed) return;
+    try {
+      const value = await this.evaluate("document.title", { returnByValue: true });
+      if (typeof value === "string" && value !== this.title) {
+        this.title = value;
+        this.emit("page-title-updated", {});
+        this.scheduleBroadcast();
+      }
+    } catch {
+      /* context may be gone */
+    }
+  }
+
+  setTitleFromTarget(title: string, url: string): void {
+    if (this.closed) return;
+    let changed = false;
+    if (title !== "" && title !== this.title) {
+      this.title = title;
+      this.emit("page-title-updated", {});
+      changed = true;
+    }
+    if (url !== "" && !url.startsWith("chrome-error://") && url !== "about:blank" && !this.loading && url !== this.url && this.error === null) {
+      this.url = url;
+      changed = true;
+    }
+    if (changed) this.scheduleBroadcast();
+  }
+
+  notifyPopup(url: string): void {
+    this.pendingPopupUrls = this.pendingPopupUrls.filter((entry) => entry !== url);
+    for (const viewer of [...this.viewers]) {
+      try {
+        viewer.send({ type: "popup", url });
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+
+  takePendingPopupUrl(fallback: string): string {
+    const queued = this.pendingPopupUrls.shift();
+    return queued !== undefined && queued !== "" ? queued : fallback;
+  }
+
+  handleTargetDestroyed(): void {
+    this.shutdown("The browser tab was closed by the browser.");
+  }
+
+  close(reason = "The browser tab was closed."): void {
+    this.shutdown(reason);
+  }
+
+  private shutdown(reason: string): void {
+    if (this.closed) return;
+    this.closed = true;
+    this.loading = false;
+    if (this.stateTimer !== null) {
+      clearTimeout(this.stateTimer);
+      this.stateTimer = null;
+    }
+    this.unsubscribeConnection();
+    for (const waiter of [...this.loadWaiters]) waiter.reject(new Error(reason));
+    this.loadWaiters.clear();
+    for (const viewer of [...this.viewers]) {
+      try {
+        viewer.send({ type: "error", error: reason });
+        viewer.close();
+      } catch {
+        /* ignore */
+      }
+    }
+    this.viewers.clear();
+  }
+
+  // -------------------------------------------------------------------------
+  // Navigation
+  // -------------------------------------------------------------------------
+
+  private beginNavigation(url: string): void {
+    if (url !== "" && !url.startsWith("chrome-error://")) this.url = url;
+    this.error = null;
+    this.loading = true;
+    this.scheduleBroadcast();
+  }
+
+  /** Start a navigation without waiting for the page load; used by ensure. */
+  async navigateStart(url: string): Promise<void> {
+    this.lastUsed = Date.now();
+    this.beginNavigation(url);
+    try {
+      const result = await this.conn.send<{ errorText?: string }>("Page.navigate", { url }, this.sessionId);
+      if (typeof result.errorText === "string" && result.errorText !== "") {
+        this.reportNavigationFailure(url, result.errorText);
+      }
+    } catch (error) {
+      this.reportNavigationFailure(url, errorMessageOf(error));
+      throw error;
+    }
+  }
+
+  /** Navigate and wait for load/commit/failure, like Electron's webview.loadURL. */
+  async navigate(url: string): Promise<void> {
+    this.lastUsed = Date.now();
+    const waiter = this.createLoadWaiter();
+    this.beginNavigation(url);
+    let result: { errorText?: string };
+    try {
+      result = await this.conn.send<{ errorText?: string }>("Page.navigate", { url }, this.sessionId);
+    } catch (error) {
+      waiter.cancel();
+      this.reportNavigationFailure(url, errorMessageOf(error));
+      throw error instanceof Error ? error : new Error(String(error));
+    }
+    if (typeof result.errorText === "string" && result.errorText !== "") {
+      waiter.cancel();
+      this.reportNavigationFailure(url, result.errorText);
+      throw new Error(result.errorText);
+    }
+    await waiter.promise;
+  }
+
+  async reloadPage(): Promise<void> {
+    this.lastUsed = Date.now();
+    this.error = null;
+    this.loading = true;
+    this.scheduleBroadcast();
+    try {
+      await this.conn.send("Page.reload", {}, this.sessionId);
+    } catch (error) {
+      this.loading = false;
+      this.scheduleBroadcast();
+      throw error;
+    }
+  }
+
+  async goBackPage(): Promise<void> {
+    await this.navigateHistory(-1);
+  }
+
+  async goForwardPage(): Promise<void> {
+    await this.navigateHistory(1);
+  }
+
+  private async navigateHistory(delta: -1 | 1): Promise<void> {
+    this.lastUsed = Date.now();
+    const result = await this.conn.send("Page.getNavigationHistory", {}, this.sessionId);
+    const currentIndex = Number(result.currentIndex);
+    const entries = Array.isArray(result.entries) ? result.entries : [];
+    const target = entries[currentIndex + delta] as Record<string, unknown> | undefined;
+    if (target === undefined || typeof target.id !== "number") {
+      throw new Error(`[no-history] the tab has no ${delta < 0 ? "back" : "forward"} history`);
+    }
+    const waiter = this.createLoadWaiter();
+    this.loading = true;
+    this.error = null;
+    this.scheduleBroadcast();
+    try {
+      await this.conn.send("Page.navigateToHistoryEntry", { entryId: target.id }, this.sessionId);
+    } catch (error) {
+      waiter.cancel();
+      this.loading = false;
+      this.scheduleBroadcast();
+      throw error;
+    }
+    await waiter.promise;
+    await this.refreshHistory();
+  }
+
+  // -------------------------------------------------------------------------
+  // Electron-webview-compatible surface used by lib/browser-page-actions.ts
+  // -------------------------------------------------------------------------
+
+  async executeJavaScript(code: string, userGesture = false): Promise<unknown> {
+    return this.evaluate(code, { userGesture });
+  }
+
+  private async evaluate(
+    expression: string,
+    options: { awaitPromise?: boolean; returnByValue?: boolean; userGesture?: boolean } = {},
+  ): Promise<unknown> {
+    this.lastUsed = Date.now();
+    let result: Record<string, unknown>;
+    try {
+      result = await this.conn.send("Runtime.evaluate", {
+        expression,
+        returnByValue: options.returnByValue !== false,
+        awaitPromise: options.awaitPromise !== false,
+        userGesture: options.userGesture === true,
+      }, this.sessionId);
+    } catch (error) {
+      throw new Error(errorMessageOf(error));
+    }
+    if (result.exceptionDetails !== undefined && result.exceptionDetails !== null) {
+      throw new Error(evaluateFailure(result.exceptionDetails as Record<string, unknown>));
+    }
+    const value = result.result as Record<string, unknown> | undefined;
+    if (value === undefined) return undefined;
+    if (value.type === "undefined") return undefined;
+    if ("value" in value) return value.value;
+    if (typeof value.description === "string") return value.description;
+    if (typeof value.unserializableValue === "string") return value.unserializableValue;
+    return null;
+  }
+
+  getURL(): string {
+    return this.url;
+  }
+
+  getTitle(): string {
+    return this.title;
+  }
+
+  isLoading(): boolean {
+    return this.loading;
+  }
+
+  canGoBack(): boolean {
+    return this.backAvailable;
+  }
+
+  canGoForward(): boolean {
+    return this.forwardAvailable;
+  }
+
+  getZoomFactor(): number {
+    return 1;
+  }
+
+  setZoomFactor(factor: number): void {
+    void factor;
+    /* zoom stays at 1 on the CDP carrier for now */
+  }
+
+  focus(): void {
+    /* Input.dispatch* targets the page; focus emulation keeps it live */
+  }
+
+  clearHistory(): void {
+    /* not exposed by CDP without clearing all browser history */
+  }
+
+  loadURL(url: string): Promise<void> {
+    return this.navigate(url);
+  }
+
+  reload(): void {
+    void this.reloadPage().catch(() => {});
+  }
+
+  goBack(): void {
+    void this.goBackPage().catch(() => {});
+  }
+
+  goForward(): void {
+    void this.goForwardPage().catch(() => {});
+  }
+
+  sendInputEvent(event: WebviewInputEvent): void {
+    this.inputChain = this.inputChain.then(() => this.dispatchElectronInput(event)).catch(() => {});
+  }
+
+  private async dispatchElectronInput(event: WebviewInputEvent): Promise<void> {
+    this.lastUsed = Date.now();
+    const modifiers = cdpModifierMask(event.modifiers);
+    switch (event.type) {
+      case "mouseMove": {
+        await this.conn.send("Input.dispatchMouseEvent", {
+          type: "mouseMoved",
+          x: event.x ?? 0,
+          y: event.y ?? 0,
+          button: "none",
+          modifiers,
+          pointerType: "mouse",
+        }, this.sessionId);
+        return;
+      }
+      case "mouseDown": {
+        const button = event.button === "right" ? "right" : event.button === "middle" ? "middle" : "left";
+        await this.conn.send("Input.dispatchMouseEvent", {
+          type: "mousePressed",
+          x: event.x ?? 0,
+          y: event.y ?? 0,
+          button,
+          buttons: cdpButtonMask(button),
+          clickCount: event.clickCount ?? 1,
+          modifiers,
+          pointerType: "mouse",
+        }, this.sessionId);
+        return;
+      }
+      case "mouseUp": {
+        const button = event.button === "right" ? "right" : event.button === "middle" ? "middle" : "left";
+        await this.conn.send("Input.dispatchMouseEvent", {
+          type: "mouseReleased",
+          x: event.x ?? 0,
+          y: event.y ?? 0,
+          button,
+          buttons: 0,
+          clickCount: event.clickCount ?? 1,
+          modifiers,
+          pointerType: "mouse",
+        }, this.sessionId);
+        return;
+      }
+      case "keyDown": {
+        const keyCode = String(event.keyCode ?? "");
+        const descriptor = electronKeyDescriptor(keyCode, event.modifiers);
+        await this.conn.send("Input.dispatchKeyEvent", {
+          type: "rawKeyDown",
+          key: descriptor.key,
+          code: descriptor.code,
+          windowsVirtualKeyCode: descriptor.windowsVirtualKeyCode,
+          nativeVirtualKeyCode: descriptor.windowsVirtualKeyCode,
+          modifiers,
+        }, this.sessionId);
+        return;
+      }
+      case "keyUp": {
+        const keyCode = String(event.keyCode ?? "");
+        const descriptor = electronKeyDescriptor(keyCode, event.modifiers);
+        await this.conn.send("Input.dispatchKeyEvent", {
+          type: "keyUp",
+          key: descriptor.key,
+          code: descriptor.code,
+          windowsVirtualKeyCode: descriptor.windowsVirtualKeyCode,
+          nativeVirtualKeyCode: descriptor.windowsVirtualKeyCode,
+          modifiers,
+        }, this.sessionId);
+        return;
+      }
+      case "char": {
+        const text = String(event.keyCode ?? "");
+        if (text === "") return;
+        await this.conn.send("Input.dispatchKeyEvent", {
+          type: "char",
+          text,
+          unmodifiedText: text,
+        }, this.sessionId);
+        return;
+      }
+      default:
+        return;
+    }
+  }
+
+  /** Manual input from the live view; validated CdpInputEvent. */
+  async dispatchManualInput(event: CdpInputEvent): Promise<void> {
+    this.lastUsed = Date.now();
+    if (event.kind === "mouse") {
+      const params = {
+        x: event.x,
+        y: event.y,
+        button: event.button,
+        clickCount: event.clickCount,
+        modifiers: event.modifiers,
+        pointerType: "mouse",
+      };
+      if (event.type === "move") {
+        await this.conn.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...params, buttons: event.buttons }, this.sessionId);
+        return;
+      }
+      if (event.type === "down") {
+        await this.conn.send("Input.dispatchMouseEvent", {
+          type: "mousePressed",
+          ...params,
+          buttons: event.buttons || (event.button !== "none" ? cdpButtonMask(event.button) : 0),
+        }, this.sessionId);
+        return;
+      }
+      if (event.type === "up") {
+        await this.conn.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...params, buttons: event.buttons }, this.sessionId);
+        return;
+      }
+      const pressedButtons = event.button !== "none" ? cdpButtonMask(event.button) : 0;
+      await this.conn.send("Input.dispatchMouseEvent", { type: "mousePressed", ...params, buttons: pressedButtons }, this.sessionId);
+      await this.conn.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...params, buttons: 0 }, this.sessionId);
+      return;
+    }
+    if (event.kind === "wheel") {
+      await this.conn.send("Input.dispatchMouseEvent", {
+        type: "mouseWheel",
+        x: event.x,
+        y: event.y,
+        deltaX: event.deltaX,
+        deltaY: event.deltaY,
+        modifiers: event.modifiers,
+        pointerType: "mouse",
+      }, this.sessionId);
+      return;
+    }
+    if (event.kind === "key") {
+      const downParams = {
+        key: event.key,
+        code: event.code,
+        windowsVirtualKeyCode: event.keyCode,
+        nativeVirtualKeyCode: event.keyCode,
+        modifiers: event.modifiers,
+        ...(event.autoRepeat === true ? { autoRepeat: true } : {}),
+      };
+      const downType = event.text !== undefined ? "keyDown" : "rawKeyDown";
+      const down: Record<string, unknown> = { type: downType, ...downParams };
+      if (event.text !== undefined) {
+        down.text = event.text;
+        down.unmodifiedText = event.text;
+      }
+      if (event.type === "press") {
+        await this.conn.send("Input.dispatchKeyEvent", down, this.sessionId);
+        await this.conn.send("Input.dispatchKeyEvent", { type: "keyUp", ...downParams }, this.sessionId);
+        return;
+      }
+      if (event.type === "down") {
+        await this.conn.send("Input.dispatchKeyEvent", down, this.sessionId);
+        return;
+      }
+      await this.conn.send("Input.dispatchKeyEvent", { type: "keyUp", ...downParams }, this.sessionId);
+      return;
+    }
+    await this.conn.send("Input.insertText", { text: event.text }, this.sessionId);
+  }
+
+  // -------------------------------------------------------------------------
+  // Screenshot
+  // -------------------------------------------------------------------------
+
+  private async scrollOffsets(): Promise<{ x: number; y: number }> {
+    try {
+      const value = await this.evaluate("({ x: window.scrollX, y: window.scrollY })", { returnByValue: true });
+      if (typeof value === "object" && value !== null) {
+        const record = value as Record<string, unknown>;
+        return {
+          x: typeof record.x === "number" && Number.isFinite(record.x) ? record.x : 0,
+          y: typeof record.y === "number" && Number.isFinite(record.y) ? record.y : 0,
+        };
+      }
+    } catch {
+      /* no document context */
+    }
+    return { x: 0, y: 0 };
+  }
+
+  async capturePage(rect?: { x: number; y: number; width: number; height: number }): Promise<WebviewNativeImage> {
+    this.lastUsed = Date.now();
+    const viewport = this.effectiveViewport();
+    let clip: { x: number; y: number; width: number; height: number };
+    if (rect !== undefined) {
+      const scroll = await this.scrollOffsets();
+      clip = {
+        x: scroll.x + rect.x,
+        y: scroll.y + rect.y,
+        width: rect.width,
+        height: rect.height,
+      };
+    } else if (this.styleViewport !== null) {
+      clip = { x: 0, y: 0, width: viewport.width, height: viewport.height };
+    } else {
+      const scroll = await this.scrollOffsets();
+      clip = { x: scroll.x, y: scroll.y, width: viewport.width, height: viewport.height };
+    }
+    const result = await this.conn.send("Page.captureScreenshot", {
+      format: "png",
+      clip: { x: clip.x, y: clip.y, width: clip.width, height: clip.height, scale: 1 },
+      captureBeyondViewport: true,
+    }, this.sessionId);
+    const base64 = typeof result.data === "string" ? result.data : "";
+    if (base64 === "") throw new Error("the native page returned an empty screenshot");
+    const width = Math.max(1, Math.round(clip.width));
+    const height = Math.max(1, Math.round(clip.height));
+    return new CdpNativeImage(this, base64, width, height, {
+      clipX: clip.x,
+      clipY: clip.y,
+      clipWidth: clip.width,
+      clipHeight: clip.height,
+      imageWidth: width,
+      imageHeight: height,
+    });
+  }
+
+  async resizeScreenshot(_source: CdpNativeImage, spec: ScreenshotSpec, targetWidth: number): Promise<WebviewNativeImage> {
+    const width = Math.max(1, Math.round(targetWidth));
+    const scale = width / spec.clipWidth;
+    const result = await this.conn.send("Page.captureScreenshot", {
+      format: "png",
+      clip: { x: spec.clipX, y: spec.clipY, width: spec.clipWidth, height: spec.clipHeight, scale },
+      captureBeyondViewport: true,
+    }, this.sessionId);
+    const base64 = typeof result.data === "string" ? result.data : "";
+    if (base64 === "") throw new Error("the native page returned an empty screenshot");
+    const height = Math.max(1, Math.round(spec.clipHeight * scale));
+    return new CdpNativeImage(this, base64, width, height, spec);
+  }
+
+  // -------------------------------------------------------------------------
+  // Page actions and page info
+  // -------------------------------------------------------------------------
+
+  private adapter(): WebviewElement {
+    return this as unknown as WebviewElement;
+  }
+
+  executePageAction(command: BrowserCommandFields, context: PageActionContext): Promise<Record<string, unknown>> {
+    return executePageAction(this.adapter(), command, context);
+  }
+
+  readPageInfo(): Promise<BrowserPageInfo | null> {
+    return readPageInfo(this.adapter());
+  }
+
+  setZoom(zoomFactor?: number): Promise<BrowserZoomResult> {
+    void zoomFactor;
+    return Promise.reject(new Error("[unsupported] zoom is not available on the CDP browser carrier yet; use the desktop Electron browser wrapper for zoom control"));
+  }
+}

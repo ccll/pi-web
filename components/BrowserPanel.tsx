@@ -1,6 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ClipboardEvent as ReactClipboardEvent,
+  type CompositionEvent as ReactCompositionEvent,
+  type FormEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+} from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { parseBrowserAddress, type BrowserAddressFailure } from "@/lib/browser-url";
 import { browserProxyOriginalUrl, needsBrowserProxy } from "@/lib/browser-proxy-shared";
@@ -17,6 +27,9 @@ import type {
 } from "@/lib/browser-protocol";
 import { detectBrowserCarrier, getDesktopBrowserBridge, type DesktopBrowserLeaseId, type WebviewElement } from "@/lib/desktop-bridge";
 import { ensureBrowserRuntime, executePageAction, readPageInfo } from "@/lib/browser-page-actions";
+import { resolveBrowserCarrier } from "@/lib/browser-cdp-client";
+import { CdpTabController } from "@/lib/browser-cdp-controller";
+import type { CdpInputEvent } from "@/lib/browser-cdp-protocol";
 
 interface BrowserPanelProps {
   tab: BrowserTabRecord;
@@ -75,6 +88,70 @@ function elementFrame(element: HTMLElement | null): { width: number; height: num
   return { width: Math.round(rect.width), height: Math.round(rect.height) };
 }
 
+function inputModifierMask(event: { altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }): number {
+  return (event.altKey ? 1 : 0) | (event.ctrlKey ? 2 : 0) | (event.metaKey ? 4 : 0) | (event.shiftKey ? 8 : 0);
+}
+
+function mouseButtonName(button: number): "left" | "middle" | "right" | null {
+  if (button === 0) return "left";
+  if (button === 1) return "middle";
+  if (button === 2) return "right";
+  return null;
+}
+
+function canvasPagePoint(
+  canvas: HTMLCanvasElement,
+  controller: CdpTabController,
+  clientX: number,
+  clientY: number,
+): { x: number; y: number } {
+  const rect = canvas.getBoundingClientRect();
+  const viewport = controller.viewportSize();
+  if (rect.width <= 0 || rect.height <= 0) return { x: 0, y: 0 };
+  const x = ((clientX - rect.left) / rect.width) * viewport.width;
+  const y = ((clientY - rect.top) / rect.height) * viewport.height;
+  return {
+    x: Math.max(0, Math.min(viewport.width, x)),
+    y: Math.max(0, Math.min(viewport.height, y)),
+  };
+}
+
+function base64ToBytes(data: string): Uint8Array<ArrayBuffer> {
+  const binary = atob(data);
+  const bytes = new Uint8Array(new ArrayBuffer(binary.length));
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
+async function drawJpegFrame(canvas: HTMLCanvasElement, base64: string): Promise<void> {
+  const bytes = base64ToBytes(base64);
+  const context = canvas.getContext("2d");
+  if (context === null) return;
+  if (typeof createImageBitmap === "function") {
+    const blob = new Blob([bytes], { type: "image/jpeg" });
+    const bitmap = await createImageBitmap(blob);
+    try {
+      if (canvas.width !== bitmap.width) canvas.width = bitmap.width;
+      if (canvas.height !== bitmap.height) canvas.height = bitmap.height;
+      context.drawImage(bitmap, 0, 0);
+    } finally {
+      bitmap.close();
+    }
+    return;
+  }
+  await new Promise<void>((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      context.drawImage(image, 0, 0);
+      resolve();
+    };
+    image.onerror = () => reject(new Error("frame decode failed"));
+    image.src = `data:image/jpeg;base64,${base64}`;
+  });
+}
+
 function waitForMainFrameNavigation(webview: WebviewElement, timeoutMs = 8000): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     const done = (error?: Error) => {
@@ -105,9 +182,31 @@ function waitForMainFrameNavigation(webview: WebviewElement, timeoutMs = 8000): 
 
 export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequested }: BrowserPanelProps) {
   const { t } = useI18n();
-  const [carrier] = useState<BrowserCarrier>(() => detectBrowserCarrier());
+  const [carrier, setCarrier] = useState<BrowserCarrier | null>(() => {
+    if (typeof window === "undefined") return null;
+    return detectBrowserCarrier() === "electron-webview" ? "electron-webview" : null;
+  });
+  useEffect(() => {
+    if (carrier !== null) return;
+    let cancelled = false;
+    void resolveBrowserCarrier().then((resolved) => {
+      if (!cancelled) setCarrier(resolved);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [carrier]);
   const containerRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const imeInputRef = useRef<HTMLTextAreaElement>(null);
+  const cdpControllerRef = useRef<CdpTabController | null>(null);
+  const frameDrawRef = useRef<{ busy: boolean; pending: string | null }>({ busy: false, pending: null });
+  const frameDrawnRef = useRef(false);
+  const composingRef = useRef(false);
+  const lastMoveRef = useRef(0);
+  const [hasFrame, setHasFrame] = useState(false);
+  const [pageVisible, setPageVisible] = useState(() => typeof document === "undefined" ? true : document.visibilityState !== "hidden");
   const readyRef = useRef(false);
   const handleRef = useRef<BrowserTabHandle | null>(null);
   const latestTabRef = useRef(tab);
@@ -142,6 +241,251 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
       if (original !== null) return original;
     }
     return url;
+  }, []);
+
+  const drawFrame = useCallback((data: string) => {
+    const state = frameDrawRef.current;
+    if (state.busy) {
+      state.pending = data;
+      return;
+    }
+    state.busy = true;
+    void (async () => {
+      try {
+        let current: string | null = data;
+        while (current !== null) {
+          state.pending = null;
+          const canvas = canvasRef.current;
+          if (canvas !== null) {
+            await drawJpegFrame(canvas, current);
+            if (!frameDrawnRef.current) {
+              frameDrawnRef.current = true;
+              setHasFrame(true);
+            }
+          }
+          current = state.pending;
+        }
+      } catch {
+        /* ignore one undecodable frame */
+      } finally {
+        state.busy = false;
+      }
+    })();
+  }, []);
+
+  useEffect(() => {
+    const onVisibility = () => setPageVisible(document.visibilityState !== "hidden");
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
+
+  // Server-hosted CDP browser: the panel draws screencast frames and forwards
+  // manual input; the tool bridge drives the same controller handle.
+  useEffect(() => {
+    if (carrier !== "cdp-stream") return;
+    const tabId = tab.id;
+    const controller = new CdpTabController({
+      tabId,
+      initialFacts: {
+        url: latestTabRef.current.url,
+        title: latestTabRef.current.title,
+        loading: latestTabRef.current.loading,
+        canGoBack: latestTabRef.current.canGoBack,
+        canGoForward: latestTabRef.current.canGoForward,
+      },
+      onUpdate: (patch) => callbacksRef.current.onUpdate(tabId, patch),
+      onOpenRequested: (url) => callbacksRef.current.onOpenRequested(url),
+      onFrame: (data) => drawFrame(data),
+      getFrame: () => elementFrame(containerRef.current),
+    });
+    cdpControllerRef.current = controller;
+    handleRef.current = controller.handle;
+    const unregister = callbacksRef.current.registerHandle(tabId, controller.handle);
+    const rect = containerRef.current?.getBoundingClientRect();
+    const width = rect !== undefined && rect.width >= 120 ? Math.round(rect.width) : undefined;
+    const height = rect !== undefined && rect.height >= 120 ? Math.round(rect.height) : undefined;
+    void controller.ensure(latestTabRef.current.url, width, height).catch((error: unknown) => {
+      callbacksRef.current.onUpdate(tabId, { loading: false, error: errorText(error) });
+    });
+    return () => {
+      unregister();
+      if (handleRef.current === controller.handle) handleRef.current = null;
+      controller.dispose();
+      if (cdpControllerRef.current === controller) cdpControllerRef.current = null;
+    };
+  }, [carrier, drawFrame, tab.id]);
+
+  useEffect(() => {
+    if (carrier !== "cdp-stream") return;
+    const controller = cdpControllerRef.current;
+    if (controller === null) return;
+    const streaming = active && pageVisible;
+    if (streaming) {
+      // Re-ensure on activation: an idle sweep may have dropped the server page.
+      const rect = containerRef.current?.getBoundingClientRect();
+      const width = rect !== undefined && rect.width >= 120 ? Math.round(rect.width) : undefined;
+      const height = rect !== undefined && rect.height >= 120 ? Math.round(rect.height) : undefined;
+      void controller.ensure(latestTabRef.current.url, width, height).catch(() => {});
+    }
+    controller.setStreaming(streaming);
+  }, [carrier, active, pageVisible]);
+
+  useEffect(() => {
+    if (carrier !== "cdp-stream" || !active) return;
+    const element = containerRef.current;
+    if (element === null) return;
+    const report = () => {
+      const rect = element.getBoundingClientRect();
+      if (rect.width >= 120 && rect.height >= 120) cdpControllerRef.current?.setLayout(rect.width, rect.height);
+    };
+    report();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(report);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [carrier, active, tab.id]);
+
+  useEffect(() => {
+    if (carrier !== "cdp-stream") return;
+    const canvas = canvasRef.current;
+    if (canvas === null) return;
+    const onWheel = (event: WheelEvent) => {
+      const controller = cdpControllerRef.current;
+      if (controller === null) return;
+      event.preventDefault();
+      const point = canvasPagePoint(canvas, controller, event.clientX, event.clientY);
+      const viewport = controller.viewportSize();
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.height : 1;
+      const input: CdpInputEvent = {
+        kind: "wheel",
+        x: point.x,
+        y: point.y,
+        deltaX: event.deltaX * unit,
+        deltaY: event.deltaY * unit,
+        modifiers: inputModifierMask(event),
+      };
+      controller.sendInput(input);
+    };
+    canvas.addEventListener("wheel", onWheel, { passive: false });
+    return () => canvas.removeEventListener("wheel", onWheel);
+  }, [carrier, tab.id]);
+
+  const focusRemoteInput = useCallback(() => {
+    const input = imeInputRef.current;
+    if (input === null) return;
+    try {
+      input.focus({ preventScroll: true });
+    } catch {
+      input.focus();
+    }
+  }, []);
+
+  const handleCanvasMouseDown = useCallback((event: ReactMouseEvent<HTMLCanvasElement>) => {
+    const controller = cdpControllerRef.current;
+    if (controller === null) return;
+    const button = mouseButtonName(event.button);
+    if (button === null) return;
+    event.preventDefault();
+    focusRemoteInput();
+    const point = canvasPagePoint(event.currentTarget, controller, event.clientX, event.clientY);
+    controller.sendInput({
+      kind: "mouse",
+      type: "down",
+      x: point.x,
+      y: point.y,
+      button,
+      buttons: event.buttons,
+      clickCount: event.detail || 1,
+      modifiers: inputModifierMask(event),
+    });
+  }, [focusRemoteInput]);
+
+  const handleCanvasMouseUp = useCallback((event: ReactMouseEvent<HTMLCanvasElement>) => {
+    const controller = cdpControllerRef.current;
+    if (controller === null) return;
+    const button = mouseButtonName(event.button);
+    if (button === null) return;
+    event.preventDefault();
+    const point = canvasPagePoint(event.currentTarget, controller, event.clientX, event.clientY);
+    controller.sendInput({
+      kind: "mouse",
+      type: "up",
+      x: point.x,
+      y: point.y,
+      button,
+      buttons: event.buttons,
+      clickCount: event.detail || 1,
+      modifiers: inputModifierMask(event),
+    });
+  }, []);
+
+  const handleCanvasMouseMove = useCallback((event: ReactMouseEvent<HTMLCanvasElement>) => {
+    const controller = cdpControllerRef.current;
+    if (controller === null) return;
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (now - lastMoveRef.current < 35) return;
+    lastMoveRef.current = now;
+    const point = canvasPagePoint(event.currentTarget, controller, event.clientX, event.clientY);
+    controller.sendInput({
+      kind: "mouse",
+      type: "move",
+      x: point.x,
+      y: point.y,
+      button: "none",
+      buttons: event.buttons,
+      clickCount: 0,
+      modifiers: inputModifierMask(event),
+    });
+  }, []);
+
+  const handleRemoteKeyDown = useCallback((event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+    const controller = cdpControllerRef.current;
+    if (controller === null) return;
+    if (composingRef.current || event.nativeEvent.isComposing) return;
+    const lowerKey = event.key.toLowerCase();
+    if ((event.ctrlKey || event.metaKey) && lowerKey === "v") return;
+    event.preventDefault();
+    let text: string | undefined;
+    if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      text = event.key;
+    } else if (event.key === "Enter") {
+      text = "\r";
+    }
+    controller.sendInput({
+      kind: "key",
+      type: "press",
+      key: event.key,
+      code: event.code,
+      keyCode: event.keyCode || 0,
+      ...(text === undefined ? {} : { text }),
+      modifiers: inputModifierMask(event),
+      ...(event.repeat ? { autoRepeat: true } : {}),
+    });
+  }, []);
+
+  const handleCompositionStart = useCallback(() => {
+    composingRef.current = true;
+    if (imeInputRef.current !== null) imeInputRef.current.value = "";
+  }, []);
+
+  const handleCompositionEnd = useCallback((event: ReactCompositionEvent<HTMLTextAreaElement>) => {
+    composingRef.current = false;
+    const controller = cdpControllerRef.current;
+    const text = event.data !== "" ? event.data : event.currentTarget.value;
+    if (controller !== null && text !== "") {
+      controller.sendInput({ kind: "text", text: text.slice(0, 10_000) });
+    }
+    event.currentTarget.value = "";
+  }, []);
+
+  const handleRemotePaste = useCallback((event: ReactClipboardEvent<HTMLTextAreaElement>) => {
+    event.preventDefault();
+    const controller = cdpControllerRef.current;
+    const text = event.clipboardData?.getData("text/plain") ?? "";
+    if (controller !== null && text !== "") {
+      controller.sendInput({ kind: "text", text: text.slice(0, 10_000) });
+    }
+    event.currentTarget.value = "";
   }, []);
 
   useEffect(() => {
@@ -298,6 +642,7 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
       return callbacksRef.current.registerHandle(tabId, handle);
     }
 
+    if (carrier !== "electron-webview") return;
     const bridge = getDesktopBrowserBridge();
     if (bridge === null) return;
     const controller = new AbortController();
@@ -691,7 +1036,7 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
           className="browser-tool"
           aria-label={t("browser.back")}
           title={t("browser.back")}
-          disabled={carrier !== "electron-webview" || !tab.canGoBack}
+          disabled={(carrier !== "electron-webview" && carrier !== "cdp-stream") || !tab.canGoBack}
           onClick={() => {
             const handle = handleRef.current;
             if (handle === null) return;
@@ -709,7 +1054,7 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
           className="browser-tool"
           aria-label={t("browser.forward")}
           title={t("browser.forward")}
-          disabled={carrier !== "electron-webview" || !tab.canGoForward}
+          disabled={(carrier !== "electron-webview" && carrier !== "cdp-stream") || !tab.canGoForward}
           onClick={() => {
             const handle = handleRef.current;
             if (handle === null) return;
@@ -774,7 +1119,34 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
       <div className="browser-content" aria-busy={tab.loading} aria-label={label}>
         {carrier === "electron-webview" ? (
           <div ref={containerRef} className="browser-viewport" />
-        ) : frameSrc !== null ? (
+        ) : carrier === "cdp-stream" ? (
+          <div ref={containerRef} className="browser-cdp-view">
+            <canvas
+              ref={canvasRef}
+              className="browser-cdp-canvas"
+              aria-label={label}
+              onMouseDown={handleCanvasMouseDown}
+              onMouseUp={handleCanvasMouseUp}
+              onMouseMove={handleCanvasMouseMove}
+              onContextMenu={(event) => event.preventDefault()}
+            />
+            <textarea
+              ref={imeInputRef}
+              className="browser-cdp-ime"
+              aria-hidden="true"
+              tabIndex={-1}
+              spellCheck={false}
+              autoComplete="off"
+              onKeyDown={handleRemoteKeyDown}
+              onCompositionStart={handleCompositionStart}
+              onCompositionEnd={handleCompositionEnd}
+              onPaste={handleRemotePaste}
+              onBlur={() => {
+                composingRef.current = false;
+              }}
+            />
+          </div>
+        ) : carrier === "web-iframe" && frameSrc !== null ? (
           <iframe
             key={`${tab.id}:${webFrameEpoch}:${frameProxied ? "proxy" : "direct"}`}
             ref={iframeRef}
@@ -800,7 +1172,9 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
             }}
           />
         ) : null}
-        {tab.loading && <span className="browser-loading-pill" role="status">{t("browser.loading")}</span>}
+        {(tab.loading || (carrier === "cdp-stream" && active && !hasFrame)) && (
+          <span className="browser-loading-pill" role="status">{t("browser.loading")}</span>
+        )}
       </div>
     </div>
   );

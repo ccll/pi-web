@@ -71,7 +71,7 @@ export interface WebviewInputEvent {
 
 export interface WebviewNativeImage {
   getSize(): { width: number; height: number };
-  resize(options: { width?: number; height?: number; quality?: "good" | "better" | "best" }): WebviewNativeImage;
+  resize(options: { width?: number; height?: number; quality?: "good" | "better" | "best" }): WebviewNativeImage | Promise<WebviewNativeImage>;
   toDataURL(): string;
 }
 

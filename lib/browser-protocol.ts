@@ -4,7 +4,7 @@ import { isRecord } from "./is-record";
 
 export const BROWSER_TOOL_NAMES = ["sidebar_browser", "sidebar_page"] as const;
 
-export type BrowserCarrier = "electron-webview" | "web-iframe";
+export type BrowserCarrier = "electron-webview" | "cdp-stream" | "web-iframe";
 
 /** Which tool sent the command; disambiguates actions both tools share (e.g. focus). */
 export type BrowserToolKind = "browser" | "page";
@@ -228,7 +228,7 @@ export function isBrowserPageAction(action: string): action is BrowserPageAction
 }
 
 function isBrowserCarrier(value: string): value is BrowserCarrier {
-  return value === "electron-webview" || value === "web-iframe";
+  return value === "electron-webview" || value === "cdp-stream" || value === "web-iframe";
 }
 
 function isBrowserToolKind(value: unknown): value is BrowserToolKind {
@@ -257,7 +257,7 @@ export function parseBrowserPollQuery(
   const sessionId = (params.get("sessionId") ?? "").trim();
   if (sessionId.length > 200) return { ok: false, error: "sessionId is too long" };
   const carrier = params.get("carrier") ?? "";
-  if (!isBrowserCarrier(carrier)) return { ok: false, error: "carrier must be electron-webview or web-iframe" };
+  if (!isBrowserCarrier(carrier)) return { ok: false, error: "carrier must be electron-webview, cdp-stream or web-iframe" };
   const rawCount = params.get("tabCount");
   let tabCount: number | undefined;
   if (rawCount !== null && rawCount !== "") {
@@ -397,6 +397,21 @@ function copyCommandFields(raw: Record<string, unknown>, includeBatch: boolean):
     fields.batch = steps;
   }
   return fields;
+}
+
+/** Validate one sidebar browser command body (tool fields) at a server boundary. */
+export function parseBrowserCommandFields(
+  raw: unknown,
+): { ok: true; value: BrowserCommandFields } | { ok: false; error: string } {
+  if (!isRecord(raw)) return { ok: false, error: "invalid command" };
+  const sessionId = typeof raw.sessionId === "string" ? raw.sessionId : "";
+  if (sessionId.length > 200) return { ok: false, error: "sessionId is too long" };
+  const action = typeof raw.action === "string" ? raw.action : "";
+  if (!isBrowserAction(action)) return { ok: false, error: `unknown browser action "${action}"` };
+  if (raw.tool !== undefined && !isBrowserToolKind(raw.tool)) return { ok: false, error: "invalid tool kind" };
+  const tool = isBrowserToolKind(raw.tool) ? raw.tool : undefined;
+  const fields = copyCommandFields(raw, true);
+  return { ok: true, value: { ...fields, ...(tool === undefined ? {} : { tool }), sessionId, action } };
 }
 
 /** Validate the client-facing poll payload; null means the answer is malformed. */

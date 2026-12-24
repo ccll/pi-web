@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { detectBrowserCarrier } from "@/lib/desktop-bridge";
+import { resolveBrowserCarrier } from "@/lib/browser-cdp-client";
 import { browserTitleForUrl, parseBrowserAddress } from "@/lib/browser-url";
 import {
   BROWSER_PAGE_HELP,
@@ -364,8 +364,9 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
     const sessionId = command.sessionId;
     if (sessionId === "") throw new Error("the host did not name a calling session");
     if (action === "help") return { action: "help", sessionId, help: BROWSER_PAGE_HELP };
-    if (detectBrowserCarrier() !== "electron-webview") {
-      throw new Error("Page content control needs the desktop Electron browser wrapper; this page uses a sandboxed cross-origin iframe that page script cannot inspect. Tab management and navigation still work.");
+    const carrier = await resolveBrowserCarrier();
+    if (carrier === "web-iframe") {
+      throw new Error("Page content control needs the desktop Electron browser wrapper or the server CDP browser; this page uses a sandboxed cross-origin iframe that page script cannot inspect. Tab management and navigation still work.");
     }
     const tab = resolveTab(sessionId, command.tabId);
     const handle = await waitForHandle(tab.id);
@@ -389,6 +390,15 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
       },
     };
     const value = await handle.executePageAction(command, context);
+    if (action === "dialog" && typeof value.policy === "string") {
+      const policy = value.policy;
+      if (policy === "dismiss" || policy === "accept" || policy === "answer") {
+        dialogPoliciesRef.current.set(tab.id, {
+          policy,
+          text: typeof value.text === "string" ? value.text : "",
+        });
+      }
+    }
     if (!view.mounted) {
       const existing = typeof value.note === "string" && value.note !== "" ? `${value.note} ` : "";
       return { ...value, note: `${existing}${OFFSCREEN_NOTE}` };
@@ -398,7 +408,8 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
 
   const runTabCommand = useCallback(async (command: BrowserCommandEntry, action: BrowserTabAction): Promise<Record<string, unknown>> => {
     const sessionId = command.sessionId;
-    const carrier = detectBrowserCarrier();
+    const carrier = await resolveBrowserCarrier();
+    const nativeControl = carrier !== "web-iframe";
     if (action === "status") {
       const count = sessionId === "" ? tabsRef.current.length : tabsForSession(sessionId).length;
       return {
@@ -407,8 +418,19 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
         pageConnected: true,
         carrier,
         tabCount: count,
-        capabilities: { ...BROWSER_CAPABILITIES, pageControl: carrier === "electron-webview" ? "native" : "unavailable" },
-        note: `browser bridge connected; carrier=${carrier}; native page control=${carrier === "electron-webview" ? "available" : "unavailable"}; tabs=${count}`,
+        capabilities: {
+          ...BROWSER_CAPABILITIES,
+          pageControl: nativeControl ? "native" : "unavailable",
+          tabs: {
+            ...BROWSER_CAPABILITIES.tabs,
+            zoom: carrier === "electron-webview",
+            viewport: nativeControl,
+            viewportResize: nativeControl,
+            back: nativeControl,
+            forward: nativeControl,
+          },
+        },
+        note: `browser bridge connected; carrier=${carrier}; native page control=${nativeControl ? "available" : "unavailable"}; tabs=${count}`,
       };
     }
     if (sessionId === "") throw new Error("the host did not name a calling session");
@@ -529,8 +551,8 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
     }
 
     if (action === "back" || action === "forward") {
-      if (carrier !== "electron-webview") {
-        throw new Error(`[unsupported] ${action} needs the desktop Electron browser wrapper; the sandboxed Web iframe cannot drive page history`);
+      if (carrier === "web-iframe") {
+        throw new Error(`[unsupported] ${action} needs the desktop Electron browser wrapper or the server CDP browser; the sandboxed Web iframe cannot drive page history`);
       }
       const tab = resolveTab(sessionId, command.tabId);
       const handle = await waitForHandle(tab.id);
@@ -592,7 +614,7 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
     }
 
     if (action === "zoom") {
-      if (carrier !== "electron-webview") {
+      if (carrier === "web-iframe") {
         throw new Error("[unsupported] zoom needs the desktop Electron browser wrapper; the Web iframe fallback has no guest zoom control");
       }
       const tab = resolveTab(sessionId, command.tabId);
@@ -614,8 +636,8 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
     }
 
     if (action === "viewport") {
-      if (carrier !== "electron-webview") {
-        throw new Error("[unsupported] viewport sizing needs the desktop Electron browser wrapper; the Web iframe fallback cannot resize the page viewport");
+      if (carrier === "web-iframe") {
+        throw new Error("[unsupported] viewport sizing needs the desktop Electron browser wrapper or the server CDP browser; the Web iframe fallback cannot resize the page viewport");
       }
       const resizeRequested = command.reset === true || command.width !== undefined || command.height !== undefined;
       if (resizeRequested) {
@@ -738,7 +760,7 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
       const params = new URLSearchParams({
         clientId: clientIdRef.current ?? "",
         sessionId,
-        carrier: detectBrowserCarrier(),
+        carrier: await resolveBrowserCarrier(),
         tabCount: String(tabsRef.current.length),
       });
       const response = await fetch(`/api/browser/poll?${params.toString()}`, {
