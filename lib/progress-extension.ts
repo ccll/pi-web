@@ -5,7 +5,6 @@ import {
   PROGRESS_DATA_VERSION,
   PROGRESS_ENTRY_TYPE,
   PROGRESS_MAX_TASKS,
-  PROGRESS_MAX_TITLE_LENGTH,
   PROGRESS_TASK_STATUSES,
   PROGRESS_TOOL_NAME,
   completeProgressOnSettle,
@@ -38,7 +37,7 @@ const STATUS_SCHEMA = Type.Union(PROGRESS_TASK_STATUSES.map((status) => Type.Lit
 
 const MAIN_TASK_SCHEMA = Type.Object({
   title: Type.String({
-    description: `Short goal statement for the current block of work in the user's language, at most ${PROGRESS_MAX_TITLE_LENGTH} characters.`,
+    description: "Short one-line title for the current block of work in the user's language, not a sentence.",
   }),
   status: STATUS_SCHEMA,
 }, {
@@ -49,7 +48,7 @@ const PROGRESS_PARAMETERS = Type.Object({
   mainTask: Type.Optional(MAIN_TASK_SCHEMA),
   tasks: Type.Array(Type.Object({
     title: Type.String({
-      description: `Short, concrete subtask title in the user's language, at most ${PROGRESS_MAX_TITLE_LENGTH} characters.`,
+      description: "Short, concrete one-line subtask title in the user's language, not a sentence.",
     }),
     status: STATUS_SCHEMA,
   }), {
@@ -65,6 +64,7 @@ const PROGRESS_DESCRIPTION = [
 const PROGRESS_GUIDELINES = [
   "Use update_progress when the work needs 3+ distinct actions (file reads, edits, commands) or will take more than a few minutes, even when it is one goal or you only know the first steps. Skip it for one-shot questions, a single trivial edit and purely conversational replies.",
   "Call update_progress before the first tool call with a short main task title and status plus the subtasks you know, marking the one you are about to start in_progress; create the list when the work turns out to be multi-step mid-way.",
+  "With update_progress, keep the main task and subtask titles short one-line phrases in the user's language, not sentences.",
   "With update_progress, start with the steps you know and revise the subtask list as you learn; adding, splitting or dropping subtasks is fine.",
   "Every update_progress call sends the current main task and the complete subtask list in plan order; never send only the changed subtask.",
   "With update_progress, mark a subtask completed as soon as it is done and the next one in_progress before starting it; never batch completions or leave finished work in_progress. Mark the main task completed once its block of work is done.",

@@ -37,8 +37,9 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   subagent reminders. Subtasks keep the submitted plan order.
 - `lib/progress-extension.ts`: hidden inline extension `pi-web-progress` registering
   `update_progress` with TypeBox schema (`mainTask?: { title, status }`, `tasks: [...]`; the title
-  field descriptions carry the short-title/user-language/length rule, while the `mainTask` and
-  `tasks` descriptions carry the rename/archive, whole-list and clear contract) plus a description
+  field descriptions carry the short one-line title rule (in the user's language, not a sentence),
+  while the 200-character maximum lives only in validation, and the `mainTask` and `tasks`
+  descriptions carry the rename/archive, whole-list and clear contract) plus a description
   and prompt guidelines split by pi's channels. The description is the tool contract with a
   one-line summary as its first line, the complete-list/plan-order rule, parallel `in_progress`
   allowance, archive/rename and clear semantics, and the concrete triggers (3+ distinct tool
@@ -46,10 +47,11 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   rules (one-shot questions, a single trivial edit, purely conversational replies). The prompt
   guidelines are behavioral rules that each name `update_progress` (or the `Agent` tool): create
   before the first tool call with the current subtask `in_progress`, revise partial plans, send the
-  complete list every call, complete immediately without batching, prefer one `in_progress`
-  (several only for genuine parallelism), the new-main-task archive rule, and the Agent-subagent
-  delegation rule (mark the delegated subtask `in_progress` before the call, update immediately
-  when the subagent finishes/reports, never leave delegated subtasks pending for one final batch).
+  complete list every call, keep titles short one-line phrases rather than sentences, complete
+  immediately without batching, prefer one `in_progress` (several only for genuine parallelism),
+  the new-main-task archive rule, and the Agent-subagent delegation rule (mark the delegated
+  subtask `in_progress` before the call, update immediately when the subagent finishes/reports,
+  never leave delegated subtasks pending for one final batch).
   `execute` validates, reads the previous active-branch state through
   `ctx.sessionManager.getBranch()`, builds the next state with `nextProgressState`, and appends a
   `pi-web:progress` custom entry (`version: 2`, `mainTask`, `tasks`, `history`, `updatedAt`) or a
