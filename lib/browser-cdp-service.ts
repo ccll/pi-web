@@ -8,7 +8,7 @@ import {
   launchChrome,
   type CdpEventMessage,
 } from "./browser-cdp-connection";
-import { CdpPage, type CdpViewer } from "./browser-cdp-page";
+import { CdpPage, type CdpBrowserIdentity, type CdpViewer } from "./browser-cdp-page";
 import {
   parseCdpRequest,
   type CdpCapabilities,
@@ -35,6 +35,10 @@ export class CdpRequestError extends Error {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function originOf(value: string | undefined): string | null {
@@ -68,6 +72,7 @@ class CdpBrowserManager {
   private blockedPatterns: string[] = [];
   private unsubscribeEvents: (() => void) | null = null;
   private unsubscribeClose: (() => void) | null = null;
+  private identity: CdpBrowserIdentity | null = null;
 
   capabilities(): CdpCapabilities {
     const toggle = (process.env.PI_WEB_BROWSER_CDP ?? "").trim().toLowerCase();
@@ -125,6 +130,7 @@ class CdpBrowserManager {
       } catch {
         /* best effort */
       }
+      this.identity = await this.probeIdentity(conn);
     })();
     try {
       await this.launchPromise;
@@ -142,6 +148,7 @@ class CdpBrowserManager {
   private handleConnectionClosed(conn: CdpConnection): void {
     if (this.conn !== conn) return;
     this.conn = null;
+    this.identity = null;
     this.unsubscribeEvents?.();
     this.unsubscribeEvents = null;
     this.unsubscribeClose?.();
@@ -159,6 +166,69 @@ class CdpBrowserManager {
     }
     this.pages.clear();
     this.targetToTab.clear();
+  }
+
+  /** Read Chrome's real UA-CH metadata from a secure context, then replace the HeadlessChrome UA token. */
+  private async probeIdentity(conn: CdpConnection): Promise<CdpBrowserIdentity | null> {
+    let targetId = "";
+    try {
+      const created = await conn.send<{ targetId?: string }>("Target.createTarget", { url: "about:blank" });
+      targetId = typeof created.targetId === "string" ? created.targetId : "";
+      if (targetId === "") return null;
+      const attached = await conn.send<{ sessionId?: string }>("Target.attachToTarget", { targetId, flatten: true });
+      const sessionId = typeof attached.sessionId === "string" ? attached.sessionId : "";
+      if (sessionId === "") return null;
+      await conn.send("Page.enable", {}, sessionId);
+      await conn.send("Page.navigate", { url: "chrome://version" }, sessionId);
+      const expression = `(async () => {
+        const data = navigator.userAgentData;
+        if (!data) return "";
+        const high = await data.getHighEntropyValues(["platformVersion", "architecture", "model", "uaFullVersion", "fullVersionList", "bitness", "wow64"]);
+        return JSON.stringify({
+          userAgent: navigator.userAgent,
+          brands: data.brands,
+          uaPlatform: data.platform,
+          mobile: data.mobile,
+          ...high,
+        });
+      })()`;
+      for (let attempt = 0; attempt < 25; attempt += 1) {
+        await sleep(60);
+        try {
+          const result = await conn.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }, sessionId);
+          const value = result.result as Record<string, unknown> | undefined;
+          if (typeof value?.value !== "string" || value.value === "") continue;
+          const raw = JSON.parse(value.value) as Record<string, unknown>;
+          const brands = Array.isArray(raw.brands) ? raw.brands : [];
+          if (brands.length === 0) continue;
+          const rawUserAgent = typeof raw.userAgent === "string" ? raw.userAgent : "";
+          const userAgent = rawUserAgent.replace(/HeadlessChrome\//g, "Chrome/");
+          if (userAgent === "" || userAgent.includes("HeadlessChrome/")) continue;
+          const fullVersionList = Array.isArray(raw.fullVersionList) ? raw.fullVersionList : [];
+          const fullVersion = typeof raw.uaFullVersion === "string" ? raw.uaFullVersion : "";
+          const metadata: Record<string, unknown> = {
+            brands,
+            fullVersionList,
+            platform: typeof raw.uaPlatform === "string" ? raw.uaPlatform : "",
+            platformVersion: typeof raw.platformVersion === "string" ? raw.platformVersion : "",
+            architecture: typeof raw.architecture === "string" ? raw.architecture : "",
+            model: typeof raw.model === "string" ? raw.model : "",
+            mobile: raw.mobile === true,
+          };
+          if (fullVersion !== "") metadata.fullVersion = fullVersion;
+          if (typeof raw.bitness === "string") metadata.bitness = raw.bitness;
+          if (typeof raw.wow64 === "boolean") metadata.wow64 = raw.wow64;
+          return { userAgent, userAgentMetadata: metadata };
+        } catch {
+          /* the probe page is still loading */
+        }
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      if (targetId !== "") void conn.send("Target.closeTarget", { targetId }).catch(() => {});
+    }
   }
 
   private handleBrowserEvent(conn: CdpConnection, event: CdpEventMessage): void {
@@ -230,7 +300,7 @@ class CdpBrowserManager {
     const attached = await conn.send<{ sessionId?: string }>("Target.attachToTarget", { targetId, flatten: true });
     const sessionId = typeof attached.sessionId === "string" ? attached.sessionId : "";
     if (sessionId === "") throw new Error("Chrome did not attach to the browser target");
-    const page = new CdpPage(conn, tabId, targetId, sessionId, viewport);
+    const page = new CdpPage(conn, tabId, targetId, sessionId, viewport, this.identity);
     this.pages.set(tabId, page);
     this.targetToTab.set(targetId, tabId);
     page.updateBlockedUrls(this.blockedPatterns);

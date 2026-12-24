@@ -25,6 +25,12 @@ export interface CdpViewer {
   close(): void;
 }
 
+/** The non-headless identity applied to every page before its first navigation. */
+export interface CdpBrowserIdentity {
+  userAgent: string;
+  userAgentMetadata: Record<string, unknown>;
+}
+
 interface LoadWaiter {
   resolve: () => void;
   reject: (error: Error) => void;
@@ -135,6 +141,7 @@ export class CdpPage {
   lastUsed = Date.now();
 
   private readonly conn: CdpConnection;
+  private readonly identity: CdpBrowserIdentity | null;
   private initialized = false;
   private closed = false;
   private mainFrameId: string | null = null;
@@ -160,12 +167,20 @@ export class CdpPage {
   private blockedPatterns: string[] = [];
   private readonly unsubscribeConnection: () => void;
 
-  constructor(conn: CdpConnection, tabId: string, targetId: string, sessionId: string, initialViewport: CdpViewportSize) {
+  constructor(
+    conn: CdpConnection,
+    tabId: string,
+    targetId: string,
+    sessionId: string,
+    initialViewport: CdpViewportSize,
+    identity: CdpBrowserIdentity | null = null,
+  ) {
     this.conn = conn;
     this.tabId = tabId;
     this.targetId = targetId;
     this.sessionId = sessionId;
     this.layout = initialViewport;
+    this.identity = identity;
     this.style = new CdpStyle(this);
     this.unsubscribeConnection = conn.onEvent((event) => {
       if (event.sessionId !== this.sessionId) return;
@@ -182,6 +197,7 @@ export class CdpPage {
   }
 
   async init(): Promise<void> {
+    await this.applyIdentity();
     await this.conn.send("Page.enable", {}, this.sessionId);
     await this.conn.send("Page.setLifecycleEventsEnabled", { enabled: true }, this.sessionId);
     await this.conn.send("Network.enable", {}, this.sessionId);
@@ -209,6 +225,28 @@ export class CdpPage {
     }
     this.initialized = true;
     void this.refreshHistory();
+  }
+
+  private async applyIdentity(): Promise<void> {
+    if (this.identity !== null) {
+      await this.conn.send("Emulation.setUserAgentOverride", {
+        userAgent: this.identity.userAgent,
+        userAgentMetadata: this.identity.userAgentMetadata,
+      }, this.sessionId).catch(() => {});
+      return;
+    }
+    // Fallback when the identity probe failed: at least drop the HeadlessChrome token.
+    try {
+      const version = await this.conn.send("Browser.getVersion");
+      const rawUserAgent = typeof version.userAgent === "string" ? version.userAgent : "";
+      if (rawUserAgent.includes("HeadlessChrome/")) {
+        await this.conn.send("Emulation.setUserAgentOverride", {
+          userAgent: rawUserAgent.replace(/HeadlessChrome\//g, "Chrome/"),
+        }, this.sessionId).catch(() => {});
+      }
+    } catch {
+      /* keep the default identity */
+    }
   }
 
   // -------------------------------------------------------------------------

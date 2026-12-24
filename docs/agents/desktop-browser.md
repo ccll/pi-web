@@ -36,9 +36,18 @@ carrier is resolved once per page load (`resolveBrowserCarrier`):
   `lib/browser-cdp-protocol.ts`, `lib/browser-cdp-input.ts`, client
   `lib/browser-cdp-client.ts`, `lib/browser-cdp-controller.ts`. The connection
   finds Chrome (`PI_WEB_BROWSER_CHROME`, then platform paths/PATH), launches it
-  once (`--headless=new --remote-debugging-port=0`, persistent user-data-dir,
+  once (`--headless=new --remote-debugging-port=0`,
+  `--disable-blink-features=AutomationControlled`, persistent user-data-dir,
   `--no-sandbox` only for root or `PI_WEB_BROWSER_NO_SANDBOX=1`), and
-  multiplexes page targets over one browser WebSocket. `CdpPage` keeps one
+  multiplexes page targets over one browser WebSocket. The
+  AutomationControlled switch makes `navigator.webdriver` false. Before each
+  page's first navigation, `CdpPage` overrides its identity with
+  `Emulation.setUserAgentOverride`: the UA replaces `HeadlessChrome/` with
+  `Chrome/`, and the UA-CH metadata (`brands`, `fullVersionList`, `platform`,
+  `platformVersion`, `architecture`, `bitness`, `wow64`, `fullVersion`) is
+  probed once at connection start from Chrome's own secure `chrome://version`
+  context in a temporary target, so the client hints stay consistent instead
+  of becoming empty. `CdpPage` keeps one
   target's URL/title/loading/history/viewport/error and implements the
   Electron-`<webview>`-shaped surface (`executeJavaScript`, `sendInputEvent`,
   `capturePage`, navigation events) that `lib/browser-page-actions.ts` already
@@ -243,6 +252,17 @@ carrier is resolved once per page load (`resolveBrowserCarrier`):
   the CDP carrier are captured from the real page, so the `[offscreen]` guard is
   the caller-provided view context rather than Chromium refusing a hidden guest.
   Zoom is not implemented on the CDP carrier yet.
+- The CDP identity normalization removes the decisive headless markers Baidu's
+  risk control checks: with `HeadlessChrome` in the UA or
+  `navigator.webdriver === true`, a homepage search was redirected to Baidu's
+  `bioc-static.cdn.bcebos.com` security page; with both removed (the
+  `--disable-blink-features=AutomationControlled` flag and the UA/UA-CH override)
+  the same search returns normal results. It is not a general anti-bot
+  guarantee: IP reputation, cookie/history state, behavior/timing, software
+  WebGL (`SwiftShader`), and Baidu's direct `/s?wd=...` redirect (which can
+  challenge even a normal browser) are outside this normalization. Keep agents
+  on the site's own search form (snapshot -> type -> click/press) rather than
+  navigating straight to result URLs.
 - Page content is untrusted; snapshot/read are the source of truth and eval is a
   last resort. Renderers label observations and view flags on every result.
 - The preview proxy is a capability URL, not an open forwarder: tokens are

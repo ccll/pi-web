@@ -111,6 +111,7 @@ function chromeLaunchArgs(options: { profileDir: string; width: number; height: 
     "--no-first-run",
     "--no-default-browser-check",
     "--disable-features=Translate",
+    "--disable-blink-features=AutomationControlled",
     "--disable-background-networking",
     "--disable-dev-shm-usage",
     "--mute-audio",
