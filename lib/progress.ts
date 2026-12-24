@@ -39,12 +39,23 @@ export interface ProgressHistoryItem {
   total: number;
 }
 
+export interface ProgressAnchors {
+  /** Entry id where the current main task's execution interval starts. */
+  mainTask?: string;
+  /** Aligned with tasks; null for pending/unknown. */
+  tasks: (string | null)[];
+  /** Aligned with history; null when unknown. */
+  history: (string | null)[];
+}
+
 export interface ProgressState {
   version: typeof PROGRESS_DATA_VERSION;
   mainTask: ProgressMainTask;
   tasks: ProgressTask[];
   history: ProgressHistoryItem[];
   updatedAt?: string;
+  /** Wire-only execution interval anchors; never persisted in progress entries. */
+  anchors?: ProgressAnchors;
 }
 
 export interface ProgressInput {
@@ -141,6 +152,32 @@ function checkHistory(raw: unknown): Checked<ProgressHistoryItem[]> {
     });
   }
   return { ok: true, value: history };
+}
+
+function checkAnchors(
+  raw: unknown,
+  taskCount: number,
+  historyCount: number,
+): ProgressAnchors | undefined {
+  if (!isRecord(raw)) return undefined;
+  if (raw.mainTask !== undefined && typeof raw.mainTask !== "string") return undefined;
+  if (!Array.isArray(raw.tasks) || raw.tasks.length !== taskCount) return undefined;
+  if (!Array.isArray(raw.history) || raw.history.length !== historyCount) return undefined;
+  const tasks: (string | null)[] = [];
+  for (const item of raw.tasks) {
+    if (item !== null && typeof item !== "string") return undefined;
+    tasks.push(item);
+  }
+  const history: (string | null)[] = [];
+  for (const item of raw.history) {
+    if (item !== null && typeof item !== "string") return undefined;
+    history.push(item);
+  }
+  return {
+    ...(raw.mainTask !== undefined ? { mainTask: raw.mainTask } : {}),
+    tasks,
+    history,
+  };
 }
 
 function checkLegacySummary(raw: unknown): Checked<string | undefined> {
@@ -262,12 +299,16 @@ export function parseProgressState(data: unknown): ProgressState | null | undefi
   const history = checkHistory(data.history);
   if (!history.ok) return undefined;
   if (data.updatedAt !== undefined && typeof data.updatedAt !== "string") return undefined;
+  const anchors = data.anchors === undefined
+    ? undefined
+    : checkAnchors(data.anchors, tasks.value.length, history.value.length);
   return {
     version: PROGRESS_DATA_VERSION,
     mainTask: mainTask.value,
     tasks: tasks.value,
     history: history.value,
     ...(data.updatedAt !== undefined ? { updatedAt: data.updatedAt } : {}),
+    ...(anchors ? { anchors } : {}),
   };
 }
 
@@ -316,6 +357,169 @@ export function readSessionProgress(entries: readonly SessionEntry[], leafId?: s
     current = current.parentId ? byId.get(current.parentId) : undefined;
   }
   return null;
+}
+
+function activeBranch(entries: readonly SessionEntry[], leafId?: string | null): SessionEntry[] {
+  if (entries.length === 0) return [];
+  const byId = new Map<string, SessionEntry>();
+  for (const entry of entries) byId.set(entry.id, entry);
+  let current: SessionEntry | undefined;
+  if (leafId === undefined) current = entries[entries.length - 1];
+  else if (leafId !== null) current = byId.get(leafId);
+  const branch: SessionEntry[] = [];
+  while (current) {
+    branch.push(current);
+    current = current.parentId ? byId.get(current.parentId) : undefined;
+  }
+  return branch.reverse();
+}
+
+function assistantHasProgressCall(entry: SessionEntry): boolean {
+  if (entry.type !== "message" || entry.message.role !== "assistant") return false;
+  const content: unknown = entry.message.content;
+  if (!Array.isArray(content)) return false;
+  return content.some((block) => (
+    isRecord(block)
+    && block.type === "toolCall"
+    && (block.name === PROGRESS_TOOL_NAME || block.toolName === PROGRESS_TOOL_NAME)
+  ));
+}
+
+function isRenderedProgressMessage(entry: SessionEntry): boolean {
+  if (entry.type === "compaction" || entry.type === "branch_summary") return true;
+  if (entry.type !== "message") return false;
+  return entry.message.role === "assistant" || entry.message.role === "user";
+}
+
+function taskAnchorKeys(tasks: readonly ProgressTask[]): string[] {
+  const occurrences = new Map<string, number>();
+  return tasks.map((task) => {
+    const occurrence = occurrences.get(task.title) ?? 0;
+    occurrences.set(task.title, occurrence + 1);
+    return `${task.title}\u0000${occurrence}`;
+  });
+}
+
+function alignHistoryAnchors(
+  history: readonly ProgressHistoryItem[],
+  archived: readonly { title: string; start?: string }[],
+): (string | null)[] {
+  const anchors: (string | null)[] = history.map(() => null);
+  let archiveIndex = archived.length - 1;
+  for (let index = history.length - 1; index >= 0 && archiveIndex >= 0; index -= 1) {
+    const item = history[index];
+    const archivedItem = archived[archiveIndex];
+    if (item.title !== archivedItem.title) continue;
+    anchors[index] = archivedItem.start ?? null;
+    archiveIndex -= 1;
+  }
+  return anchors;
+}
+
+/**
+ * The active branch's newest progress state with wire-only execution interval
+ * anchors: the first rendered transcript message after each update_progress
+ * call that started a main task or subtask interval (or the assistant marker
+ * when no message follows yet), aligned to the final main task, tasks and
+ * history. `readSessionProgress` stays the pure persisted-state read.
+ */
+export function readSessionProgressWithAnchors(
+  entries: readonly SessionEntry[],
+  leafId?: string | null,
+): ProgressState | null {
+  if (entries.length === 0) return null;
+  const byId = new Map<string, SessionEntry>();
+  for (const entry of entries) byId.set(entry.id, entry);
+  const branch = activeBranch(entries, leafId);
+  let finalState: ProgressState | null = null;
+  let previous: ProgressState | null = null;
+  let currentMainStart: string | undefined;
+  let currentTaskAnchors = new Map<string, { status: ProgressTaskStatus; start?: string }>();
+  let archived: { title: string; start?: string }[] = [];
+
+  for (let index = 0; index < branch.length; index += 1) {
+    const entry = branch[index];
+    if (entry.type !== "custom" || entry.customType !== PROGRESS_ENTRY_TYPE) continue;
+    const snapshot = parseProgressState(entry.data);
+    if (snapshot === undefined) continue;
+    if (snapshot === null) {
+      finalState = null;
+      previous = null;
+      currentMainStart = undefined;
+      currentTaskAnchors = new Map();
+      archived = [];
+      continue;
+    }
+
+    const parent = entry.parentId ? byId.get(entry.parentId) : undefined;
+    const marker = parent && assistantHasProgressCall(parent) ? parent.id : undefined;
+    let intervalStart: string | undefined;
+    if (marker) {
+      intervalStart = marker;
+      for (let nextIndex = index + 1; nextIndex < branch.length; nextIndex += 1) {
+        const next = branch[nextIndex];
+        if (isRenderedProgressMessage(next)) {
+          intervalStart = next.id;
+          break;
+        }
+      }
+    }
+
+    if (!previous) {
+      currentMainStart = marker ? intervalStart : undefined;
+    } else if (previous.mainTask.title !== snapshot.mainTask.title) {
+      if (progressIsComplete(previous)) {
+        archived.push({ title: previous.mainTask.title, start: currentMainStart });
+        if (archived.length > PROGRESS_MAX_HISTORY) archived = archived.slice(-PROGRESS_MAX_HISTORY);
+        currentMainStart = marker ? intervalStart : undefined;
+        currentTaskAnchors = new Map();
+      }
+    }
+
+    const keys = taskAnchorKeys(snapshot.tasks);
+    const nextTaskAnchors = new Map<string, { status: ProgressTaskStatus; start?: string }>();
+    for (let taskIndex = 0; taskIndex < snapshot.tasks.length; taskIndex += 1) {
+      const task = snapshot.tasks[taskIndex];
+      const key = keys[taskIndex];
+      const previousAnchor = currentTaskAnchors.get(key);
+      let start: string | undefined;
+      if (task.status === "pending") {
+        start = undefined;
+      } else if (task.status === "in_progress") {
+        start = previousAnchor?.status === "in_progress" && previousAnchor.start !== undefined
+          ? previousAnchor.start
+          : intervalStart ?? marker;
+      } else {
+        start = previousAnchor
+          && (previousAnchor.status === "in_progress" || previousAnchor.status === "completed")
+          && previousAnchor.start !== undefined
+          ? previousAnchor.start
+          : marker;
+      }
+      nextTaskAnchors.set(key, start !== undefined ? { status: task.status, start } : { status: task.status });
+    }
+    currentTaskAnchors = nextTaskAnchors;
+    previous = snapshot;
+    finalState = snapshot;
+  }
+
+  if (!finalState) return null;
+  const mainTaskAnchor = (
+    finalState.mainTask.status === "in_progress" || finalState.mainTask.status === "completed"
+  ) ? currentMainStart : undefined;
+  const taskKeys = taskAnchorKeys(finalState.tasks);
+  const taskAnchors = taskKeys.map((key) => currentTaskAnchors.get(key)?.start ?? null);
+  const historyAnchors = alignHistoryAnchors(finalState.history, archived);
+  const hasAnchors = mainTaskAnchor !== undefined
+    || taskAnchors.some((anchor) => anchor !== null)
+    || historyAnchors.some((anchor) => anchor !== null);
+  if (!hasAnchors) return finalState;
+  const anchors: ProgressAnchors = {
+    ...(mainTaskAnchor !== undefined ? { mainTask: mainTaskAnchor } : {}),
+    tasks: taskAnchors,
+    history: historyAnchors,
+  };
+  return { ...finalState, anchors };
 }
 
 export function progressCounts(state: Pick<ProgressState, "tasks">): ProgressCounts {

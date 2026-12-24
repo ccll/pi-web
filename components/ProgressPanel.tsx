@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   progressCounts,
   progressIsComplete,
+  type ProgressAnchors,
   type ProgressHistoryItem,
   type ProgressState,
   type ProgressTaskStatus,
@@ -120,21 +121,52 @@ function ProgressStatusIcon({ status }: { status: ProgressTaskStatus }) {
   return <span className="progress-task-dot" aria-hidden="true" />;
 }
 
+function ProgressRowLink({ anchor, onOpenAnchor, children }: {
+  anchor: string;
+  onOpenAnchor: (entryId: string) => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className="progress-row-link"
+      data-progress-anchor={anchor}
+      onClick={() => onOpenAnchor(anchor)}
+    >
+      {children}
+    </button>
+  );
+}
+
 /** Archived main tasks in history order: the green circular check and the title only. */
-function ProgressHistoryRows({ history }: { history: readonly ProgressHistoryItem[] }) {
+function ProgressHistoryRows({ history, anchors, onOpenAnchor }: {
+  history: readonly ProgressHistoryItem[];
+  anchors?: readonly (string | null)[];
+  onOpenAnchor?: (entryId: string) => void;
+}) {
   if (history.length === 0) return null;
   return (
     <ul className="progress-history-list">
-      {history.map((item, index) => (
-        <li
-          key={`${item.title}-${index}`}
-          className="progress-history-item"
-          data-progress-history-status="completed"
-        >
-          <ProgressStatusIcon status="completed" />
-          <span className="progress-history-title">{item.title}</span>
-        </li>
-      ))}
+      {history.map((item, index) => {
+        const content = (
+          <>
+            <ProgressStatusIcon status="completed" />
+            <span className="progress-history-title">{item.title}</span>
+          </>
+        );
+        const anchor = anchors?.[index];
+        return (
+          <li
+            key={`${item.title}-${index}`}
+            className="progress-history-item"
+            data-progress-history-status="completed"
+          >
+            {onOpenAnchor && anchor
+              ? <ProgressRowLink anchor={anchor} onOpenAnchor={onOpenAnchor}>{content}</ProgressRowLink>
+              : content}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -148,15 +180,31 @@ function ProgressHistoryRows({ history }: { history: readonly ProgressHistoryIte
 export function ProgressTaskList({
   progress,
   className,
+  onOpenAnchor,
 }: {
-  progress: Pick<ProgressState, "mainTask" | "tasks"> & { history?: readonly ProgressHistoryItem[] };
+  progress: Pick<ProgressState, "mainTask" | "tasks"> & {
+    history?: readonly ProgressHistoryItem[];
+    anchors?: ProgressAnchors;
+  };
   className?: string;
+  onOpenAnchor?: (entryId: string) => void;
 }) {
   const history = progress.history ?? [];
   const mainComplete = progressIsComplete(progress);
+  const mainAnchor = progress.anchors?.mainTask;
+  const mainContent = (
+    <>
+      {mainComplete ? <ProgressStatusIcon status="completed" /> : <ProgressMainChevron />}
+      <span className="progress-main-title">{progress.mainTask.title}</span>
+    </>
+  );
   return (
     <div className={`progress-tasks${className ? ` ${className}` : ""}`}>
-      <ProgressHistoryRows history={history} />
+      <ProgressHistoryRows
+        history={history}
+        anchors={progress.anchors?.history}
+        onOpenAnchor={onOpenAnchor}
+      />
       <div
         className="progress-main-task"
         data-progress-main-task
@@ -165,21 +213,32 @@ export function ProgressTaskList({
         data-progress-main-complete={mainComplete ? "true" : undefined}
       >
         <div className="progress-main-row">
-          {mainComplete ? <ProgressStatusIcon status="completed" /> : <ProgressMainChevron />}
-          <span className="progress-main-title">{progress.mainTask.title}</span>
+          {onOpenAnchor && mainAnchor
+            ? <ProgressRowLink anchor={mainAnchor} onOpenAnchor={onOpenAnchor}>{mainContent}</ProgressRowLink>
+            : mainContent}
         </div>
         {progress.tasks.length > 0 && (
           <ul className="progress-task-list">
-            {progress.tasks.map((task, index) => (
-              <li
-                key={`${task.status}-${index}`}
-                className="progress-task"
-                data-progress-status={task.status}
-              >
-                <ProgressStatusIcon status={task.status} />
-                <span className="progress-task-title">{task.title}</span>
-              </li>
-            ))}
+            {progress.tasks.map((task, index) => {
+              const content = (
+                <>
+                  <ProgressStatusIcon status={task.status} />
+                  <span className="progress-task-title">{task.title}</span>
+                </>
+              );
+              const anchor = progress.anchors?.tasks[index];
+              return (
+                <li
+                  key={`${task.status}-${index}`}
+                  className="progress-task"
+                  data-progress-status={task.status}
+                >
+                  {onOpenAnchor && anchor && task.status !== "pending"
+                    ? <ProgressRowLink anchor={anchor} onOpenAnchor={onOpenAnchor}>{content}</ProgressRowLink>
+                    : content}
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
@@ -249,10 +308,11 @@ export interface ProgressPanelViewProps {
   onMinimize: () => void;
   onRestore: () => void;
   className?: string;
+  onOpenAnchor?: (entryId: string) => void;
 }
 
 /** The presentational panel: tests render it in any of the three states without storage or timers. */
-export function ProgressPanelView({ progress, mode, onToggle, onMinimize, onRestore, className }: ProgressPanelViewProps) {
+export function ProgressPanelView({ progress, mode, onToggle, onMinimize, onRestore, className, onOpenAnchor }: ProgressPanelViewProps) {
   const copy = useProgressCopy();
   const bodyId = useId();
   const bodyRef = useRef<HTMLDivElement | null>(null);
@@ -344,7 +404,7 @@ export function ProgressPanelView({ progress, mode, onToggle, onMinimize, onRest
       </div>
       {!collapsed && (
         <div id={bodyId} ref={bodyRef} className="progress-panel-body">
-          <ProgressTaskList progress={progress} />
+          <ProgressTaskList progress={progress} onOpenAnchor={onOpenAnchor} />
         </div>
       )}
     </aside>
@@ -358,7 +418,11 @@ export function ProgressPanelView({ progress, mode, onToggle, onMinimize, onRest
  * the restore target are remembered per browser. The panel unmounts once the
  * tool clears the plan, and a new plan adopts the remembered mode.
  */
-export function ProgressPanel({ progress, className }: { progress: ProgressState; className?: string }) {
+export function ProgressPanel({ progress, className, onOpenAnchor }: {
+  progress: ProgressState;
+  className?: string;
+  onOpenAnchor?: (entryId: string) => void;
+}) {
   // Start expanded so the server-rendered markup matches the first client render,
   // then adopt the browser's remembered mode after mount.
   const [state, setState] = useState<ProgressPanelModeState>({ mode: "expanded", restore: "expanded" });
@@ -386,6 +450,7 @@ export function ProgressPanel({ progress, className }: { progress: ProgressState
       onMinimize={minimize}
       onRestore={restore}
       className={className}
+      onOpenAnchor={onOpenAnchor}
     />
   );
 }

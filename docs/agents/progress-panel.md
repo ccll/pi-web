@@ -21,6 +21,10 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   `parseProgressState` (version 2 plus version 1 migration: a flat `tasks` list with optional
   `summary` becomes one current main task whose title is `summary`, else the in-progress or first
   subtask title), `readSessionProgress` (active branch walk from a leaf or last entry),
+  `readSessionProgressWithAnchors` (same state plus wire-only `anchors`: the execution interval
+  start entry id for the current main task, each task and each history row, derived by replaying
+  the branch's progress snapshots and their assistant `update_progress` markers; `parseProgressState`
+  preserves valid wire `anchors` and ignores malformed ones),
   `progressCounts` (current subtasks only), `progressIsComplete` (all subtasks completed when
   there are subtasks, otherwise the main task marked completed; a main task marked completed with
   unfinished subtasks is not complete), `completeProgressOnSettle` (settle-time completion: closes
@@ -78,7 +82,10 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   circle), and a hollow dot for pending. All three sit in a 12px column, share a visual diameter of
   about 11.3-11.5px, and centre on the same y (7px) in the row. The header always shows the current main task title
   (never the active subtask title, never `allDone`); the count is the current main task's subtask
-  count.
+  count. `ProgressTaskList` and the panel accept an optional `onOpenAnchor`: when an anchor exists
+  and the callback is provided, history rows, completed/in-progress subtasks and the current main
+  row wrap their icon and title in a `.progress-row-link` button carrying `data-progress-anchor`;
+  pending rows and the tool card stay plain.
 - `app/progress-panel.css`: theme-token styles matching the transcript navigation rail (plain
   `--bg-panel` surface, no gradient, no shadow/glow, and completed adds no success-coloured
   border halo); expanded and title-bar states are fully opaque everywhere (phones included,
@@ -116,7 +123,10 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   the indent lines each subtask icon's left edge up with the parent main task title's left edge. No mount animation (the panel appears immediately when switching
   sessions), reduced-motion handling stops both ring animations, the meter active pulse and the
   spinner, and keeps the active slice and meter visible at their static 0.55 opacity so they stay
-  distinct from the solid completed arc. The panel's height cap is half the transcript scroll box's height (measured by ChatWindow into
+  distinct from the solid completed arc. Clickable rows keep their 2px 5px row padding and 6px gap;
+  `.progress-row-link` is an unstyled full-row flex button (reset padding/border/background/font,
+  `color: inherit`), with the title underlined on hover and a `:focus-visible` accent outline.
+  The panel's height cap is half the transcript scroll box's height (measured by ChatWindow into
   `--chat-scroll-height`): `max-height: min(420px, calc(var(--chat-scroll-height, 100dvh) / 2))` on
   desktop and `min(340px, calc(var(--chat-scroll-height, 100dvh) / 2))` on phones. Its single
   `.progress-panel-body` scrolls (`min-height: 0; overflow-y: auto`) whenever the current subtasks
@@ -145,22 +155,31 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   dock above toasts; `NoticeShelf` in floating mode takes the remaining flex height
   (`flex: 1 1 auto; min-height: 0`) so the two stack instead of overlapping.
   `components/SessionChatPanel.tsx`'s right-panel chats pass `panel`, so side chats/subagents
-  never render the panel.
+  never render the panel. Both panel placements receive `onOpenAnchor={jumpToProgressAnchor}`:
+  a loaded anchor widens `visibleCount` and sets `pendingProgressJump`; an unloaded anchor in an
+  idle session pages older history sequentially with `loadOlderPage` under `loadingOlderRef` and
+  an `AbortController` (cancelled on session change/unmount) until a page holds the entry. The
+  layout effect waits for `entryIds` to include the target, widens the window or reveals the
+  folded `ProcessDetailsGroup` holding it, then calls `scrollToMessage` and flashes
+  `--bg-selected` for 2500ms; a target that never renders ends the pending state without moving
+  the view.
 - `components/MessageView.tsx`: `update_progress` cards preview `completed/total · current main task
   title` and expanded view renders `ProgressTaskList` (current main task row + subtask rows; tool
   arguments carry no history) in place of JSON / generic field rows.
 - `lib/agent-session-wrapper.ts`: relays a `progress_update` event when an `entry_appended` entry
-  is a progress custom entry (`progressStateFromCustomEntry` returns `null` for a cleared entry),
-  includes `progress` in `get_state` from the active branch (with a `getEntries()` fallback for
-  tests' fake session managers), and carries `update_progress` in `SESSION_TOOL_NAMES` across
-  `navigateTree`.
+  is a progress custom entry (`progressStateFromCustomEntry` returns `null` for a cleared entry;
+  otherwise the event state is enriched with anchors from the branch ending at that entry),
+  includes `progress` in `get_state` from the active branch via `readSessionProgressWithAnchors`
+  (with a `getEntries()` fallback for tests' fake session managers), and carries `update_progress`
+  in `SESSION_TOOL_NAMES` across `navigateTree`.
 - `lib/rpc-manager.ts`: loads `createProgressExtension({ reminders: !isSideChat })` in the
   normal/side-chat extension factory list (after the sidebar browser extension, so tool order in
   side-chat cached requests matches the parent). Chat-only sessions and subagents' own loaders do
   not get it; side chats register the tool for prompt-cache parity but never get reminders.
 - `app/api/sessions/[id]/route.ts` and `app/api/sessions/[id]/context/route.ts`: add
-  `context.progress` from `readSessionProgress`, using `sideOwnEntries()` for a side chat so it does
-  not inherit the parent's plan. `lib/types.ts`'s `SessionContext` declares the optional field.
+  `context.progress` from `readSessionProgressWithAnchors`, using `sideOwnEntries()` for a side chat
+  so it does not inherit the parent's plan. `lib/types.ts`'s `SessionContext` declares the optional
+  field.
 - `lib/agent-events.ts`: `progress_update` is a `PiWebAgentEvent`; `toClientAgentEvent()` passes it
   through unchanged.
 
@@ -170,6 +189,20 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   forks and branch switches and is not affected by history pagination. A cleared entry (no
   `mainTask`, empty tasks) hides older plans on the branch; malformed entries are skipped.
   Version 1 entries (flat tasks + optional summary) still parse into one current main task.
+- Execution interval anchors are wire-only: no progress custom entry stores them. Replay walks
+  the active branch's valid progress snapshots in order. A snapshot's marker is its immediate
+  parent when that is an assistant message containing an `update_progress` tool call (settle
+  completion entries have no marker). A marker snapshot's interval start is the first rendered
+  message after the progress entry on the branch (assistant/user message, compaction or
+  branch_summary), falling back to the marker message when none follows yet. `in_progress` carries
+  its start while it stays in progress; `completed` carries the last in-progress start (or falls
+  back to the completing marker when no in-progress snapshot was seen); pending is `null`. A
+  different title after a complete plan archives the previous main start and clears old subtask
+  anchors; renaming an open main task keeps the main start; a cleared entry resets everything.
+  History anchors are matched to the final history titles from the end; unmatched synthetic/legacy
+  rows are `null`. Because live `progress_update` arrives at tool execution before any following
+  message exists, its anchor may still be the marker until the next progress event or state read
+  recomputes it.
 - The state is the current main task plus its subtasks and history. `history` keeps only
   `{ title, status, completed, total }` of completed main tasks (never their subtasks); older
   session entries on the branch still preserve every full snapshot. `progressIsComplete` owns the
@@ -250,4 +283,11 @@ aborted/error and side-chat reminders-off skip it).
 declared tool list. The hierarchy/history scenarios are SCN-PROGRESS-025–031 (header always the
 main task title, nested subtasks and history rows, rollover keeping counts only, history folded
 from the branch without resending, body scrolling, version 1 migration, timeline order with
-collapse arrows and indented subtasks without a guide line).
+collapse arrows and indented subtasks without a guide line). Task jump links are SCN-PROGRESS-035–038:
+`lib/progress.test.mjs` (`derives execution interval anchors from the branch's progress calls`,
+`parses wire anchors and ignores malformed anchors without rejecting the plan`),
+`app/api/sessions/progress-route.test.mjs` (`snapshot and context routes attach progress interval
+anchors`), `lib/progress-extension.integration.test.mjs` (the `update_progress persists...` test's
+live/get_state anchor assertions), `components/ProgressPanel.test.mjs` (`completed and running task
+rows link to their interval start anchors`), and `components/ChatWindow.progress-panel.test.mjs`
+(`progress task links jump the transcript to their anchor entry`).

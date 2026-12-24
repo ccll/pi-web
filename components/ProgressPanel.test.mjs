@@ -7,7 +7,7 @@ const jiti = createJiti(import.meta.url, { jsx: { runtime: "automatic" }, tsconf
 const React = await jiti.import("react");
 const { renderToStaticMarkup } = await jiti.import("react-dom/server");
 const { I18nProvider } = await jiti.import("@/hooks/useI18n");
-const { ProgressPanelView, ProgressTaskList, nextProgressPanelModeState } = await jiti.import("./ProgressPanel.tsx");
+const { ProgressPanel, ProgressPanelView, ProgressTaskList, nextProgressPanelModeState } = await jiti.import("./ProgressPanel.tsx");
 const { progressCopy, progressText } = await jiti.import("@/lib/progress-copy.ts");
 const css = await readFile(new URL("../app/progress-panel.css", import.meta.url), "utf8");
 const globalsCss = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
@@ -354,6 +354,78 @@ test("the main task timeline runs in history order with green history checks and
   assert.match(css, /\.progress-main-row \{[^}]*padding: 2px 5px;/);
   assert.match(css, /\.progress-history-item \{[^}]*padding: 2px 5px;/);
   assert.match(css, /\.progress-task-title \{[^}]*line-height: 1\.3;/);
+});
+
+test("completed and running task rows link to their interval start anchors", () => {
+  const anchored = {
+    version: 2,
+    mainTask: { title: "Ship the panel", status: "in_progress" },
+    tasks: [
+      { title: "Read", status: "completed" },
+      { title: "Draw", status: "in_progress" },
+      { title: "Tool", status: "pending" },
+      { title: "Docs", status: "completed" },
+    ],
+    history: [{ title: "Earlier", status: "completed", completed: 1, total: 1 }],
+    anchors: {
+      mainTask: "e-main",
+      tasks: ["e-read", "e-draw", "e-pending", "e-docs"],
+      history: ["e-hist"],
+    },
+  };
+  const html = renderView(anchored, { onOpenAnchor: () => {} });
+  const linked = [...html.matchAll(/<button type="button" class="progress-row-link" data-progress-anchor="([^"]+)"/g)]
+    .map((match) => match[1]);
+  assert.deepEqual(linked, ["e-hist", "e-main", "e-read", "e-draw", "e-docs"]);
+  assert.match(html, /<button type="button" class="progress-row-link" data-progress-anchor="e-hist"><svg class="progress-task-icon is-completed"/);
+  assert.match(html, /<button type="button" class="progress-row-link" data-progress-anchor="e-main"><svg class="progress-main-chevron is-expanded"/);
+  assert.match(html, /<span class="progress-main-title">Ship the panel<\/span><\/button>/);
+  assert.match(html, /<button type="button" class="progress-row-link" data-progress-anchor="e-read"><svg class="progress-task-icon is-completed"[\s\S]*?<\/svg><span class="progress-task-title">Read<\/span><\/button>/);
+  assert.match(html, /<button type="button" class="progress-row-link" data-progress-anchor="e-draw"><svg class="progress-spinner"[\s\S]*?<\/svg><span class="progress-task-title">Draw<\/span><\/button>/);
+  const pendingRow = html.match(/<li class="progress-task" data-progress-status="pending">[\s\S]*?<\/li>/)?.[0] ?? "";
+  assert.match(pendingRow, /<span class="progress-task-title">Tool<\/span>/);
+  assert.doesNotMatch(pendingRow, /progress-row-link|data-progress-anchor/);
+
+  // The panel shell forwards the callback to the controlled view as well.
+  const panel = renderToStaticMarkup(
+    React.createElement(
+      I18nProvider,
+      null,
+      React.createElement(ProgressPanel, { progress: anchored, onOpenAnchor: () => {} }),
+    ),
+  );
+  assert.equal((panel.match(/class="progress-row-link"/g) ?? []).length, 5);
+
+  // Without a callback (or without anchors) rows keep their plain markup.
+  const plain = renderView(anchored);
+  assert.doesNotMatch(plain, /progress-row-link|data-progress-anchor/);
+  assert.match(plain, /<li class="progress-history-item" data-progress-history-status="completed"><svg class="progress-task-icon is-completed"/);
+  assert.match(plain, /<div class="progress-main-row"><svg class="progress-main-chevron is-expanded"/);
+  const card = renderToStaticMarkup(
+    React.createElement(
+      I18nProvider,
+      null,
+      React.createElement(ProgressTaskList, {
+        progress: { ...anchored, history: [] },
+        className: "progress-card-list",
+      }),
+    ),
+  );
+  assert.doesNotMatch(card, /progress-row-link|data-progress-anchor/);
+
+  const linkRule = css.match(/\.progress-row-link \{[^}]*\}/)?.[0] ?? "";
+  assert.match(linkRule, /display: flex;/);
+  assert.match(linkRule, /align-items: flex-start;/);
+  assert.match(linkRule, /gap: 6px;/);
+  assert.match(linkRule, /min-width: 0;/);
+  assert.match(linkRule, /padding: 0;/);
+  assert.match(linkRule, /border: none;/);
+  assert.match(linkRule, /background: transparent;/);
+  assert.match(linkRule, /color: inherit;/);
+  assert.match(linkRule, /font: inherit;/);
+  assert.match(linkRule, /cursor: pointer;/);
+  assert.match(css, /\.progress-row-link:hover span \{[^}]*text-decoration: underline;/);
+  assert.match(css, /\.progress-row-link:focus-visible \{[^}]*outline: 2px solid var\(--accent\);/);
 });
 
 test("the panel body scrolls when the plan outgrows its height", () => {

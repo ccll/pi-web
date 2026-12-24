@@ -49,7 +49,7 @@ import { readSessionToolSelection } from "./session-tool-selection";
 import { ExtensionUiHost } from "./extension-ui-host";
 import { recordSessionClosed } from "./rpc-session-lifecycle";
 import { countCompactions } from "./session-stats";
-import { PROGRESS_TOOL_NAME, progressStateFromCustomEntry, readSessionProgress } from "./progress";
+import { PROGRESS_TOOL_NAME, progressStateFromCustomEntry, readSessionProgressWithAnchors } from "./progress";
 
 // AgentSessionWrapper: one pi AgentSession as pi-web runs it (commands, events,
 // extension UI, idle shutdown). lib/rpc-manager.ts keeps the registry of live
@@ -738,7 +738,17 @@ export class AgentSessionWrapper {
       if (event.type === "session_info_changed") invalidateSessionListCache();
       if (event.type === "entry_appended") {
         const progress = progressStateFromCustomEntry(event.entry);
-        if (progress !== undefined) this.emitPiWeb({ type: "progress_update", progress });
+        if (progress === null) {
+          this.emitPiWeb({ type: "progress_update", progress: null });
+        } else if (progress !== undefined) {
+          const entries = typeof this.inner.sessionManager.getBranch === "function"
+            ? this.inner.sessionManager.getBranch()
+            : this.inner.sessionManager.getEntries();
+          this.emitPiWeb({
+            type: "progress_update",
+            progress: readSessionProgressWithAnchors(entries, event.entry.id) ?? progress,
+          });
+        }
       }
       this.trackActiveToolEvent(event);
       if (IDLE_RESET_EVENT_TYPES.has(event.type)) this.resetIdleTimer();
@@ -2044,7 +2054,7 @@ export class AgentSessionWrapper {
       extensionWidgets: this.ui.getExtensionWidgets(),
       extensionFooter: this.ui.getExtensionFooter(),
       extensionHeader: this.ui.getExtensionHeader(),
-      progress: readSessionProgress(
+      progress: readSessionProgressWithAnchors(
         typeof this.inner.sessionManager.getBranch === "function"
           ? this.inner.sessionManager.getBranch()
           : this.inner.sessionManager.getEntries(),

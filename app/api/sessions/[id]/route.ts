@@ -20,7 +20,7 @@ import { readSideRelation, sideOwnEntries } from "@/lib/side-session";
 import { readSessionToolSelection } from "@/lib/session-tool-selection";
 import { deleteSessions } from "@/lib/session-delete";
 import { attachTranscriptNotices, readSessionTranscriptNotices } from "@/lib/transcript-notices-server";
-import { readSessionProgress } from "@/lib/progress";
+import { readSessionProgressWithAnchors } from "@/lib/progress";
 
 export async function GET(
   req: Request,
@@ -81,7 +81,7 @@ export async function GET(
         tail,
         sessionId: id, // local: lazy URLs for historical tool-result images
       }), transcriptNotices),
-      progress: readSessionProgress(side ? sideOwnEntries(entries) : entries, leafId),
+      progress: readSessionProgressWithAnchors(side ? sideOwnEntries(entries) : entries, leafId),
     };
     perf?.span("context");
     const ownEntries = sideOwnEntries(entries);

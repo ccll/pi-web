@@ -176,3 +176,11 @@
 
 - [x] 29.1 `lib/progress.ts`：`progressIsComplete` 有子任务时只看全部子任务 `completed`，无子任务时才看主任务状态；`validateProgressInput` 拒绝 mainTask 标 `completed` 但仍有未完成子任务的调用；`nextProgressState` 对旧的不一致状态按未完成处理（改标题不归档）
 - [x] 29.2 测试与说明：`lib/progress.test.mjs`、`lib/progress-extension.test.mjs`、`components/ProgressPanel.test.mjs` 新增不一致状态与校验用例；`spec.md` 新增 SCN-PROGRESS-034 并更新任务模型/校验/显示要求；`design.md`、`proposal.md`、`docs/agents/progress-panel.md` 同步；`fork/verify-scenarios.sh progress-panel`、`ledger.py --change progress-panel --check`、`tsc --noEmit`、`npm run lint` 全绿
+
+## 30. 任务行可点击跳到执行区间起点
+
+- [x] 30.1 `lib/progress.ts`：新增 wire-only `ProgressAnchors`（`mainTask` / 对齐的 `tasks[]` / 对齐的 `history[]`）与 `readSessionProgressWithAnchors`；从活跃分支回放进度快照，取开始任务的 `update_progress` 调用之后第一条可渲染消息（无后续回退调用消息）作为区间起点，完成延续进行中起点、历史归档保留旧主任务起点、未完成改名保留起点、新主任务清空旧子任务锚点、settle 收尾保留锚点、清空重置；`parseProgressState` 保留合法 anchors 并忽略非法 anchors
+- [x] 30.2 `lib/agent-session-wrapper.ts`、`app/api/sessions/[id]/route.ts`、`app/api/sessions/[id]/context/route.ts`：`progress_update`、`get_state`、快照与上下文路由的 `progress` 带 anchors；持久化进度条目不含 anchors
+- [x] 30.3 `components/ProgressPanel.tsx`、`app/progress-panel.css`：`ProgressTaskList` 接受 `onOpenAnchor`，历史主任务/已完成/进行中子任务/当前主任务行在有锚点时渲染 `.progress-row-link` 按钮与 `data-progress-anchor`，待办与工具卡保持纯文本；`.progress-row-link` 撑满行宽、无边框，悬停标题下划线、聚焦 outline
+- [x] 30.4 `components/ChatWindow.tsx`：桌面与移动面板接 `jumpToProgressAnchor`；已加载锚点扩大渲染窗口并挂起跳转，未加载锚点顺序翻页直到命中并带 AbortController/loadingOlderRef 防并发，布局副作用展开折叠 Process details、`scrollToMessage` 滚动闪高亮，找不到保持视图不变
+- [x] 30.5 测试与说明：`lib/progress.test.mjs`、`app/api/sessions/progress-route.test.mjs`、`lib/progress-extension.integration.test.mjs`、`components/ProgressPanel.test.mjs`、`components/ChatWindow.progress-panel.test.mjs` 新增/更新锚点与跳转断言；`spec.md` 新增 SCN-PROGRESS-035–038，同步 `design.md`、`proposal.md`、`README.md`、`docs/agents/progress-panel.md`；`fork/verify-scenarios.sh progress-panel`、`ledger.py --change progress-panel --check`、`tsc --noEmit`、`npm run lint` 全绿并完成真实页面验证

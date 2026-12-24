@@ -194,3 +194,27 @@ pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `
 - **WHEN** 当前主任务含 40 个子任务与 30 条历史主任务
 - **THEN** 全部行都在唯一的 `.progress-panel-body` 内，面板本身受不超过会话可滚动区域一半的高度上限限制（`min(420px, calc(var(--chat-scroll-height, 100dvh) / 2))`，移动端 `min(340px, calc(var(--chat-scroll-height, 100dvh) / 2))`），主体 `min-height: 0` 且 `overflow-y: auto` 纵向滚动；任务状态变化或切换到展开态时主体自动滚动到底部最新任务区域，工具卡列表也保留 `max-height: 260px` 的滚动上限
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "the panel body scrolls when the plan outgrows its height" components/ProgressPanel.test.mjs`
+
+### Requirement: 进度任务区间锚点与跳转
+
+服务端在读取活跃分支进度时 SHALL 派生仅用于页面跳转的 `anchors`（`mainTask`、与 `tasks` 对齐的 `tasks[]`、与 `history` 对齐的 `history[]`，缺失位置为 `null`），随 `progress_update`、`get_state`、会话快照与上下文路由下发；持久化的 `pi-web:progress` 自定义条目 SHALL NOT 写入 `anchors`。锚点以任务执行区间起点为准：由 `update_progress` 调用开始的主任务或子任务，起点为包含该调用的 assistant 消息条目之后活跃分支上的第一条可渲染消息（assistant/user 消息或 compaction/branch_summary），没有后续消息时回退到包含该调用的 assistant 消息条目；完成任务 SHALL 延续其最近一次 `in_progress` 区间的起点，未观察到 `in_progress` 时回退到将其标为 `completed` 的调用消息；进行中子任务 SHALL 为最近一次进入 `in_progress` 的调用起点；待办任务为 `null`；归档历史主任务 SHALL 记录被归档主任务区间的起点；主任务未完成时改名 SHALL 保留起点，新主任务归档旧主任务时 SHALL 丢弃旧子任务锚点；没有对应工具调用的 settle 收尾条目 SHALL 保留已携带的锚点；清空条目 SHALL 重置锚点；`parseProgressState` SHALL 保留合法 wire anchors 并忽略非法 anchors 而不丢弃进度状态。进度面板在存在跳转回调与有效锚点时 SHALL 把历史主任务行、已完成/进行中子任务行和当前主任务行渲染为带 `data-progress-anchor` 的可点击按钮，待办子任务行与工具卡的 `ProgressTaskList` SHALL 保持不可点击；点击后会话 SHALL 定位到锚点消息并高亮，必要时展开折叠的 Process details、顺序加载更早历史页直到找到目标（已加载条目只扩大渲染窗口），会话切换或卸载 SHALL 中止加载，找不到目标时 SHALL 保持视图不变。
+
+#### Scenario: SCN-PROGRESS-035 derives execution interval anchors and parses wire anchors
+- **WHEN** 活跃分支依次包含开始/完成主任务与子任务的 `update_progress` 调用及其后的工作消息、归档历史主任务、未完成时改名、无工具调用的 settle 收尾、清空条目，以及带 `anchors` 的 wire payload 或非法 anchors
+- **THEN** 锚点按任务区间起点对齐：后续第一条可渲染消息优先、无后续时回退调用消息，完成的子任务延续其进行中起点，归档历史主任务保留旧主任务起点，改名保留主任务起点，新主任务不继承同标题旧子任务锚点，settle 收尾保留已携带锚点，待办为 `null`，清空重置锚点；`parseProgressState` 保留合法 anchors（含 JSON 后的 `null` 项）并忽略非法 anchors 而不拒绝计划，会话快照与上下文路由按 `leafId` 返回对齐的锚点
+- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "derives execution interval anchors|parses wire anchors|snapshot and context routes attach progress interval anchors" lib/progress.test.mjs app/api/sessions/progress-route.test.mjs`
+
+#### Scenario: SCN-PROGRESS-036 live progress_update and get_state carry wire anchors without persisting them
+- **WHEN** 模型在一轮里两次调用 `update_progress` 更新同一份计划后运行结束，页面收到实时 `progress_update` 并读取 `get_state`
+- **THEN** 实时事件与 `get_state` 的进度都带 `anchors`（首次调用回退到其 assistant 调用消息，第二次更新后主任务起点解析为第一次调用后的下一条可渲染消息，子任务延续各自进行中起点），而持久化的 `pi-web:progress` 条目数据不含 `anchors`
+- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "update_progress persists the plan, relays progress_update, and get_state reports it" lib/progress-extension.integration.test.mjs`
+
+#### Scenario: SCN-PROGRESS-037 completed and running task rows link to their interval start anchors
+- **WHEN** 面板以带 `anchors` 的状态渲染，提供跳转回调，或缺少回调/锚点，或工具卡复用任务列表
+- **THEN** 历史主任务行、已完成与进行中子任务行和当前主任务行渲染为带 `data-progress-anchor` 的按钮且保留原图标与标题结构，待办子任务行不渲染按钮；没有回调或没有锚点时保持原纯文本标记；工具卡列表不可点击；`.progress-row-link` 为撑满行宽的无边框按钮，悬停标题下划线、键盘聚焦有可见 outline
+- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "completed and running task rows link to their interval start anchors" components/ProgressPanel.test.mjs`
+
+#### Scenario: SCN-PROGRESS-038 progress task links jump the transcript to their anchor entry
+- **WHEN** 用户点击面板中带锚点的任务行，目标条目已加载或位于更早的分页历史中
+- **THEN** 桌面与移动端面板都收到 `jumpToProgressAnchor` 回调；已加载目标只扩大渲染窗口并设置待跳转条目；未加载目标顺序分页直到某页包含目标，再扩大渲染窗口，找不到目标保持视图不变；跳转布局副作用等待条目加载并定位 `[data-entry-id]`，必要时扩大窗口或展开包含目标的折叠 Process details，找到后 `scrollToMessage` 滚动并闪烁高亮后清除待跳转；会话切换与卸载中止控制器并清除待跳转
+- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "progress task links jump the transcript to their anchor entry" components/ChatWindow.progress-panel.test.mjs`

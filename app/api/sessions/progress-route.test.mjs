@@ -105,3 +105,82 @@ test("snapshot and context routes read the active branch's newest progress", asy
   const clearedSnapshot = await request(getSession, `/api/sessions/${id}`, id);
   assert.equal(clearedSnapshot.context.progress, null);
 });
+
+test("snapshot and context routes attach progress interval anchors", async (t) => {
+  const { id, manager } = await scratch(t);
+  const archived = { title: "Archived block", status: "completed", completed: 1, total: 1 };
+  const progressCall = (callId) => ({
+    role: "assistant",
+    content: [{ type: "toolCall", id: callId, name: "update_progress", arguments: {} }],
+    timestamp: Date.now(),
+  });
+  const assistantText = (text) => ({
+    role: "assistant",
+    content: [{ type: "text", text }],
+    timestamp: Date.now(),
+  });
+
+  manager.appendMessage({ role: "user", content: "start", timestamp: Date.now() });
+  manager.appendMessage(progressCall("call-1"));
+  manager.appendCustomEntry(PROGRESS_ENTRY_TYPE, {
+    version: 2,
+    mainTask: { title: "Main A", status: "in_progress" },
+    tasks: [
+      { title: "A", status: "in_progress" },
+      { title: "B", status: "pending" },
+    ],
+    history: [archived],
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const work1 = manager.appendMessage(assistantText("first work"));
+  const call2 = manager.appendMessage(progressCall("call-2"));
+  manager.appendCustomEntry(PROGRESS_ENTRY_TYPE, {
+    version: 2,
+    mainTask: { title: "Main A", status: "completed" },
+    tasks: [
+      { title: "A", status: "completed" },
+      { title: "B", status: "completed" },
+    ],
+    history: [archived],
+    updatedAt: "2026-01-01T00:01:00.000Z",
+  });
+  const work2 = manager.appendMessage(assistantText("second work"));
+  const call3 = manager.appendMessage(progressCall("call-3"));
+  const p3 = manager.appendCustomEntry(PROGRESS_ENTRY_TYPE, {
+    version: 2,
+    mainTask: { title: "Main B", status: "in_progress" },
+    tasks: [{ title: "C", status: "in_progress" }],
+    history: [archived, { title: "Main A", status: "completed", completed: 2, total: 2 }],
+    updatedAt: "2026-01-01T00:02:00.000Z",
+  });
+  const work3 = manager.appendMessage(assistantText("third work"));
+  refreshCaches(manager, id);
+
+  const snapshot = await request(getSession, `/api/sessions/${id}`, id);
+  assert.deepEqual(snapshot.context.progress.anchors, {
+    mainTask: work3,
+    tasks: [work3],
+    history: [null, work1],
+  });
+
+  const branchP3 = await request(getContext, `/api/sessions/${id}/context?leafId=${p3}`, id);
+  assert.deepEqual(branchP3.context.progress.anchors, {
+    mainTask: call3,
+    tasks: [call3],
+    history: [null, work1],
+  });
+
+  const branchWork2 = await request(getContext, `/api/sessions/${id}/context?leafId=${work2}`, id);
+  assert.deepEqual(branchWork2.context.progress.anchors, {
+    mainTask: work1,
+    tasks: [work1, call2],
+    history: [null],
+  });
+
+  const branchWork1 = await request(getContext, `/api/sessions/${id}/context?leafId=${work1}`, id);
+  assert.deepEqual(branchWork1.context.progress.anchors, {
+    mainTask: work1,
+    tasks: [work1, null],
+    history: [null],
+  });
+});

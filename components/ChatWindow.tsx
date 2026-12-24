@@ -615,6 +615,8 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
   const pendingScrollRestoreRef = useRef(pendingScrollRestore);
   pendingScrollRestoreRef.current = pendingScrollRestore;
   const [pendingSearchScroll, setPendingSearchScroll] = useState<Props["searchTarget"]>(null);
+  const [pendingProgressJump, setPendingProgressJump] = useState<string | null>(null);
+  const progressJumpControllerRef = useRef<AbortController | null>(null);
   const searchMessage = messages[entryIds.indexOf(pendingSearchScroll?.entryId ?? "")];
   const searchBlock = searchMessage?.role === "assistant"
     ? (pendingSearchScroll?.blockIndex === undefined
@@ -632,6 +634,62 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
   useEffect(() => {
     forgetRequestedCursor(requestedCursorRef, historyCursor);
   }, [historyCursor]);
+
+  // Jump the transcript to a progress task's execution start entry: a loaded
+  // entry only widens the rendered window; an older one pages history until its
+  // page holds the target, leaving the view alone when it is not found.
+  const jumpToProgressAnchor = useCallback((entryId: string) => {
+    if (!entryId) return;
+    const sid = session?.id;
+    if (!sid) return;
+    const previousController = progressJumpControllerRef.current;
+    if (previousController) {
+      progressJumpControllerRef.current = null;
+      previousController.abort();
+      loadingOlderRef.current = false;
+    }
+    const history = searchHistoryRef.current;
+    if (history.entryIds.includes(entryId)) {
+      setVisibleCount((current) => Math.max(current, renderedCountRef.current));
+      setPendingProgressJump(entryId);
+      return;
+    }
+    if (sessionBusy || loadingOlderRef.current) return;
+    if (!history.hasEarlierMessages || !history.historyCursor) return;
+    const controller = new AbortController();
+    progressJumpControllerRef.current = controller;
+    loadingOlderRef.current = true;
+    let loadedCount = history.entryIds.length;
+    const run = async () => {
+      try {
+        let cursor: string | null = history.historyCursor;
+        let hasMore = history.hasEarlierMessages;
+        let found = false;
+        while (hasMore && cursor && !controller.signal.aborted) {
+          const context = await loadOlderPage(sid, cursor, { signal: controller.signal });
+          if (controller.signal.aborted || sessionIdRef.current !== sid) return;
+          if (!context) return;
+          loadedCount += context.entryIds.length;
+          if (context.entryIds.includes(entryId)) {
+            found = true;
+            break;
+          }
+          if (!context.oldestEntryId || context.oldestEntryId === cursor) break;
+          cursor = context.oldestEntryId;
+          hasMore = context.hasMore;
+        }
+        if (!found || controller.signal.aborted || sessionIdRef.current !== sid) return;
+        setVisibleCount((current) => Math.max(current, (loadedCount + 200) * 2));
+        setPendingProgressJump(entryId);
+      } finally {
+        if (progressJumpControllerRef.current === controller) {
+          progressJumpControllerRef.current = null;
+          loadingOlderRef.current = false;
+        }
+      }
+    };
+    void run();
+  }, [loadOlderPage, session?.id, sessionBusy, sessionIdRef]);
 
   // Jump to the top of the earliest message: load every remaining history page
   // atomically first, then scroll once the transcript holds all of it.
@@ -827,6 +885,14 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
     setPendingHistoryJump(null);
   }, [session?.id, activeLeafId]);
 
+  useEffect(() => () => {
+    const controller = progressJumpControllerRef.current;
+    progressJumpControllerRef.current = null;
+    controller?.abort();
+    if (controller) loadingOlderRef.current = false;
+    setPendingProgressJump(null);
+  }, [session?.id, activeLeafId]);
+
   useLayoutEffect(() => {
     if (!pendingHistoryJump || pendingHistoryJump.kind !== "top") return;
     if (historyCursor !== pendingHistoryJump.oldestEntryId || hasEarlierMessages !== pendingHistoryJump.hasMore) return;
@@ -986,6 +1052,28 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
     setPendingSearchScroll(null);
     onSearchTargetHandled?.(pendingSearchScroll);
   }, [pendingSearchScroll, searchTarget, searchMessage, scrollContainerRef, scrollToMessage, onSearchTargetHandled]);
+
+  useLayoutEffect(() => {
+    if (!pendingProgressJump) return;
+    if (!entryIds.includes(pendingProgressJump)) return;
+    const selector = `[data-entry-id="${CSS.escape(pendingProgressJump)}"]`;
+    const element = scrollContainerRef.current?.querySelector<HTMLElement>(selector);
+    if (element) {
+      scrollToMessage(element);
+      element.animate([
+        { backgroundColor: "var(--bg-selected)" },
+        { backgroundColor: "transparent" },
+      ], { duration: 2500 });
+      setPendingProgressJump(null);
+      return;
+    }
+    const rendered = renderedCountRef.current;
+    if (visibleCount < rendered) {
+      setVisibleCount((current) => Math.max(current, rendered));
+      return;
+    }
+    setPendingProgressJump(null);
+  }, [pendingProgressJump, entryIds, visibleCount, scrollContainerRef, scrollToMessage]);
 
   // IntersectionObserver on the sentinel div at the top of the message list.
   // When it becomes visible, load the next page of older messages.
@@ -1476,7 +1564,7 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
         >
           {!panel && transcriptShown && progress && isMobile && (
             <div style={{ display: "flex", justifyContent: "flex-end", width: "100%", flex: "0 0 auto", minHeight: 0, pointerEvents: "none" }}>
-              <ProgressPanel progress={progress} />
+              <ProgressPanel progress={progress} onOpenAnchor={jumpToProgressAnchor} />
             </div>
           )}
           <NoticeShelf notices={notices} floating onPauseChange={setNoticePaused} />
@@ -1661,7 +1749,10 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
                   if (processMessage.role === "custom") {
                     // Not counted either: a turn whose only extra is a hidden message has no process details.
                     if (isHiddenCustomMessage(processMessage)) continue;
-                    revealProcess ||= Boolean(pendingSearchScroll && pendingSearchScroll.entryId === entryIds[processIdx]);
+                    revealProcess ||= Boolean(
+                      (pendingSearchScroll && pendingSearchScroll.entryId === entryIds[processIdx])
+                      || (pendingProgressJump && pendingProgressJump === entryIds[processIdx]),
+                    );
                     processMessageCount += 1;
                     processViews.push(renderMessage(processIdx, { attachRef: false, keyPrefix: "process" }));
                     continue;
@@ -1679,7 +1770,10 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
                   processRefIdx ??= visibleRefIndexByMessage.get(processIdx);
                   processToolCount += countToolCallBlocks(blocks);
                   processMessageCount += 1;
-                  revealProcess ||= Boolean(pendingSearchScroll && entryIds[processIdx] === pendingSearchScroll.entryId && (!searchBlock || blocks.includes(searchBlock)));
+                  revealProcess ||= Boolean(
+                    (pendingSearchScroll && entryIds[processIdx] === pendingSearchScroll.entryId && (!searchBlock || blocks.includes(searchBlock)))
+                    || (pendingProgressJump && pendingProgressJump === entryIds[processIdx]),
+                  );
                   processViews.push(renderMessage(processIdx, {
                     attachRef: false,
                     keyPrefix: "process",
@@ -1809,7 +1903,7 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
                 scrollbar stays where it was. */}
             {showsProgressRail && progress && (
               <div ref={progressRailRef} className="progress-panel-rail">
-                <ProgressPanel progress={progress} />
+                <ProgressPanel progress={progress} onOpenAnchor={jumpToProgressAnchor} />
               </div>
             )}
             </div>

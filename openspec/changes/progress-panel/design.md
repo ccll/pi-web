@@ -29,7 +29,8 @@
   （`loadContext(leafId)`）都走这两条路，不需要为进度单开一条 SSE 或路由。
 
 页面在 `useAgentSession` 里维护一个 `progress` state，用 `parseProgressState` 在边界再校验
-一次（兼容旧/新 payload）。三个来源写入同一个 state；清空/空表都归一成 `null`。
+一次（兼容旧/新 payload），并保留服务端派生的 wire-only `anchors`。三个来源写入同一个
+state；清空/空表都归一成 `null`。
 
 ## 为什么不用扩展 UI 通道
 
@@ -165,6 +166,28 @@ min-height: 0` 只占用面板剩余的高度并在内部滚动，避免两者�
 不归档；空 `tasks` 且无 `mainTask` 清空整个面板并遮蔽更早计划。version 1 扁平任务表（可带
 `summary`）解析迁移为单个当前主任务（标题取 `summary`，否则进行中或首个子任务标题，状态按
 是否全部完成）。v2 清空条目是无 `mainTask` 的 `{ version: 2, tasks: [], history: [], updatedAt }`。
+
+## 任务区间锚点与跳转
+
+进度条目本身不写锚点（条目是持久化快照，写入时还不知道下一次工作消息是谁）：锚点由
+`readSessionProgressWithAnchors` 在读活跃分支时派生，只在 wire payload 的 `ProgressState.anchors`
+里出现，`get_state`、`progress_update`、会话快照与上下文路由统一带上。`tasks`/`history` 数组与
+对应条目逐项对齐，缺失位置为 `null`。
+
+区间起点是“开始做这件事的第一条可渲染消息”：每个 `update_progress` 调用所在的 assistant 消息
+就是标记（进度条目紧跟在它之后），从进度条目沿活跃分支向后找第一条 assistant/user 消息或
+compaction/branch_summary 条目；还没有后续消息时回退到标记消息。回放分支上的所有进度快照时
+按标题（含重复标题出现序）延续锚点：`in_progress` 保留同一任务进行中的起点，完成或 settle 收尾
+沿用该起点，从未见过 `in_progress` 的完成任务回退到完成调用消息；主任务未完成时改名保留起点，
+新主任务归档旧主任务时归档旧区间起点并清空子任务锚点；清空条目重置一切。历史 `history` 只有
+标题与计数，回放得到的归档起点从末尾按标题匹配回填，对不上（旧/合成数据）的项为 `null`。
+
+面板只在有跳转回调且对应锚点非空时把历史主任务、已完成/进行中子任务与当前主任务行包进
+`.progress-row-link` 按钮，待办与工具卡保持纯文本。`ChatWindow` 收到点击后：已加载条目扩大
+`visibleCount` 并挂起跳转；未加载条目在非运行/无并发加载时用 `loadOlderPage` 顺序翻页直到命中，
+设 `loadingOlderRef` 防 sentinel 并发，`AbortController` 在会话切换/卸载时中止；布局副作用等待
+条目进入 `entryIds`，必要时扩大窗口或让包含目标的 `ProcessDetailsGroup` 以 `reveal` 展开，找到行后
+`scrollToMessage` 并闪 `--bg-selected` 高亮，清除挂起；找不到目标则不动视图。
 
 ## 工具卡
 

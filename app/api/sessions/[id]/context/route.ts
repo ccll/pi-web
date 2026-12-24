@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { resolveSessionPath, openSessionManager, buildSessionContext } from "@/lib/session-reader";
 import { getLiveRpcSession } from "@/lib/rpc-manager";
 import { attachTranscriptNotices, readSessionTranscriptNotices } from "@/lib/transcript-notices-server";
-import { readSessionProgress } from "@/lib/progress";
+import { readSessionProgressWithAnchors } from "@/lib/progress";
 import { readSideRelation, sideOwnEntries } from "@/lib/side-session";
 
 export async function GET(
@@ -49,7 +49,7 @@ export async function GET(
         excludeLeaf: Boolean(before),
         sessionId: id,
       }), transcriptNotices),
-      progress: readSessionProgress(side ? sideOwnEntries(entries) : entries, branchLeafId),
+      progress: readSessionProgressWithAnchors(side ? sideOwnEntries(entries) : entries, branchLeafId),
     };
 
     return NextResponse.json({ context, tail, before: before ?? null, leafId: branchLeafId });

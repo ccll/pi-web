@@ -371,6 +371,31 @@
   color: var(--text);
 }
 
+.progress-row-link {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.progress-row-link:hover span {
+  text-decoration: underline;
+}
+
+.progress-row-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+
 .progress-main-title {
   min-width: 0;
   overflow-wrap: anywhere;
