@@ -41,6 +41,9 @@ export function getLiveFollowAttached(
   reattachTolerance = CHAT_SCROLL_REATTACH_TOLERANCE,
 ): boolean {
   if (scrollTop < previousScrollTop) return false;
+  // A detached view follows only after downward movement: an at-tail position
+  // reached by prepending history or clamping is not the reader scrolling there.
+  if (!wasAttached && scrollTop <= previousScrollTop) return false;
   if (isScrollAtTail(scrollTop, clientHeight, scrollHeight)) return true;
   if (
     !wasAttached

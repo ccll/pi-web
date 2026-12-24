@@ -290,7 +290,7 @@ export function useTranscriptScroll({
         isAttached = true;
       }
       isNearBottomRef.current = isAttached;
-      rememberScrollGeometry(container, scrollTop, atTail);
+      rememberScrollGeometry(container, scrollTop, isAttached);
       updateNavState(getTranscriptNavState(
         scrollTop,
         clientHeight,
@@ -309,7 +309,9 @@ export function useTranscriptScroll({
   useEffect(() => {
     const container = scrollContainerRef.current;
     if (!container) return;
-    rememberCurrentGeometry(container);
+    // Keep the tail flag the follow state recorded: re-observing the container
+    // after a history prepend must not read an anchored detached view as a tail reader.
+    rememberScrollGeometry(container, container.scrollTop, isNearBottomRef.current || tailBeforeResizeRef.current);
     container.addEventListener("scroll", handleScrollPositionChange, { passive: true });
     const resizeObserver = typeof ResizeObserver === "undefined"
       ? null
@@ -327,7 +329,7 @@ export function useTranscriptScroll({
             rememberScrollGeometry(container, container.scrollTop, true);
           }
         } else {
-          rememberCurrentGeometry(container);
+          rememberScrollGeometry(container, container.scrollTop, isNearBottomRef.current);
         }
         refreshNavState();
       });

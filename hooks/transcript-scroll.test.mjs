@@ -423,6 +423,35 @@ test("streamed output during a jump cancels it and follows the new tail", (t) =>
   assert.equal(container.scrollTop, 5400, "the cancelled jump no longer moves the transcript");
 });
 
+test("prepended history anchored at the tail does not pull a jump to the top back down", (t) => {
+  const { hook, container, render, runFrames, fireResize, agentRunningRef } = setup(t);
+  render({ loading: false, messageCount: 20 });
+  agentRunningRef.current = true;
+  render({ agentRunning: true });
+  container.calls.length = 0;
+
+  // The reader clicked jump-to-top at the tail, detaching live follow at once.
+  hook.result.detachLiveFollow();
+  // Older history rendered above the viewport and the browser anchored the view
+  // at the new tail; the layout effect starts the jump from there.
+  container.scrollHeight = 6000;
+  container.scrollTop = 5200;
+  hook.result.scrollToTop();
+  // The scroll event for that anchoring move arrives as the animation starts.
+  container.emitScroll();
+  assert.deepEqual(container.calls, []);
+
+  // The message count changed, so the scroll effect re-observes the container,
+  // and ResizeObserver delivers its initial report even though nothing resized.
+  render({ messageCount: 30 });
+  runFrames(FAST_SCROLL_DURATION_MS);
+  assert.equal(container.scrollTop, 0);
+  fireResize();
+  hook.flush();
+  assert.equal(container.scrollTop, 0);
+  assert.deepEqual(container.calls, []);
+});
+
 test("a manual scroll cancels a running jump", (t) => {
   const { hook, container, render, runFrames, pendingFrames } = setup(t);
   render({ loading: false, messageCount: 20 });
