@@ -73,6 +73,15 @@ pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `
 - **THEN** 快照路由返回当前活跃叶子的最新进度，上下文路由按 `leafId` 返回该分支的最新进度，走过清空条目的分支返回 `null`
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "snapshot and context routes read the active branch's newest progress" app/api/sessions/progress-route.test.mjs`
 
+### Requirement: 进度收尾
+
+普通会话的进度扩展 SHALL 在 `agent_before_settle` 的 outcome 为 `completed` 时收尾当前进度：当前主任务未完成且没有 `pending` 子任务时，SHALL 把所有 `in_progress` 子任务与当前主任务标为 `completed` 并追加一条进度自定义条目（保留标题、计划顺序、历史与版本，更新 `updatedAt`）；当前主任务已标 `completed` 但仍有未完成子任务时，SHALL 把这些子任务标为 `completed` 并追加条目；存在 `pending` 子任务、计划已全部完成、没有进度、outcome 为 `aborted`/`error` 或 `reminders: false`（侧聊）时 SHALL 不追加条目。追加条目 SHALL 经 `entry_appended` 让页面收到 `progress_update`，`get_state` 与持久化条目读到收尾后的状态。
+
+#### Scenario: SCN-PROGRESS-032 a completed run closes open subtasks and leaves pending plans open
+- **WHEN** agent 用 `update_progress` 写入包含已完成和进行中子任务的计划后正常结束一轮；或计划仍有 `pending` 子任务时结束；或 run 被中止/出错；或以 `reminders: false` 运行
+- **THEN** 正常结束且无 `pending` 子任务时追加一条收尾条目：进行中子任务与主任务变为 `completed`，保留标题、顺序与历史，页面收到 `progress_update` 且 `get_state` 与持久化条目为完成态；有 `pending` 子任务、中止、出错或 `reminders: false` 时不追加收尾条目，计划保持原样
+- **VERIFY** `node --experimental-strip-types --test --test-name-pattern "a completed run|agent settlement completes|settlement completion stays off" lib/progress-extension.integration.test.mjs lib/progress-extension.test.mjs`
+
 ### Requirement: 任务模型
 
 进度数据模型（version 2）SHALL 由当前主任务（标题与 `completed` / `in_progress` / `pending` 状态）、当前主任务的子任务表与历史列表组成；历史每项 SHALL 只保留已完成主任务的标题、完成状态与子任务完成计数（不保留子任务），最多 100 条。主任务被标记完成或全部子任务完成后再发送不同标题的新主任务 SHALL 把旧主任务归档到历史；上一个主任务未完成时改标题 SHALL 视为编辑当前主任务而不产生历史行；标题相同 SHALL 不归档。子任务校验并归一化为 `completed` / `in_progress` / `pending`，SHALL 支持多个子任务同时处于 `in_progress`，计数 SHALL 只统计当前主任务的子任务并保留提交时的计划顺序，工具卡预览 SHALL 显示当前主任务标题，工具结果文本 SHALL 带上主任务状态并列出全部进行中子任务；分支读取 SHALL 跳过损坏条目并让清空条目遮蔽更早计划；version 1 的扁平任务表（可选 summary）SHALL 迁移为单个当前主任务（标题取 summary，否则进行中或首个子任务标题）。

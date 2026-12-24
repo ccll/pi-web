@@ -22,10 +22,12 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   `summary` becomes one current main task whose title is `summary`, else the in-progress or first
   subtask title), `readSessionProgress` (active branch walk from a leaf or last entry),
   `progressCounts` (current subtasks only), `progressIsComplete` (main task marked completed or
-  all its subtasks completed), `progressInProgressTasks`, `progressPreviewText` (count and the
-  current main task title), `progressResultText`, `progressTaskListText` (main task line plus
-  numbered subtasks) and the reminder/resync text helpers. Subtasks keep the submitted plan
-  order.
+  all its subtasks completed), `completeProgressOnSettle` (settle-time completion: closes
+  `in_progress` subtasks and the main task when no subtask is `pending`, or closes stale subtasks
+  under a main task already marked completed), `progressInProgressTasks`, `progressPreviewText`
+  (count and the current main task title), `progressResultText`, `progressTaskListText` (main task
+  line plus numbered subtasks) and the reminder/resync text helpers. Subtasks keep the submitted
+  plan order.
 - `lib/progress-extension.ts`: hidden inline extension `pi-web-progress` registering
   `update_progress` with TypeBox schema (`mainTask?: { title, status }`, `tasks: [...]`), prompt
   guidelines and `execute` that validates, reads the previous active-branch state through
@@ -40,7 +42,12 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   subtask `in_progress`, revising partial plans, and immediate completion without batching;
   several subtasks may be `in_progress` at once for parallel work.
   With `reminders` on (default; off for side chats) the same factory installs runtime hooks:
-  `tool_result` counts top-level non-`update_progress` calls and after 8 appends a
+  `agent_before_settle` with outcome `completed` reads the active branch's progress and, through
+  boundary entries, appends a completed progress entry when a plan is open without `pending`
+  subtasks (or when a completed main task still carries open subtasks), so the page receives
+  `progress_update` as the run settles; aborted/error settlements, pending plans and
+  `reminders: false` (side chats) leave the plan untouched. `tool_result` counts top-level
+  non-`update_progress` calls and after 8 appends a
   `<progress-reminder>` block to that result's content (preserving `structuredContent`): a nudge to
   create the list (with a main task title and status) when the branch has none, or the current
   main task line plus complete subtask list when a plan has open subtasks. Successful
@@ -210,6 +217,15 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   the next compaction), while the post-compaction resync is a transient user message injected by
   `context` for one request only; `readSessionProgress` reads `ctx.sessionManager.getBranch()` so
   compacted progress entries stay reachable (custom entries are state, not LLM context).
+- Settle completion closes the gap when the model finishes its work without the final
+  `update_progress` call: `agent_before_settle` outcome `completed` appends a completed entry when
+  no subtask is `pending` (or the main task was already marked completed with open subtasks), so
+  the idle session shows the panel complete instead of spinning on the last `in_progress` task.
+  Plans with a `pending` subtask stay open because the run stopped before the plan was finished;
+  aborted or errored runs do not rewrite the plan. The boundary entry is persisted in the session
+  file and reaches the page through `entry_appended` and `progress_update`, so reloads and branch
+  reads agree with the live panel. Side chats load the extension with `reminders: false` and never
+  run this completion.
 
 ## Checks
 
@@ -221,7 +237,9 @@ scope, so it lives on the fork's `main` line like the context and git history pa
 test; integration:
 `lib/progress-extension.integration.test.mjs` and `app/api/sessions/progress-route.test.mjs`.
 The activation/reminder scenarios are SCN-PROGRESS-018–022 (guidance wording, no-plan nudge at 8
-calls, stale-plan echo and reset, compaction resync and failed compaction, reminders disabled).
+calls, stale-plan echo and reset, compaction resync and failed compaction, reminders disabled), and
+settle completion is SCN-PROGRESS-032 (completed run closes an open plan, pending plans stay open,
+aborted/error and side-chat reminders-off skip it).
 `lib/rpc-manager-side-codemode.integration.test.mjs` pins the new tool in a Code mode parent's
 declared tool list. The hierarchy/history scenarios are SCN-PROGRESS-025–031 (header always the
 main task title, nested subtasks and history rows, rollover keeping counts only, history folded

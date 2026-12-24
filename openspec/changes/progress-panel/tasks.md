@@ -165,3 +165,9 @@
 
 - [x] 27.1 `app/progress-panel.css`：移除 `.progress-panel::after`（含最小化隐藏与悬停/聚焦透明度规则）；`.progress-panel` 恢复 `overflow: hidden` 并移除仅为提示线添加的 `position: relative`；`.progress-panel-header` 移除 `border-radius: 11px 11px 0 0`；第 23–26 节的提示线实现与说明全部回退
 - [x] 27.2 测试与说明：`components/ProgressPanel.test.mjs` 恢复 `overflow: hidden`、移除提示线断言并确认无 `.progress-panel::after` 规则；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步移除提示线说明；门禁与真实页面验证后部署 4082/4080
+
+## 28. agent settle 自动收尾未完成计划
+
+- [x] 28.1 `lib/progress.ts`：新增 `completeProgressOnSettle`，主任务未完成且没有 `pending` 子任务时把 `in_progress` 子任务与主任务标为 `completed`，主任务已 `completed` 但仍有未完成子任务时补齐为 `completed`，保留标题、计划顺序、历史并更新 `updatedAt`
+- [x] 28.2 `lib/progress-extension.ts`：`agent_before_settle` 在 outcome 为 `completed` 时返回 boundary custom entry 追加收尾进度条目，经 `entry_appended` 推送 `progress_update`；有 `pending` 子任务、无进度、中止/出错或 `reminders: false` 时不追加
+- [x] 28.3 测试与说明：`lib/progress.test.mjs`、`lib/progress-extension.test.mjs`、`lib/progress-extension.integration.test.mjs` 新增收尾与跳过用例并更新受影响的集成断言；`spec.md` 新增 SCN-PROGRESS-032；`design.md`、`proposal.md`、`docs/agents/progress-panel.md` 同步；`fork/verify-scenarios.sh progress-panel`、`ledger.py --change progress-panel --check`、`tsc --noEmit`、`npm run lint` 全绿

@@ -344,6 +344,35 @@ export function progressIsComplete(state: Pick<ProgressState, "mainTask" | "task
   return state.tasks.length > 0 && state.tasks.every((task) => task.status === "completed");
 }
 
+/**
+ * The state to persist when a run settles after finishing: an open main task
+ * whose remaining subtasks are in progress closes them and the main task; a
+ * main task already marked completed closes any stale open subtasks. A pending
+ * subtask means the run stopped before the plan was done, so the plan stays
+ * open (null), as does an already complete plan.
+ */
+export function completeProgressOnSettle(
+  state: ProgressState,
+  updatedAt = new Date().toISOString(),
+): ProgressState | null {
+  const allTasksCompleted = state.tasks.every((task) => task.status === "completed");
+  if (progressIsComplete(state)) {
+    if (allTasksCompleted) return null;
+    return {
+      ...state,
+      tasks: state.tasks.map((task) => task.status === "completed" ? task : { ...task, status: "completed" }),
+      updatedAt,
+    };
+  }
+  if (state.tasks.some((task) => task.status === "pending")) return null;
+  return {
+    ...state,
+    mainTask: { ...state.mainTask, status: "completed" },
+    tasks: state.tasks.map((task) => task.status === "in_progress" ? { ...task, status: "completed" } : task),
+    updatedAt,
+  };
+}
+
 /** Tasks being worked on now, in plan order; parallel work may mark several. */
 export function progressInProgressTasks(state: Pick<ProgressState, "tasks">): ProgressTask[] {
   return state.tasks.filter((task) => task.status === "in_progress");

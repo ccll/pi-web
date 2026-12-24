@@ -81,6 +81,8 @@ cache。side chat 的 tool policy 仍会拦下对 `update_progress` 的调用，
 - 侧聊复用父会话工具表只为 prompt cache，调用也会被策略拦下，所以 `createProgressExtension({
   reminders: !isSideChat })` 对侧聊关闭全部提醒与压缩注入，工具本身照旧注册。
 
+- settle 收尾：模型偶尔会在完成最后一项工作后忘记再调用一次 `update_progress`，导致会话已空闲而面板仍显示最后一条任务 `in_progress` 并旋转。扩展监听 `agent_before_settle`，在 outcome 为 `completed` 时读取活跃分支进度并通过 boundary entries 追加一条收尾条目：主任务未完成且没有 `pending` 子任务时把全部 `in_progress` 子任务与主任务标为 `completed`（保留计划顺序、标题、历史与 `updatedAt` 更新时间）；主任务已标 `completed` 却仍有未完成子任务时把它们补齐为 `completed`；有 `pending` 子任务表示这一轮尚未完成计划，中止/出错（outcome 不是 `completed`）表示结果不可信，均不修改。boundary 追加经 `_commitBoundaryDrafts` 触发 `entry_appended`，wrapper 立即向页面推送 `progress_update`，`get_state` 与快照也读到收尾后的完成态；侧聊 `reminders: false` 不注册该行为。
+
 阈值为 8 次工具调用：普通 3–8 步任务通常会在 8 次调用内由模型主动建表，提醒只在模型漏掉
 时补位；对真正琐碎但调用很多的收尾工作，提醒文案允许忽略。
 

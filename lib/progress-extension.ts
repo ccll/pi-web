@@ -7,6 +7,7 @@ import {
   PROGRESS_MAX_TITLE_LENGTH,
   PROGRESS_TASK_STATUSES,
   PROGRESS_TOOL_NAME,
+  completeProgressOnSettle,
   createClearedProgressState,
   nextProgressState,
   progressCompactionResyncText,
@@ -123,6 +124,17 @@ export function createProgressExtension(options: ProgressExtensionOptions = {}):
 
       pi.on("agent_start", () => {
         toolCallsSinceProgress = 0;
+      });
+
+      pi.on("agent_before_settle", (event, ctx) => {
+        if (event.outcome !== "completed") return;
+        const state = readSessionProgress(ctx.sessionManager.getBranch());
+        if (!state) return;
+        const completed = completeProgressOnSettle(state);
+        if (!completed) return;
+        return {
+          entries: [{ type: "custom" as const, customType: PROGRESS_ENTRY_TYPE, data: completed }],
+        };
       });
 
       pi.on("session_compact", () => {
