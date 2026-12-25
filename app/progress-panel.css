@@ -524,22 +524,23 @@
   }
 }
 
+/* The hollow status circle is a 12px SVG ring so its dashes stay crisp and
+   evenly spaced at every device pixel ratio; a dashed CSS border collapses
+   into coarse corner segments on small mobile circles. The r=6.6667 ring with
+   a 2-unit stroke keeps the same 11.5px outer diameter and y=7px centre as the
+   completed check and the spinner, and fills the 12px icon column. */
 .progress-task-dot {
   flex: 0 0 auto;
-  width: 11.5px;
-  height: 11.5px;
-  margin-top: 1.25px;
-  margin-left: 0.25px;
-  border: 1.5px dashed color-mix(in srgb, var(--text-dim) 65%, transparent);
-  border-radius: 50%;
+  width: 12px;
+  height: 12px;
+  margin-top: 1px;
+  color: color-mix(in srgb, var(--text-dim) 65%, transparent);
 }
 
-/* The main row's hollow circle is solid while pending subtasks stay dashed,
-   and it fills the same 12px icon column the other status icons use so the
-   main title and the 18px-indented subtask icons keep their alignment. */
-.progress-main-row .progress-task-dot {
-  margin-right: 0.25px;
-  border-style: solid;
+.progress-task-dot-ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
 }
 
 /* The expanded view of an update_progress tool call: the same plan-ordered

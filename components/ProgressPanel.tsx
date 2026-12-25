@@ -75,7 +75,13 @@ export function nextProgressPanelModeState(
   }
 }
 
-function ProgressStatusIcon({ status }: { status: ProgressTaskStatus }) {
+function ProgressStatusIcon({
+  status,
+  pendingRing = "dashed",
+}: {
+  status: ProgressTaskStatus;
+  pendingRing?: "solid" | "dashed";
+}) {
   if (status === "completed") {
     return (
       <svg className="progress-task-icon is-completed" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
@@ -103,7 +109,23 @@ function ProgressStatusIcon({ status }: { status: ProgressTaskStatus }) {
       </svg>
     );
   }
-  return <span className="progress-task-dot" aria-hidden="true" />;
+  return (
+    <svg
+      className={`progress-task-dot is-${pendingRing}`}
+      width="12"
+      height="12"
+      viewBox="0 0 16 16"
+      aria-hidden="true"
+    >
+      <circle
+        className="progress-task-dot-ring"
+        cx="8"
+        cy="8"
+        r="6.6667"
+        strokeDasharray={pendingRing === "dashed" ? "2.2 3.036" : undefined}
+      />
+    </svg>
+  );
 }
 
 function ProgressRowLink({ anchor, onOpenAnchor, children }: {
@@ -159,7 +181,7 @@ function ProgressHistoryRows({ history, anchors, onOpenAnchor }: {
 /**
  * The hierarchical task rows shared by the floating panel and an
  * `update_progress` tool card: archived main tasks first in history order
- * (green check rows), then the current main task row (solid hollow circle while
+ * (green check rows), then the current main task row (solid hollow SVG ring while
  * open, green check once complete) with its plan-ordered subtasks indented beneath it.
  */
 export function ProgressTaskList({
@@ -179,7 +201,7 @@ export function ProgressTaskList({
   const mainAnchor = progress.anchors?.mainTask;
   const mainContent = (
     <>
-      <ProgressStatusIcon status={mainComplete ? "completed" : "pending"} />
+      <ProgressStatusIcon status={mainComplete ? "completed" : "pending"} pendingRing="solid" />
       <span className="progress-main-title">{progress.mainTask.title}</span>
     </>
   );

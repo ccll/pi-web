@@ -211,3 +211,9 @@
 
 - [x] 35.1 `app/progress-panel.css`：`.progress-task-dot` 保持待办子任务的 1.5px 虚线空心圆；`.progress-main-row .progress-task-dot` 覆盖 `border-style: solid`，使未完成主任务显示实线空心圆
 - [x] 35.2 测试与场景：`components/ProgressPanel.test.mjs` 断言待办圆点为虚线、主任务行圆点为实线且无展开箭头；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与真实页面验证后部署 4082/4080
+
+## 36. 待办虚线圆改为 SVG 均匀 8 段虚线环
+
+- [x] 36.1 `components/ProgressPanel.tsx`：`ProgressStatusIcon` 的待办/主任务空心圆改为 12px SVG 环（`r=6.6667`、`stroke-width=2`），待办子任务默认带 8 段 `stroke-dasharray="2.2 3.036"`，主任务行 `pendingRing="solid"` 不带 dasharray；移除 CSS 虚线边框
+- [x] 36.2 `app/progress-panel.css`：移除 `.progress-task-dot` 边框与 `.progress-main-row .progress-task-dot` 覆盖；新增 `.progress-task-dot` 12px SVG 环尺寸/颜色与 `.progress-task-dot-ring` 描边样式，外径 11.5px、中心 y=7px 不变
+- [x] 36.3 测试与场景：`components/ProgressPanel.test.mjs` 断言待办 SVG 环带 `stroke-dasharray="2.2 3.036"`、主任务行 SVG 环实线无 dasharray、外径 11.5px 与中心 y=7px 不变；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与真实页面验证后部署 4082/4080/sim/gpu
