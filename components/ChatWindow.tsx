@@ -1915,9 +1915,8 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
         <div
           style={{
             position: "absolute",
-            top: "80%",
+            bottom: 0,
             right: isMobile ? 4 : `calc(${CHAT_MINIMAP_WIDTH}px + var(--chat-scrollbar, 0px) + ${CHAT_COLUMN_PADDING}px)`,
-            transform: "translateY(-50%)",
             display: "flex",
             flexDirection: "column",
             alignItems: "center",

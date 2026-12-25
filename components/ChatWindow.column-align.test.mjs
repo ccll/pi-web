@@ -39,7 +39,8 @@ test("the composer's column centres in the transcript's box, its scrollbar gutte
   assert.match(chatInput, /padding: compact \? 0 : "0 16px 8px",/);
 
   // The transcript navigation rail overlays the transcript row's right edge, on
-  // the same box: its minimap room, the scrollbar gutter and the column padding.
+  // the same box: its minimap room, the scrollbar gutter and the column padding,
+  // its bottom flush with the transcript scroll box's bottom.
   // A phone has no minimap and hugs its own right edge so it clears bubble text.
   const rowStart = chatWindow.indexOf('<div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">');
   const spacerStart = chatWindow.indexOf('{isMobile ? null : <div aria-hidden="true" style={{ width: CHAT_MINIMAP_WIDTH, flexShrink: 0 }} />}');
@@ -48,7 +49,7 @@ test("the composer's column centres in the transcript's box, its scrollbar gutte
   assert.ok(rowStart >= 0 && spacerStart > rowStart && navStart > spacerStart && composerStart > navStart, "the navigation rail lives in the transcript row, after the minimap spacer");
   assert.match(
     chatWindow.slice(spacerStart, composerStart),
-    /position: "absolute",\s*top: "80%",\s*right: isMobile \? 4 : `calc\(\$\{CHAT_MINIMAP_WIDTH\}px \+ var\(--chat-scrollbar, 0px\) \+ \$\{CHAT_COLUMN_PADDING\}px\)`,\s*transform: "translateY\(-50%\)",\s*display: "flex",\s*flexDirection: "column",\s*alignItems: "center",\s*pointerEvents: "none",\s*zIndex: 20,/,
+    /position: "absolute",\s*bottom: 0,\s*right: isMobile \? 4 : `calc\(\$\{CHAT_MINIMAP_WIDTH\}px \+ var\(--chat-scrollbar, 0px\) \+ \$\{CHAT_COLUMN_PADDING\}px\)`,\s*display: "flex",\s*flexDirection: "column",\s*alignItems: "center",\s*pointerEvents: "none",\s*zIndex: 20,/
   );
 });
 
