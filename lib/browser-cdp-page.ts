@@ -56,8 +56,9 @@ interface ScreenshotSpec {
   imageHeight: number;
 }
 
-const SCREENCAST_QUALITY = 70;
-const SCREENCAST_MAX_SIDE = 1600;
+const SCREENCAST_QUALITY = 80;
+const SCREENCAST_MAX_SIDE = 4096;
+const SCREENCAST_RESIZE_DEBOUNCE_MS = 150;
 const MAX_LOAD_WAIT_MS = 15_000;
 const STATE_THROTTLE_MS = 40;
 
@@ -177,6 +178,9 @@ export class CdpPage {
   private readonly loadWaiters = new Set<LoadWaiter>();
   private readonly viewers = new Set<CdpViewer>();
   private screencastActive = false;
+  private screencastSize: CdpViewportSize | null = null;
+  private screencastTimer: ReturnType<typeof setTimeout> | null = null;
+  private screencastQueue: Promise<void> = Promise.resolve();
   private lastFrame: Extract<CdpStreamMessage, { type: "frame" }> | null = null;
   private stateTimer: ReturnType<typeof setTimeout> | null = null;
   private inputChain: Promise<void> = Promise.resolve();
@@ -520,6 +524,7 @@ export class CdpPage {
 
   private scheduleBroadcast(): void {
     if (this.closed || this.viewers.size === 0) return;
+    this.scheduleScreencastResize();
     if (this.stateTimer !== null) return;
     this.stateTimer = setTimeout(() => {
       this.stateTimer = null;
@@ -561,36 +566,84 @@ export class CdpPage {
       if (this.mode === "gui") {
         void this.conn.send("Target.activateTarget", { targetId: this.targetId }).catch(() => {});
       }
-      this.startScreencast();
+      this.syncScreencast();
       void this.captureInitialFrame();
     }
     return () => {
       this.viewers.delete(viewer);
-      if (this.viewers.size === 0) this.stopScreencast();
+      if (this.viewers.size === 0) {
+        if (this.screencastTimer !== null) {
+          clearTimeout(this.screencastTimer);
+          this.screencastTimer = null;
+        }
+        this.syncScreencast();
+      }
     };
   }
 
-  private startScreencast(): void {
-    if (this.screencastActive || this.closed || !this.initialized) return;
-    this.screencastActive = true;
+  /**
+   * The screencast frame cap is fixed per Page.startScreencast call, and Chrome
+   * only scales frames down to it. A panel resized or maximized after the
+   * stream started would otherwise keep receiving frames capped at the old
+   * width and be stretched blurry on the canvas, so restart the screencast
+   * whenever the viewport size changes.
+   */
+  private desiredScreencastSize(): CdpViewportSize {
     const viewport = this.viewport();
-    void this.conn.send("Page.startScreencast", {
-      format: "jpeg",
-      quality: SCREENCAST_QUALITY,
-      maxWidth: Math.min(SCREENCAST_MAX_SIDE, Math.max(640, viewport.width)),
-      maxHeight: Math.min(SCREENCAST_MAX_SIDE, Math.max(480, viewport.height)),
-      everyNthFrame: 1,
-    }, this.sessionId).catch(() => {
-      this.screencastActive = false;
-    });
+    return {
+      width: Math.max(1, Math.min(SCREENCAST_MAX_SIDE, Math.round(viewport.width))),
+      height: Math.max(1, Math.min(SCREENCAST_MAX_SIDE, Math.round(viewport.height))),
+    };
   }
 
-  private stopScreencast(): void {
-    if (!this.screencastActive) return;
-    this.screencastActive = false;
-    if (!this.closed) {
-      void this.conn.send("Page.stopScreencast", {}, this.sessionId).catch(() => {});
-    }
+  private scheduleScreencastResize(): void {
+    if (this.closed || !this.screencastActive) return;
+    const desired = this.desiredScreencastSize();
+    if (this.screencastSize !== null && this.screencastSize.width === desired.width && this.screencastSize.height === desired.height) return;
+    if (this.screencastTimer !== null) clearTimeout(this.screencastTimer);
+    this.screencastTimer = setTimeout(() => {
+      this.screencastTimer = null;
+      this.syncScreencast();
+    }, SCREENCAST_RESIZE_DEBOUNCE_MS);
+  }
+
+  /** Reconcile the CDP screencast with the current viewers and viewport size. */
+  private syncScreencast(): void {
+    if (this.closed) return;
+    const run = async (): Promise<void> => {
+      if (this.closed) return;
+      const wanted = this.viewers.size > 0 && this.initialized;
+      if (!wanted) {
+        if (!this.screencastActive) return;
+        this.screencastActive = false;
+        this.screencastSize = null;
+        await this.conn.send("Page.stopScreencast", {}, this.sessionId).catch(() => {});
+        return;
+      }
+      const desired = this.desiredScreencastSize();
+      if (this.screencastActive && this.screencastSize !== null && this.screencastSize.width === desired.width && this.screencastSize.height === desired.height) return;
+      if (this.screencastActive) {
+        this.screencastActive = false;
+        this.screencastSize = null;
+        await this.conn.send("Page.stopScreencast", {}, this.sessionId).catch(() => {});
+        if (this.closed) return;
+      }
+      this.screencastActive = true;
+      this.screencastSize = desired;
+      try {
+        await this.conn.send("Page.startScreencast", {
+          format: "jpeg",
+          quality: SCREENCAST_QUALITY,
+          maxWidth: desired.width,
+          maxHeight: desired.height,
+          everyNthFrame: 1,
+        }, this.sessionId);
+      } catch {
+        this.screencastActive = false;
+        this.screencastSize = null;
+      }
+    };
+    this.screencastQueue = this.screencastQueue.then(run, run).catch(() => {});
   }
 
   private async captureInitialFrame(): Promise<void> {
@@ -949,6 +1002,12 @@ export class CdpPage {
       clearTimeout(this.viewportRefreshTimer);
       this.viewportRefreshTimer = null;
     }
+    if (this.screencastTimer !== null) {
+      clearTimeout(this.screencastTimer);
+      this.screencastTimer = null;
+    }
+    this.screencastActive = false;
+    this.screencastSize = null;
     this.unsubscribeConnection();
     for (const waiter of [...this.loadWaiters]) waiter.reject(new Error(reason));
     this.loadWaiters.clear();

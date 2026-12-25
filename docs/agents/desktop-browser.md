@@ -99,9 +99,15 @@ carrier is resolved once per page load (`resolveBrowserCarrier`):
   viewport/layout/facts/pageInfo/pageAction/input) and executes it. Stream:
   `app/api/browser/cdp/stream/route.ts` (GET `?tabId=`) returns NDJSON
   `frame` (JPEG base64 + metadata), `state` (facts/viewport/error), `popup` and
-  `error` messages; a viewer starts `Page.startScreencast` (quality 70, max
-  1600 px) plus one initial screenshot frame, and the last viewer leaving stops
-  it. Both routes sit behind `isApiRequestAllowed`.
+  `error` messages; a viewer starts `Page.startScreencast` (quality 80,
+  `maxWidth`/`maxHeight` from the viewport up to 4096 px) plus one initial
+  screenshot frame, and the last viewer leaving stops it. The screencast
+  restarts after a debounced viewport change while a viewer is attached:
+  Chrome fixes the frame cap per call and only scales frames down, so a panel
+  resized or maximized mid-stream otherwise stays capped at its old width and
+  the canvas stretches blurry frames. Chrome's screencast frames stay at
+  CSS-pixel resolution (the call ignores `deviceScaleFactor`), so a HiDPI
+  client still upscales them. Both routes sit behind `isApiRequestAllowed`.
 - **CDP client** — `lib/browser-cdp-controller.ts` is the tab's
   `BrowserTabHandle` on the client: it caches facts from stream `state` and
   command responses, forwards `loadUrl`/`reload`/`goBack`/`goForward`/
