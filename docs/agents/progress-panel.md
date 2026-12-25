@@ -147,7 +147,9 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   desktop and `min(340px, calc(var(--chat-scroll-height, 100dvh) / 2))` on phones. Its single
   `.progress-panel-body` scrolls (`min-height: 0; overflow-y: auto`) whenever the current subtasks
   plus history outgrow it, and scrolls to the bottom newest task area on every task-state change
-  and when reopening expanded.
+  and when reopening expanded. The panel body and the expanded tool card list set no
+  `scrollbar-width` / `scrollbar-color`, so Chromium keeps the global themed scrollbar thumb
+  (`::-webkit-scrollbar`) instead of switching to a brighter native one.
   Desktop puts the panel in `.progress-panel-rail`, a right rail inside the transcript's scroll
   layer beside `.progress-panel-messages`: the rail is spaced by the wrapper's 16px padding, the
   rail's 20px left padding (a 20px gap from the message column) and the panel's sticky

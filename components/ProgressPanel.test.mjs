@@ -450,7 +450,13 @@ test("the panel body scrolls when the plan outgrows its height", () => {
   assert.equal(html.match(/class="progress-panel-body"/g)?.length, 1);
   // The single body between header and panel bottom scrolls inside the capped panel.
   assert.match(css, /\.progress-panel \{[^}]*max-height: min\(420px, calc\(var\(--chat-scroll-height, 100dvh\) \/ 2\)\);[^}]*overflow: hidden;/);
-  assert.match(css, /\.progress-panel-body \{\s*flex: 1 1 auto;\s*min-height: 0;\s*overflow-y: auto;\s*overscroll-behavior: contain;\s*scrollbar-width: thin;/);
+  assert.match(css, /\.progress-panel-body \{\s*flex: 1 1 auto;\s*min-height: 0;\s*overflow-y: auto;\s*overscroll-behavior: contain;/);
+  // Standard scrollbar properties override the global themed webkit thumb in
+  // Chromium, so both progress scrollers keep the shared scrollbar look.
+  const bodyRule = css.match(/\.progress-panel-body \{[^}]*\}/)?.[0] ?? "";
+  assert.doesNotMatch(bodyRule, /scrollbar-width|scrollbar-color/);
+  const cardListRule = css.match(/\.progress-card-list \{[^}]*\}/)?.[0] ?? "";
+  assert.doesNotMatch(cardListRule, /scrollbar-width|scrollbar-color/);
   assert.match(css, /@media \(max-width: 640px\) \{\s*\.progress-panel \{\s*width: min\(280px, 75vw\);\s*max-height: min\(340px, calc\(var\(--chat-scroll-height, 100dvh\) \/ 2\)\);/);
   // A task-state change (or reopening the expanded body) scrolls the body to
   // the newest task area at the bottom.
