@@ -102,8 +102,8 @@ test("renders the expanded panel in plan order with every task status", () => {
   assert.match(html, /<button[^>]*class="progress-panel-minimize"[^>]*>[\s\S]*?class="progress-panel-ring is-active is-active-slice"/);
   assert.doesNotMatch(html, /progress-panel-chevron/);
   assert.doesNotMatch(html, /progress-panel-minimize-icon/);
-  // The current main task opens with an expanded chevron (no completion check) and holds its subtasks.
-  assert.match(html, /class="progress-main-task" data-progress-main-task="true" data-progress-main-status="in_progress" data-progress-main-expanded="true">\s*<div class="progress-main-row"><svg class="progress-main-chevron is-expanded"[^>]*data-progress-chevron="expanded">[\s\S]*?<\/svg><span class="progress-main-title">Ship the panel<\/span><\/div>\s*<ul class="progress-task-list">/);
+  // The current main task opens with the same dashed hollow circle as pending subtasks (no completion check) and holds its subtasks.
+  assert.match(html, /class="progress-main-task" data-progress-main-task="true" data-progress-main-status="in_progress" data-progress-main-expanded="true">\s*<div class="progress-main-row"><span class="progress-task-dot" aria-hidden="true"><\/span><span class="progress-main-title">Ship the panel<\/span><\/div>\s*<ul class="progress-task-list">/);
   assert.deepEqual(
     html.match(/data-progress-status="([^"]+)"/g),
     [
@@ -115,7 +115,7 @@ test("renders the expanded panel in plan order with every task status", () => {
     ],
   );
   assert.deepEqual(subtaskTitles(html), ["Read the chat", "Draw the panel", "Add the tool", "Verify it", "Write docs"]);
-  // Only the active subtask spins; the main task row carries the chevron instead.
+  // Only the active subtask spins; the main task row carries the dashed hollow circle instead.
   assert.equal(html.match(/class="progress-spinner"/g)?.length, 1);
   const subtaskSpinner = html.match(/<li class="progress-task" data-progress-status="in_progress">\s*<svg class="progress-spinner"[\s\S]*?<\/svg>/)?.[0] ?? "";
   assert.equal((subtaskSpinner.match(/<circle/g) ?? []).length, 8, "the spinner is an eight-dot ring");
@@ -128,14 +128,14 @@ test("renders the expanded panel in plan order with every task status", () => {
   // Archived main tasks come first in history order, each a green circular check and title (no arrow).
   assert.deepEqual(historyTitles(html), ["Earlier block"]);
   assert.match(html, /data-progress-history-status="completed"/);
-  assert.equal(html.match(/data-progress-chevron="collapsed"/g)?.length ?? 0, 0);
-  assert.equal(html.match(/data-progress-chevron="expanded"/g)?.length, 1);
+  assert.doesNotMatch(html, /progress-main-chevron|data-progress-chevron/);
+  assert.equal(html.match(/class="progress-task-dot"/g)?.length, 3);
   assert.ok(html.indexOf('class="progress-history-list"') < html.indexOf('class="progress-main-task"'));
   const historySection = html.slice(html.indexOf('class="progress-history-list"'), html.indexOf('class="progress-main-task"'));
   const historyIcon = historySection.match(/<svg class="progress-task-icon is-completed"[^>]*>[\s\S]*?<\/svg>/)?.[0] ?? "";
   assert.match(historyIcon, /class="progress-task-icon-fill"/);
   assert.match(historyIcon, /class="progress-task-icon-check"/);
-  assert.doesNotMatch(historySection, /progress-main-chevron|data-progress-status=|progress-spinner/);
+  assert.doesNotMatch(historySection, /progress-main-chevron|progress-task-dot|data-progress-status=|progress-spinner/);
 
   const parallel = renderView({
     ...PLAN,
@@ -205,6 +205,7 @@ test("the list nests the current main task's subtasks and keeps archived main ta
   const listStart = html.indexOf('class="progress-task-list"');
   assert.ok(historyStart >= 0 && mainStart > historyStart && listStart > mainStart);
   const mainBlock = html.slice(mainStart);
+  assert.match(mainBlock, /<div class="progress-main-row"><span class="progress-task-dot" aria-hidden="true"><\/span><span class="progress-main-title">Third block<\/span><\/div>/);
   assert.match(
     mainBlock,
     /class="progress-main-title">Third block<\/span><\/div>\s*<ul class="progress-task-list">\s*[\s\S]*?Step A[\s\S]*?Step B[\s\S]*?<\/ul><\/div>/,
@@ -218,11 +219,11 @@ test("the list nests the current main task's subtasks and keeps archived main ta
   // Archived main tasks are one green-check row each in history order (oldest first), with no subtask rows.
   assert.deepEqual(historyTitles(html), ["First block", "Second block"]);
   assert.equal(html.match(/data-progress-history-status="completed"/g)?.length, 2);
-  assert.equal(html.match(/data-progress-chevron="collapsed"/g)?.length ?? 0, 0);
+  assert.doesNotMatch(html, /progress-main-chevron|data-progress-chevron/);
   const history = html.slice(historyStart, mainStart);
   assert.equal((history.match(/class="progress-task-icon is-completed"/g) ?? []).length, 2);
   assert.equal((history.match(/class="progress-task-icon-fill"/g) ?? []).length, 2);
-  assert.doesNotMatch(history, /progress-main-chevron|data-progress-status=|Step [A-Z]|progress-spinner/);
+  assert.doesNotMatch(history, /progress-main-chevron|progress-task-dot|data-progress-status=|Step [A-Z]|progress-spinner/);
 
   // An update_progress tool call card shows only the current main task and its subtasks.
   const card = renderToStaticMarkup(
@@ -235,8 +236,8 @@ test("the list nests the current main task's subtasks and keeps archived main ta
       }),
     ),
   );
-  assert.match(card, /progress-main-title">Third block</);
-  assert.match(card, /data-progress-chevron="expanded"/);
+  assert.match(card, /<div class="progress-main-row"><span class="progress-task-dot" aria-hidden="true"><\/span><span class="progress-main-title">Third block</);
+  assert.doesNotMatch(card, /progress-main-chevron|data-progress-chevron/);
   assert.deepEqual(subtaskTitles(card), ["Step A", "Step B"]);
   assert.doesNotMatch(card, /progress-history-list|Second block|First block/);
 });
@@ -270,16 +271,16 @@ test("the main task timeline runs in history order with green history checks and
   const mainStart = html.indexOf('class="progress-main-task"');
   assert.ok(historyStart >= 0 && mainStart > historyStart);
 
-  // History rows carry the green circular check; only the current main row has the expanded chevron.
+  // History rows carry the green circular check; only the current main row has the dashed hollow circle.
   const history = html.slice(historyStart, mainStart);
-  assert.equal((history.match(/data-progress-chevron="collapsed"/g) ?? []).length, 0);
-  assert.equal((history.match(/class="progress-main-chevron"/g) ?? []).length, 0);
+  assert.equal((history.match(/progress-main-chevron|data-progress-chevron/g) ?? []).length, 0);
+  assert.equal((history.match(/class="progress-task-dot"/g) ?? []).length, 0);
   assert.equal((history.match(/class="progress-task-icon is-completed"/g) ?? []).length, 3);
   assert.equal((history.match(/class="progress-task-icon-fill"/g) ?? []).length, 3);
   assert.doesNotMatch(history, /is-expanded|progress-spinner|data-progress-status=/);
   const mainRow = html.match(/<div class="progress-main-row">[\s\S]*?<\/div>/)?.[0] ?? "";
-  assert.match(mainRow, /class="progress-main-chevron is-expanded"[^>]*data-progress-chevron="expanded"/);
-  assert.doesNotMatch(mainRow, /progress-task-icon|is-completed|progress-spinner/);
+  assert.match(mainRow, /<span class="progress-task-dot" aria-hidden="true"><\/span>/);
+  assert.doesNotMatch(mainRow, /progress-task-icon|is-completed|progress-spinner|progress-main-chevron/);
   // Only the active subtask spins; completed subtasks keep the green circular check (3 history + 1 subtask).
   assert.equal(html.match(/class="progress-spinner"/g)?.length, 1);
   assert.equal(html.match(/class="progress-task-icon is-completed"/g)?.length, 4);
@@ -289,14 +290,16 @@ test("the main task timeline runs in history order with green history checks and
 
   // Subtasks are indented under the main task with no vertical guide line; the
   // 18px indent lines the subtask icon's left edge up with the parent title text
-  // (5px row padding + 12px chevron + 6px gap on the main row).
+  // (5px row padding + 12px status icon box + 6px gap on the main row).
   const indentRule = css.match(/\.progress-main-task > \.progress-task-list \{[^}]*\}/)?.[0] ?? "";
   assert.match(indentRule, /margin-left: 18px;/);
   assert.match(indentRule, /padding-left: 0;/);
   assert.doesNotMatch(indentRule, /border-left/);
   const mainRowRule = css.match(/\.progress-main-row \{[^}]*\}/)?.[0] ?? "";
   assert.match(mainRowRule, /gap: 6px;[\s\S]*padding: 2px 5px;/);
-  assert.match(mainRow, /class="progress-main-chevron is-expanded"[^>]*width="12"/);
+  assert.match(mainRow, /<span class="progress-task-dot" aria-hidden="true"><\/span>/);
+  const mainDotRule = css.match(/\.progress-main-row \.progress-task-dot \{[^}]*\}/)?.[0] ?? "";
+  assert.match(mainDotRule, /margin-right: 0\.25px;/);
   assert.match(css, /\.progress-task-icon \{[^}]*color: var\(--success\);/);
   assert.match(css, /\.progress-task-icon-fill \{[^}]*fill: color-mix\(in srgb, var\(--success\) 16%, transparent\);/);
   assert.doesNotMatch(css, /\.progress-main-task > \.progress-task-list \{[^}]*border-left/);
@@ -320,6 +323,10 @@ test("the main task timeline runs in history order with green history checks and
   assert.match(taskIconRule, /margin-top: 1px;/);
   const dotRule = css.match(/\.progress-task-dot \{[^}]*\}/)?.[0] ?? "";
   assert.match(dotRule, /width: 11\.5px;[\s\S]*height: 11\.5px;[\s\S]*margin-top: 1\.25px;[\s\S]*margin-left: 0\.25px;/);
+  assert.match(dotRule, /border: 1\.5px dashed color-mix\(in srgb, var\(--text-dim\) 65%, transparent\);/);
+  assert.doesNotMatch(dotRule, /border: 1\.5px solid/);
+  assert.doesNotMatch(css, /\.progress-main-chevron/);
+  assert.doesNotMatch(panelSource, /ProgressMainChevron/);
   assert.ok(Math.abs(11.5 - completedOuterDiameter) < 0.2, `dot ${11.5} vs check ${completedOuterDiameter}`);
   // Centres: icon svg (1 + 12/2), spinner svg (1 + 12/2), dot (1.25 + 11.5/2) all equal 7.
   assert.equal(1 + 12 / 2, 1.25 + 11.5 / 2);
@@ -378,7 +385,7 @@ test("completed and running task rows link to their interval start anchors", () 
     .map((match) => match[1]);
   assert.deepEqual(linked, ["e-hist", "e-main", "e-read", "e-draw", "e-docs"]);
   assert.match(html, /<button type="button" class="progress-row-link" data-progress-anchor="e-hist"><svg class="progress-task-icon is-completed"/);
-  assert.match(html, /<button type="button" class="progress-row-link" data-progress-anchor="e-main"><svg class="progress-main-chevron is-expanded"/);
+  assert.match(html, /<button type="button" class="progress-row-link" data-progress-anchor="e-main"><span class="progress-task-dot" aria-hidden="true"><\/span>/);
   assert.match(html, /<span class="progress-main-title">Ship the panel<\/span><\/button>/);
   assert.match(html, /<button type="button" class="progress-row-link" data-progress-anchor="e-read"><svg class="progress-task-icon is-completed"[\s\S]*?<\/svg><span class="progress-task-title">Read<\/span><\/button>/);
   assert.match(html, /<button type="button" class="progress-row-link" data-progress-anchor="e-draw"><svg class="progress-spinner"[\s\S]*?<\/svg><span class="progress-task-title">Draw<\/span><\/button>/);
@@ -400,7 +407,7 @@ test("completed and running task rows link to their interval start anchors", () 
   const plain = renderView(anchored);
   assert.doesNotMatch(plain, /progress-row-link|data-progress-anchor/);
   assert.match(plain, /<li class="progress-history-item" data-progress-history-status="completed"><svg class="progress-task-icon is-completed"/);
-  assert.match(plain, /<div class="progress-main-row"><svg class="progress-main-chevron is-expanded"/);
+  assert.match(plain, /<div class="progress-main-row"><span class="progress-task-dot" aria-hidden="true"><\/span>/);
   const card = renderToStaticMarkup(
     React.createElement(
       I18nProvider,
@@ -500,14 +507,14 @@ test("an all-completed plan shows the complete state and all-done label", () => 
   assert.match(html, /progress-panel-count">All done</);
   const mainDoneRule = css.match(/\.progress-main-task\[data-progress-main-complete="true"\] \.progress-main-title \{[^}]*\}/)?.[0] ?? "";
   assert.match(mainDoneRule, /color: color-mix\(in srgb, var\(--text-dim\) 80%, transparent\);/);
-  // The completed main task swaps its chevron for the green circular check while
+  // The completed main task swaps its hollow circle for the green circular check while
   // its subtasks stay rendered beneath it.
   const doneMainRow = html.match(/<div class="progress-main-row">[\s\S]*?<\/div>/)?.[0] ?? "";
   const doneMainIcon = doneMainRow.match(/<svg class="progress-task-icon is-completed"[^>]*>[\s\S]*?<\/svg>/)?.[0] ?? "";
   assert.match(doneMainIcon, /class="progress-task-icon-fill"/);
   assert.match(doneMainIcon, /class="progress-task-icon-check"/);
-  assert.doesNotMatch(doneMainRow, /progress-main-chevron|data-progress-chevron/);
-  assert.doesNotMatch(html, /progress-main-chevron|data-progress-chevron/);
+  assert.doesNotMatch(doneMainRow, /progress-task-dot|progress-main-chevron|data-progress-chevron/);
+  assert.doesNotMatch(html, /progress-task-dot|progress-main-chevron|data-progress-chevron/);
   assert.deepEqual(subtaskTitles(html), ["One", "Two"]);
   assert.match(html, /class="progress-task-icon is-completed"/);
   // All subtasks completed also swaps the icon and fades the title even before mainTask.status catches up.
@@ -523,7 +530,7 @@ test("an all-completed plan shows the complete state and all-done label", () => 
   assert.match(subtasksDone, /data-progress-main-complete="true"/);
   const subtasksDoneMainRow = subtasksDone.match(/<div class="progress-main-row">[\s\S]*?<\/div>/)?.[0] ?? "";
   assert.match(subtasksDoneMainRow, /class="progress-task-icon is-completed"/);
-  assert.doesNotMatch(subtasksDoneMainRow, /progress-main-chevron/);
+  assert.doesNotMatch(subtasksDoneMainRow, /progress-task-dot|progress-main-chevron/);
   assert.deepEqual(subtaskTitles(subtasksDone), ["One", "Two"]);
   assert.doesNotMatch(html, /progress-panel-subtitle/);
   assert.match(html, /width:100%/);
@@ -759,7 +766,9 @@ test("a completed main task with unfinished subtasks keeps the plan incomplete",
   assert.match(html, /class="progress-panel-ring is-active is-active-slice"/);
   assert.match(html, /class="progress-spinner"/);
   assert.match(html, /data-progress-status="pending"/);
-  assert.match(html, /progress-main-chevron/);
+  const mainRow = html.match(/<div class="progress-main-row">[\s\S]*?<\/div>/)?.[0] ?? "";
+  assert.match(mainRow, /<span class="progress-task-dot" aria-hidden="true"><\/span>/);
+  assert.doesNotMatch(html, /progress-main-chevron|data-progress-chevron/);
   assert.doesNotMatch(html, /All done/);
 });
 

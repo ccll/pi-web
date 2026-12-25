@@ -405,30 +405,15 @@
 }
 
 /* Once the current block is done, its title fades like completed subtasks and
-   history rows; the chevron keeps its own colour. */
+   history rows; the status icon keeps its own colour. */
 .progress-main-task[data-progress-main-complete="true"] .progress-main-title {
   color: color-mix(in srgb, var(--text-dim) 80%, transparent);
-}
-
-.progress-main-chevron {
-  flex: 0 0 auto;
-  margin-top: 1px;
-  color: var(--text-dim);
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.progress-main-row .progress-main-chevron {
-  color: var(--text-muted);
 }
 
 /* Subtasks are indented under the expanded main task; only the indent shows
    the parent-child relation (no tree guide line). The 18px offset lines a
    subtask icon's left edge up with the parent main task title's left edge
-   (5px row padding + 12px chevron + 6px gap on the main row). */
+   (5px row padding + 12px status icon box + 6px gap on the main row). */
 .progress-main-task > .progress-task-list {
   margin-left: 18px;
   padding-left: 0;
@@ -545,8 +530,15 @@
   height: 11.5px;
   margin-top: 1.25px;
   margin-left: 0.25px;
-  border: 1.5px solid color-mix(in srgb, var(--text-dim) 65%, transparent);
+  border: 1.5px dashed color-mix(in srgb, var(--text-dim) 65%, transparent);
   border-radius: 50%;
+}
+
+/* The main row's hollow circle fills the same 12px icon column the other
+   status icons use, so the main title and the 18px-indented subtask icons
+   keep their existing alignment. */
+.progress-main-row .progress-task-dot {
+  margin-right: 0.25px;
 }
 
 /* The expanded view of an update_progress tool call: the same plan-ordered

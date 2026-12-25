@@ -75,21 +75,6 @@ export function nextProgressPanelModeState(
   }
 }
 
-function ProgressMainChevron() {
-  return (
-    <svg
-      className="progress-main-chevron is-expanded"
-      width="12"
-      height="12"
-      viewBox="0 0 16 16"
-      aria-hidden="true"
-      data-progress-chevron="expanded"
-    >
-      <path d="M3.5 6l4.5 4.5L12.5 6" />
-    </svg>
-  );
-}
-
 function ProgressStatusIcon({ status }: { status: ProgressTaskStatus }) {
   if (status === "completed") {
     return (
@@ -174,8 +159,8 @@ function ProgressHistoryRows({ history, anchors, onOpenAnchor }: {
 /**
  * The hierarchical task rows shared by the floating panel and an
  * `update_progress` tool card: archived main tasks first in history order
- * (green check rows), then the current main task row (down chevron while open,
- * green check once complete) with its plan-ordered subtasks indented beneath it.
+ * (green check rows), then the current main task row (dashed hollow circle while
+ * open, green check once complete) with its plan-ordered subtasks indented beneath it.
  */
 export function ProgressTaskList({
   progress,
@@ -194,7 +179,7 @@ export function ProgressTaskList({
   const mainAnchor = progress.anchors?.mainTask;
   const mainContent = (
     <>
-      {mainComplete ? <ProgressStatusIcon status="completed" /> : <ProgressMainChevron />}
+      <ProgressStatusIcon status={mainComplete ? "completed" : "pending"} />
       <span className="progress-main-title">{progress.mainTask.title}</span>
     </>
   );

@@ -200,3 +200,9 @@
 
 - [x] 33.1 `lib/progress.ts`：新增 `triggeringUserMessageId` 在活跃分支上向前取当前进度快照之前最近一条 user 消息；`readSessionProgressWithAnchors` 的当前主任务与归档历史行改用该触发用户消息（创建快照无用户消息时回退到原执行区间起点），未完成改名与同标题后续快照保留原触发，新主任务归档旧触发并取新触发，清空重置；`ProgressAnchors` 注释同步主任务/历史含义，子任务区间起点规则不变
 - [x] 33.2 测试与说明：`lib/progress.test.mjs` 新增 `main task and history anchors point at the triggering user message`（多用户消息、归档、改名、无用户回退）并更新锚点断言；`lib/progress-extension.integration.test.mjs`、`app/api/sessions/progress-route.test.mjs` 更新主任务/历史锚点为触发用户消息；`spec.md` 更新锚点要求与 SCN-PROGRESS-035/036/040 并新增 SCN-PROGRESS-041，同步 `design.md`、`proposal.md`、`README.md`、`docs/agents/progress-panel.md`；真实会话验证当前主任务锚到用户消息 `3a6c3a08`（隐藏滚动条反而让我更疑惑…）、历史主任务锚到 `37993adc`（git history面板中的diff view里…）；`fork/verify-scenarios.sh progress-panel`、`ledger.py --change progress-panel --check`、`tsc --noEmit`、`npm run lint`、`npm test` 全绿
+
+## 34. 当前主任务与待办子任务改为虚线空心圆
+
+- [x] 34.1 `components/ProgressPanel.tsx`：移除 `ProgressMainChevron`；当前主任务未完成时左侧改用 `ProgressStatusIcon status="pending"`（与待办子任务相同的空心圆），完成时仍为绿色圆形勾
+- [x] 34.2 `app/progress-panel.css`：`.progress-task-dot` 边框由实线改为 1.5px 虚线的空心圆；移除 `.progress-main-chevron` 样式；主任务行圆点补 `margin-right: 0.25px` 占满 12px 图标列，保持主任务标题与 18px 缩进子任务图标左缘对齐
+- [x] 34.3 测试与场景：`components/ProgressPanel.test.mjs` 断言主任务未完成时显示 `.progress-task-dot`、待办与主任务圆点为 `border: 1.5px dashed`、无展开箭头；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与真实页面验证后部署 4082/4080
