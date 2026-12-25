@@ -159,7 +159,7 @@ function ProgressHistoryRows({ history, anchors, onOpenAnchor }: {
 /**
  * The hierarchical task rows shared by the floating panel and an
  * `update_progress` tool card: archived main tasks first in history order
- * (green check rows), then the current main task row (dashed hollow circle while
+ * (green check rows), then the current main task row (solid hollow circle while
  * open, green check once complete) with its plan-ordered subtasks indented beneath it.
  */
 export function ProgressTaskList({

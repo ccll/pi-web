@@ -102,7 +102,7 @@ test("renders the expanded panel in plan order with every task status", () => {
   assert.match(html, /<button[^>]*class="progress-panel-minimize"[^>]*>[\s\S]*?class="progress-panel-ring is-active is-active-slice"/);
   assert.doesNotMatch(html, /progress-panel-chevron/);
   assert.doesNotMatch(html, /progress-panel-minimize-icon/);
-  // The current main task opens with the same dashed hollow circle as pending subtasks (no completion check) and holds its subtasks.
+  // The current main task opens with a solid hollow circle (pending subtasks use the dashed circle, no completion check) and holds its subtasks.
   assert.match(html, /class="progress-main-task" data-progress-main-task="true" data-progress-main-status="in_progress" data-progress-main-expanded="true">\s*<div class="progress-main-row"><span class="progress-task-dot" aria-hidden="true"><\/span><span class="progress-main-title">Ship the panel<\/span><\/div>\s*<ul class="progress-task-list">/);
   assert.deepEqual(
     html.match(/data-progress-status="([^"]+)"/g),
@@ -115,7 +115,7 @@ test("renders the expanded panel in plan order with every task status", () => {
     ],
   );
   assert.deepEqual(subtaskTitles(html), ["Read the chat", "Draw the panel", "Add the tool", "Verify it", "Write docs"]);
-  // Only the active subtask spins; the main task row carries the dashed hollow circle instead.
+  // Only the active subtask spins; the main task row carries the solid hollow circle instead.
   assert.equal(html.match(/class="progress-spinner"/g)?.length, 1);
   const subtaskSpinner = html.match(/<li class="progress-task" data-progress-status="in_progress">\s*<svg class="progress-spinner"[\s\S]*?<\/svg>/)?.[0] ?? "";
   assert.equal((subtaskSpinner.match(/<circle/g) ?? []).length, 8, "the spinner is an eight-dot ring");
@@ -271,7 +271,7 @@ test("the main task timeline runs in history order with green history checks and
   const mainStart = html.indexOf('class="progress-main-task"');
   assert.ok(historyStart >= 0 && mainStart > historyStart);
 
-  // History rows carry the green circular check; only the current main row has the dashed hollow circle.
+  // History rows carry the green circular check; only the current main row has the solid hollow circle.
   const history = html.slice(historyStart, mainStart);
   assert.equal((history.match(/progress-main-chevron|data-progress-chevron/g) ?? []).length, 0);
   assert.equal((history.match(/class="progress-task-dot"/g) ?? []).length, 0);
@@ -300,13 +300,15 @@ test("the main task timeline runs in history order with green history checks and
   assert.match(mainRow, /<span class="progress-task-dot" aria-hidden="true"><\/span>/);
   const mainDotRule = css.match(/\.progress-main-row \.progress-task-dot \{[^}]*\}/)?.[0] ?? "";
   assert.match(mainDotRule, /margin-right: 0\.25px;/);
+  assert.match(mainDotRule, /border-style: solid;/);
   assert.match(css, /\.progress-task-icon \{[^}]*color: var\(--success\);/);
   assert.match(css, /\.progress-task-icon-fill \{[^}]*fill: color-mix\(in srgb, var\(--success\) 16%, transparent\);/);
   assert.doesNotMatch(css, /\.progress-main-task > \.progress-task-list \{[^}]*border-left/);
 
   // The three subtask status icons share one visual size and one centre: the
   // spinner ring matches the completed green circle (~11.48px) and the pending
-  // hollow dot (11.5px), and all three centre on the same y inside the row.
+  // dashed hollow dot (11.5px), and all three centre on the same y inside the row;
+  // the pending dot is dashed while the main row overrides its border to solid.
   const spinnerSvg = html.match(/<svg class="progress-spinner"[\s\S]*?<\/svg>/)?.[0] ?? "";
   const spinnerDots = [...spinnerSvg.matchAll(/<circle cx="([^"]+)" cy="([^"]+)" r="([^"]+)"/g)]
     .map((match) => ({ cx: Number(match[1]), cy: Number(match[2]), r: Number(match[3]) }));

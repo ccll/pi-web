@@ -92,8 +92,8 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   for tests) renders all three states; `ProgressTaskList` (shared by the panel and an
   `update_progress` tool card) renders a main-task timeline: archived main tasks first in history
   order (oldest first), each a single row with the green circular check and title only, then the
-  current main task last as an expanded row (the same dashed hollow circle as pending subtasks while
-  open, green circular check once complete) with its plan-ordered subtask rows
+  current main task last as an expanded row (a solid hollow circle while open, green circular
+  check once complete) with its plan-ordered subtask rows
   indented beneath it. Subtask rows use a green circular check for completed, an eight-dot rotating
   ring for in-progress (no closed spinner circle), and a dashed hollow dot for pending. All three sit in a 12px column, share a visual diameter of
   about 11.3-11.5px, and centre on the same y (7px) in the row. The header always shows the current main task title
@@ -131,7 +131,7 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   the arc on its new share at once instead of snapping back to the old completed edge. Completed
   subtask titles fade to 80% with no strike-through and keep the original green circular check
   (success-filled circle with a check); history main task rows are faded rows with the same green circular check above the current main row,
-  spaced exactly like the other main task rows (2px 5px row padding, gap 0, no extra gap or divider line), and the current main row keeps its text color while work is open with the dashed hollow circle in the 12px icon column (the dot's 0.25px left/right margins fill that column); once its subtasks are all completed (or, with no subtasks, its status is completed) it carries `data-progress-main-complete="true"`, swaps the dashed hollow circle for the green circular check, and its title fades to 80% like the completed subtasks and history rows. Main task titles (history
+  spaced exactly like the other main task rows (2px 5px row padding, gap 0, no extra gap or divider line), and the current main row keeps its text color while work is open with a solid hollow circle in the 12px icon column (the dot's 0.25px left/right margins fill that column; pending subtasks keep the dashed border); once its subtasks are all completed (or, with no subtasks, its status is completed) it carries `data-progress-main-complete="true"`, swaps the solid hollow circle for the green circular check, and its title fades to 80% like the completed subtasks and history rows. Main task titles (history
   included) use regular weight (`font-weight: 400`), subtask titles are one size smaller (10.5px, line-height
   1.3), and rows sit tight (2px 5px padding, zero list gap). The in-progress subtask is neither
   bold nor boxed: no background tint, no highlighted border, only the accent spinner and body text
@@ -253,7 +253,7 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   cleared entry (or snapshot) arrives. A main task with zero subtasks still renders its header and
   main task row.
 - The expanded body runs in history order: archived main tasks (green-check rows) first,
-  oldest first, then the current main task (dashed hollow circle while open) with its nested subtask list
+  oldest first, then the current main task (solid hollow circle while open) with its nested subtask list
   last; a long list scrolls inside the single `.progress-panel-body` capped by the panel's max
   height, and each progress change (or reopening expanded) scrolls that body to the bottom newest
   task area. The `update_progress` tool card shows only the current main task and its subtasks

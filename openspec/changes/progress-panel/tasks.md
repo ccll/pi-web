@@ -206,3 +206,8 @@
 - [x] 34.1 `components/ProgressPanel.tsx`：移除 `ProgressMainChevron`；当前主任务未完成时左侧改用 `ProgressStatusIcon status="pending"`（与待办子任务相同的空心圆），完成时仍为绿色圆形勾
 - [x] 34.2 `app/progress-panel.css`：`.progress-task-dot` 边框由实线改为 1.5px 虚线的空心圆；移除 `.progress-main-chevron` 样式；主任务行圆点补 `margin-right: 0.25px` 占满 12px 图标列，保持主任务标题与 18px 缩进子任务图标左缘对齐
 - [x] 34.3 测试与场景：`components/ProgressPanel.test.mjs` 断言主任务未完成时显示 `.progress-task-dot`、待办与主任务圆点为 `border: 1.5px dashed`、无展开箭头；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与真实页面验证后部署 4082/4080
+
+## 35. 主任务实线空心圆与待办子任务虚线空心圆
+
+- [x] 35.1 `app/progress-panel.css`：`.progress-task-dot` 保持待办子任务的 1.5px 虚线空心圆；`.progress-main-row .progress-task-dot` 覆盖 `border-style: solid`，使未完成主任务显示实线空心圆
+- [x] 35.2 测试与场景：`components/ProgressPanel.test.mjs` 断言待办圆点为虚线、主任务行圆点为实线且无展开箭头；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与真实页面验证后部署 4082/4080
