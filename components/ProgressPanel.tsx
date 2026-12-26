@@ -122,8 +122,9 @@ function ProgressStatusIcon({
         cx="6"
         cy="6"
         r="5"
-        pathLength={pendingRing === "dashed" ? 10 : undefined}
-        strokeDasharray={pendingRing === "dashed" ? "0.6 0.4" : undefined}
+        pathLength={pendingRing === "dashed" ? 8 : undefined}
+        strokeDasharray={pendingRing === "dashed" ? "0.62 0.38" : undefined}
+        strokeDashoffset={pendingRing === "dashed" ? 0.31 : undefined}
       />
     </svg>
   );

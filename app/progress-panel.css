@@ -525,11 +525,13 @@
 }
 
 /* The hollow status circle is a 12px SVG ring at 1:1 CSS pixel coordinates so
-   its 10 dashes (pathLength 10, dasharray 0.6/0.4) stay crisp, evenly spaced
-   and truly circular at every device pixel ratio; a dashed CSS border
-   collapses into coarse corner segments on small mobile circles. The r=5 ring
-   with a 1.5-unit stroke keeps the same 11.5px outer diameter and y=7px centre
-   as the completed check and the spinner, and fills the 12px icon column. */
+   its 8 thin line dashes (pathLength 8, dasharray 0.62/0.38) stay crisp and
+   evenly spaced at every device pixel ratio; stroke-dashoffset 0.31 centers
+   each dash on the path start so the dash pattern is symmetric across the
+   horizontal and vertical axes. A dashed CSS border collapses into coarse
+   corner segments on small mobile circles. The r=5 ring with a 1.5-unit stroke
+   keeps the original 1.5px line thickness, 11.5px outer diameter and y=7px
+   centre of the completed check and spinner, and fills the 12px icon column. */
 .progress-task-dot {
   flex: 0 0 auto;
   width: 12px;

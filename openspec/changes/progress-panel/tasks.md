@@ -223,3 +223,9 @@
 - [x] 37.1 `components/ProgressPanel.tsx`：空心圆 SVG 改为 `viewBox="0 0 12 12"`（1:1 CSS 像素，消除 0.75 缩放）与 `cx=6`、`cy=6`、`r=5`；待办虚线环设 `pathLength="10"` 和 `stroke-dasharray="0.6 0.4"`（10 段等长虚线），主任务行不设 `pathLength` 与 dasharray
 - [x] 37.2 `app/progress-panel.css`：`.progress-task-dot-ring` 描边 `stroke-width: 1.5`（外径仍 11.5px、中心 y=7px）
 - [x] 37.3 测试与场景：`components/ProgressPanel.test.mjs` 断言 `viewBox="0 0 12 12"`、`r=5`、`pathLength="10"`、`stroke-dasharray="0.6 0.4"` 与 `stroke-width: 1.5`；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与真实页面验证后仅部署本机 4082/4080，不更新 sim/gpu
+
+## 38. 待办虚线环改为对称 8 段细线短弧
+
+- [x] 38.1 `components/ProgressPanel.tsx`：待办虚线环改为 `pathLength="8"`、`stroke-dasharray="0.62 0.38"`（8 段短弧虚线，段长明显大于线宽）与 `stroke-dashoffset="0.31"`（半段偏移使虚线居中于路径起点，横竖对称）；主任务行不设这三个属性
+- [x] 38.2 `app/progress-panel.css`：`stroke-width: 1.5` 保持原细线圆圈粗细不变，外径 11.5px 与中心 y=7px 不变
+- [x] 38.3 测试与场景：`components/ProgressPanel.test.mjs` 断言 `pathLength="8"`、`stroke-dasharray="0.62 0.38"`、`stroke-dashoffset="0.31"` 且偏移为半段；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与真实页面验证后仅部署本机 4082/4080，不更新 sim/gpu

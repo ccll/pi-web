@@ -282,8 +282,9 @@ test("the main task timeline runs in history order with green history checks and
   assert.match(mainRow, /<svg class="progress-task-dot is-solid" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle class="progress-task-dot-ring" cx="6" cy="6" r="5"><\/circle><\/svg>/);
   assert.doesNotMatch(mainRow, /progress-task-icon|is-completed|progress-spinner|progress-main-chevron/);
   // Pending subtasks use the same 12px SVG ring at 1:1 pixel coordinates with
-  // 10 evenly spaced dashes (pathLength 10, dasharray 0.6/0.4); the main row's
-  // ring has no dasharray, so it stays solid.
+  // 8 evenly spaced short line dashes (pathLength 8, dasharray 0.62/0.38) and
+  // stroke-dashoffset 0.31 centering each dash on the path start so the ring
+  // is symmetric; the main row's ring has no dasharray, so it stays solid.
   const pendingHtml = renderView({
     version: 2,
     mainTask: { title: "Current block", status: "in_progress" },
@@ -292,15 +293,18 @@ test("the main task timeline runs in history order with green history checks and
   });
   const pendingDot = pendingHtml.match(/<svg class="progress-task-dot is-dashed"[^>]*>[\s\S]*?<\/svg>/)?.[0] ?? "";
   assert.match(pendingDot, /viewBox="0 0 12 12"/);
-  const pendingCircle = pendingDot.match(/<circle class="progress-task-dot-ring" cx="([^"]+)" cy="([^"]+)" r="([^"]+)" pathLength="(\d+)" stroke-dasharray="([^"]+)"/);
+  const pendingCircle = pendingDot.match(/<circle class="progress-task-dot-ring" cx="([^"]+)" cy="([^"]+)" r="([^"]+)" pathLength="(\d+)" stroke-dasharray="([^"]+)" stroke-dashoffset="([^"]+)"/);
   assert.ok(pendingCircle, "the pending dot is a dashed SVG ring");
   assert.equal(pendingCircle[1], "6");
   assert.equal(pendingCircle[2], "6");
   assert.equal(pendingCircle[3], "5");
-  assert.equal(pendingCircle[4], "10");
-  assert.equal(pendingCircle[5], "0.6 0.4");
+  assert.equal(pendingCircle[4], "8");
+  assert.equal(pendingCircle[5], "0.62 0.38");
+  const [dashShare, gapShare] = pendingCircle[5].split(" ").map(Number);
+  assert.equal(dashShare + gapShare, 1);
+  assert.equal(Number(pendingCircle[6]), dashShare / 2);
   const pendingMainDot = pendingHtml.match(/<svg class="progress-task-dot is-solid"[^>]*>[\s\S]*?<\/svg>/)?.[0] ?? "";
-  assert.doesNotMatch(pendingMainDot, /stroke-dasharray|pathLength/);
+  assert.doesNotMatch(pendingMainDot, /stroke-dasharray|stroke-dashoffset|pathLength/);
   // Only the active subtask spins; completed subtasks keep the green circular check (3 history + 1 subtask).
   assert.equal(html.match(/class="progress-spinner"/g)?.length, 1);
   assert.equal(html.match(/class="progress-task-icon is-completed"/g)?.length, 4);
