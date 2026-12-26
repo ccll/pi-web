@@ -110,23 +110,26 @@ function ProgressStatusIcon({
     );
   }
   return (
-    <svg
-      className={`progress-task-dot is-${pendingRing}`}
-      width="12"
-      height="12"
-      viewBox="0 0 12 12"
-      aria-hidden="true"
-    >
-      <circle
-        className="progress-task-dot-ring"
-        cx="6"
-        cy="6"
-        r="5"
-        pathLength={pendingRing === "dashed" ? 8 : undefined}
-        strokeDasharray={pendingRing === "dashed" ? "0.62 0.38" : undefined}
-        strokeDashoffset={pendingRing === "dashed" ? 0.31 : undefined}
-      />
-    </svg>
+    <>
+      <span className="progress-task-dot" aria-hidden="true" />
+      <svg
+        className={`progress-task-dot-mobile is-${pendingRing}`}
+        width="12"
+        height="12"
+        viewBox="0 0 12 12"
+        aria-hidden="true"
+      >
+        <circle
+          className="progress-task-dot-ring"
+          cx="6"
+          cy="6"
+          r="5"
+          pathLength={pendingRing === "dashed" ? 8 : undefined}
+          strokeDasharray={pendingRing === "dashed" ? "0.62 0.38" : undefined}
+          strokeDashoffset={pendingRing === "dashed" ? 0.31 : undefined}
+        />
+      </svg>
+    </>
   );
 }
 

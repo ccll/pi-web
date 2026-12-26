@@ -524,15 +524,34 @@
   }
 }
 
-/* The hollow status circle is a 12px SVG ring at 1:1 CSS pixel coordinates so
-   its 8 thin line dashes (pathLength 8, dasharray 0.62/0.38) stay crisp and
-   evenly spaced at every device pixel ratio; stroke-dashoffset 0.31 centers
-   each dash on the path start so the dash pattern is symmetric across the
-   horizontal and vertical axes. A dashed CSS border collapses into coarse
-   corner segments on small mobile circles. The r=5 ring with a 1.5-unit stroke
-   keeps the original 1.5px line thickness, 11.5px outer diameter and y=7px
-   centre of the completed check and spinner, and fills the 12px icon column. */
+/* Desktop keeps the CSS dashed/solid hollow circle of the original thin-line
+   ring. Mobile hides it in favor of the 12px SVG ring below, whose symmetric
+   dashes avoid coarse CSS dashed-border corners on phones. */
 .progress-task-dot {
+  flex: 0 0 auto;
+  width: 11.5px;
+  height: 11.5px;
+  margin-top: 1.25px;
+  margin-left: 0.25px;
+  border: 1.5px dashed color-mix(in srgb, var(--text-dim) 65%, transparent);
+  border-radius: 50%;
+}
+
+/* The main row's hollow circle is solid while pending subtasks stay dashed,
+   and it fills the same 12px icon column the other status icons use so the
+   main title and the 18px-indented subtask icons keep their alignment. */
+.progress-main-row .progress-task-dot {
+  margin-right: 0.25px;
+  border-style: solid;
+}
+
+/* Mobile-only SVG ring: 12px at 1:1 CSS pixel coordinates, with 8 symmetric
+   thin dashes (pathLength 8, dasharray 0.62/0.38, half-dash offset 0.31) and
+   the same 1.5px stroke thickness as the desktop CSS ring. r=5 plus a 1.5-unit
+   stroke keeps the 11.5px outer diameter and y=7px centre; the main row uses
+   the solid variant without pathLength/dasharray/dashoffset. */
+.progress-task-dot-mobile {
+  display: none;
   flex: 0 0 auto;
   width: 12px;
   height: 12px;
@@ -597,6 +616,14 @@
   .progress-panel {
     width: min(280px, 75vw);
     max-height: min(340px, calc(var(--chat-scroll-height, 100dvh) / 2));
+  }
+
+  .progress-task-dot {
+    display: none;
+  }
+
+  .progress-task-dot-mobile {
+    display: block;
   }
 }
 
