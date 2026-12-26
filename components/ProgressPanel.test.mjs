@@ -103,7 +103,7 @@ test("renders the expanded panel in plan order with every task status", () => {
   assert.doesNotMatch(html, /progress-panel-chevron/);
   assert.doesNotMatch(html, /progress-panel-minimize-icon/);
   // The current main task opens with a solid hollow circle (pending subtasks use the dashed circle, no completion check) and holds its subtasks.
-  assert.match(html, /class="progress-main-task" data-progress-main-task="true" data-progress-main-status="in_progress" data-progress-main-expanded="true">\s*<div class="progress-main-row"><svg class="progress-task-dot is-solid" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><circle class="progress-task-dot-ring" cx="8" cy="8" r="6\.6667"><\/circle><\/svg><span class="progress-main-title">Ship the panel<\/span><\/div>\s*<ul class="progress-task-list">/);
+  assert.match(html, /class="progress-main-task" data-progress-main-task="true" data-progress-main-status="in_progress" data-progress-main-expanded="true">\s*<div class="progress-main-row"><svg class="progress-task-dot is-solid" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle class="progress-task-dot-ring" cx="6" cy="6" r="5"><\/circle><\/svg><span class="progress-main-title">Ship the panel<\/span><\/div>\s*<ul class="progress-task-list">/);
   assert.deepEqual(
     html.match(/data-progress-status="([^"]+)"/g),
     [
@@ -205,7 +205,7 @@ test("the list nests the current main task's subtasks and keeps archived main ta
   const listStart = html.indexOf('class="progress-task-list"');
   assert.ok(historyStart >= 0 && mainStart > historyStart && listStart > mainStart);
   const mainBlock = html.slice(mainStart);
-  assert.match(mainBlock, /<div class="progress-main-row"><svg class="progress-task-dot is-solid" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><circle class="progress-task-dot-ring" cx="8" cy="8" r="6\.6667"><\/circle><\/svg><span class="progress-main-title">Third block<\/span><\/div>/);
+  assert.match(mainBlock, /<div class="progress-main-row"><svg class="progress-task-dot is-solid" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle class="progress-task-dot-ring" cx="6" cy="6" r="5"><\/circle><\/svg><span class="progress-main-title">Third block<\/span><\/div>/);
   assert.match(
     mainBlock,
     /class="progress-main-title">Third block<\/span><\/div>\s*<ul class="progress-task-list">\s*[\s\S]*?Step A[\s\S]*?Step B[\s\S]*?<\/ul><\/div>/,
@@ -279,10 +279,11 @@ test("the main task timeline runs in history order with green history checks and
   assert.equal((history.match(/class="progress-task-icon-fill"/g) ?? []).length, 3);
   assert.doesNotMatch(history, /is-expanded|progress-spinner|data-progress-status=/);
   const mainRow = html.match(/<div class="progress-main-row">[\s\S]*?<\/div>/)?.[0] ?? "";
-  assert.match(mainRow, /<svg class="progress-task-dot is-solid" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><circle class="progress-task-dot-ring" cx="8" cy="8" r="6\.6667"><\/circle><\/svg>/);
+  assert.match(mainRow, /<svg class="progress-task-dot is-solid" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle class="progress-task-dot-ring" cx="6" cy="6" r="5"><\/circle><\/svg>/);
   assert.doesNotMatch(mainRow, /progress-task-icon|is-completed|progress-spinner|progress-main-chevron/);
-  // Pending subtasks use the same 12px SVG ring with 8 evenly spaced dashes;
-  // the main row's ring has no dasharray, so it stays solid.
+  // Pending subtasks use the same 12px SVG ring at 1:1 pixel coordinates with
+  // 10 evenly spaced dashes (pathLength 10, dasharray 0.6/0.4); the main row's
+  // ring has no dasharray, so it stays solid.
   const pendingHtml = renderView({
     version: 2,
     mainTask: { title: "Current block", status: "in_progress" },
@@ -290,11 +291,16 @@ test("the main task timeline runs in history order with green history checks and
     history: [],
   });
   const pendingDot = pendingHtml.match(/<svg class="progress-task-dot is-dashed"[^>]*>[\s\S]*?<\/svg>/)?.[0] ?? "";
-  const pendingCircle = pendingDot.match(/<circle class="progress-task-dot-ring" cx="([^"]+)" cy="([^"]+)" r="([^"]+)" stroke-dasharray="([^"]+)"/);
+  assert.match(pendingDot, /viewBox="0 0 12 12"/);
+  const pendingCircle = pendingDot.match(/<circle class="progress-task-dot-ring" cx="([^"]+)" cy="([^"]+)" r="([^"]+)" pathLength="(\d+)" stroke-dasharray="([^"]+)"/);
   assert.ok(pendingCircle, "the pending dot is a dashed SVG ring");
-  assert.equal(pendingCircle[4], "2.2 3.036");
+  assert.equal(pendingCircle[1], "6");
+  assert.equal(pendingCircle[2], "6");
+  assert.equal(pendingCircle[3], "5");
+  assert.equal(pendingCircle[4], "10");
+  assert.equal(pendingCircle[5], "0.6 0.4");
   const pendingMainDot = pendingHtml.match(/<svg class="progress-task-dot is-solid"[^>]*>[\s\S]*?<\/svg>/)?.[0] ?? "";
-  assert.doesNotMatch(pendingMainDot, /stroke-dasharray/);
+  assert.doesNotMatch(pendingMainDot, /stroke-dasharray|pathLength/);
   // Only the active subtask spins; completed subtasks keep the green circular check (3 history + 1 subtask).
   assert.equal(html.match(/class="progress-spinner"/g)?.length, 1);
   assert.equal(html.match(/class="progress-task-icon is-completed"/g)?.length, 4);
@@ -311,7 +317,7 @@ test("the main task timeline runs in history order with green history checks and
   assert.doesNotMatch(indentRule, /border-left/);
   const mainRowRule = css.match(/\.progress-main-row \{[^}]*\}/)?.[0] ?? "";
   assert.match(mainRowRule, /gap: 6px;[\s\S]*padding: 2px 5px;/);
-  assert.match(mainRow, /<svg class="progress-task-dot is-solid" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><circle class="progress-task-dot-ring" cx="8" cy="8" r="6\.6667"><\/circle><\/svg>/);
+  assert.match(mainRow, /<svg class="progress-task-dot is-solid" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle class="progress-task-dot-ring" cx="6" cy="6" r="5"><\/circle><\/svg>/);
   assert.doesNotMatch(mainRow, /stroke-dasharray/);
   assert.doesNotMatch(css, /\.progress-main-row \.progress-task-dot/);
   assert.match(css, /\.progress-task-icon \{[^}]*color: var\(--success\);/);
@@ -340,10 +346,12 @@ test("the main task timeline runs in history order with green history checks and
   assert.match(dotRule, /color: color-mix\(in srgb, var\(--text-dim\) 65%, transparent\);/);
   assert.doesNotMatch(dotRule, /border:/);
   const dotRingRule = css.match(/\.progress-task-dot-ring \{[^}]*\}/)?.[0] ?? "";
-  assert.match(dotRingRule, /fill: none;[\s\S]*stroke: currentColor;[\s\S]*stroke-width: 2;/);
+  assert.match(dotRingRule, /fill: none;[\s\S]*stroke: currentColor;[\s\S]*stroke-width: 1\.5;/);
   assert.doesNotMatch(css, /\.progress-main-chevron/);
   assert.doesNotMatch(panelSource, /ProgressMainChevron/);
-  const pendingOuterDiameter = (Number(pendingCircle[3]) + 2 / 2) * 2 * (12 / 16);
+  // The dot SVG is 1:1 CSS pixels (12px viewBox 0 0 12 12), so its r=5 ring
+  // with CSS stroke-width 1.5 gives an exact 11.5px outer diameter.
+  const pendingOuterDiameter = (Number(pendingCircle[3]) + 1.5 / 2) * 2;
   assert.ok(Math.abs(pendingOuterDiameter - 11.5) < 0.05, `pending dot ${pendingOuterDiameter} vs 11.5`);
   assert.ok(Math.abs(pendingOuterDiameter - completedOuterDiameter) < 0.05, `pending dot ${pendingOuterDiameter} vs check ${completedOuterDiameter}`);
   // Centres: icon svg (1 + 12/2), spinner svg (1 + 12/2), pending dot svg (1 + 12/2) all equal 7.

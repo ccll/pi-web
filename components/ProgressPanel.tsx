@@ -114,15 +114,16 @@ function ProgressStatusIcon({
       className={`progress-task-dot is-${pendingRing}`}
       width="12"
       height="12"
-      viewBox="0 0 16 16"
+      viewBox="0 0 12 12"
       aria-hidden="true"
     >
       <circle
         className="progress-task-dot-ring"
-        cx="8"
-        cy="8"
-        r="6.6667"
-        strokeDasharray={pendingRing === "dashed" ? "2.2 3.036" : undefined}
+        cx="6"
+        cy="6"
+        r="5"
+        pathLength={pendingRing === "dashed" ? 10 : undefined}
+        strokeDasharray={pendingRing === "dashed" ? "0.6 0.4" : undefined}
       />
     </svg>
   );

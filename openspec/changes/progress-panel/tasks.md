@@ -217,3 +217,9 @@
 - [x] 36.1 `components/ProgressPanel.tsx`：`ProgressStatusIcon` 的待办/主任务空心圆改为 12px SVG 环（`r=6.6667`、`stroke-width=2`），待办子任务默认带 8 段 `stroke-dasharray="2.2 3.036"`，主任务行 `pendingRing="solid"` 不带 dasharray；移除 CSS 虚线边框
 - [x] 36.2 `app/progress-panel.css`：移除 `.progress-task-dot` 边框与 `.progress-main-row .progress-task-dot` 覆盖；新增 `.progress-task-dot` 12px SVG 环尺寸/颜色与 `.progress-task-dot-ring` 描边样式，外径 11.5px、中心 y=7px 不变
 - [x] 36.3 测试与场景：`components/ProgressPanel.test.mjs` 断言待办 SVG 环带 `stroke-dasharray="2.2 3.036"`、主任务行 SVG 环实线无 dasharray、外径 11.5px 与中心 y=7px 不变；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与真实页面验证后部署 4082/4080/sim/gpu
+
+## 37. 待办虚线环改为 1:1 像素坐标 10 段虚线
+
+- [x] 37.1 `components/ProgressPanel.tsx`：空心圆 SVG 改为 `viewBox="0 0 12 12"`（1:1 CSS 像素，消除 0.75 缩放）与 `cx=6`、`cy=6`、`r=5`；待办虚线环设 `pathLength="10"` 和 `stroke-dasharray="0.6 0.4"`（10 段等长虚线），主任务行不设 `pathLength` 与 dasharray
+- [x] 37.2 `app/progress-panel.css`：`.progress-task-dot-ring` 描边 `stroke-width: 1.5`（外径仍 11.5px、中心 y=7px）
+- [x] 37.3 测试与场景：`components/ProgressPanel.test.mjs` 断言 `viewBox="0 0 12 12"`、`r=5`、`pathLength="10"`、`stroke-dasharray="0.6 0.4"` 与 `stroke-width: 1.5`；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与真实页面验证后仅部署本机 4082/4080，不更新 sim/gpu
