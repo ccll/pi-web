@@ -103,7 +103,7 @@ test("renders the expanded panel in plan order with every task status", () => {
   assert.doesNotMatch(html, /progress-panel-chevron/);
   assert.doesNotMatch(html, /progress-panel-minimize-icon/);
   // The current main task opens with a solid hollow circle (pending subtasks use the spinner's static frame, no completion check) and holds its subtasks.
-  assert.match(html, /class="progress-main-task" data-progress-main-task="true" data-progress-main-status="in_progress" data-progress-main-expanded="true">\s*<div class="progress-main-row"><span class="progress-task-dot" aria-hidden="true"><\/span><svg class="progress-task-dot-mobile" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle class="progress-task-dot-ring" cx="6" cy="6" r="5"><\/circle><\/svg><span class="progress-main-title">Ship the panel<\/span><\/div>\s*<ul class="progress-task-list">/);
+  assert.match(html, /class="progress-main-task" data-progress-main-task="true" data-progress-main-status="in_progress" data-progress-main-expanded="true">\s*<div class="progress-main-row"><span class="progress-task-dot" aria-hidden="true"><\/span><svg class="progress-task-dot-mobile" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle class="progress-task-dot-ring" cx="6" cy="6" r="4.75"><\/circle><\/svg><span class="progress-main-title">Ship the panel<\/span><\/div>\s*<ul class="progress-task-list">/);
   assert.deepEqual(
     html.match(/data-progress-status="([^"]+)"/g),
     [
@@ -207,7 +207,7 @@ test("the list nests the current main task's subtasks and keeps archived main ta
   const listStart = html.indexOf('class="progress-task-list"');
   assert.ok(historyStart >= 0 && mainStart > historyStart && listStart > mainStart);
   const mainBlock = html.slice(mainStart);
-  assert.match(mainBlock, /<div class="progress-main-row"><span class="progress-task-dot" aria-hidden="true"><\/span><svg class="progress-task-dot-mobile" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle class="progress-task-dot-ring" cx="6" cy="6" r="5"><\/circle><\/svg><span class="progress-main-title">Third block<\/span><\/div>/);
+  assert.match(mainBlock, /<div class="progress-main-row"><span class="progress-task-dot" aria-hidden="true"><\/span><svg class="progress-task-dot-mobile" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle class="progress-task-dot-ring" cx="6" cy="6" r="4.75"><\/circle><\/svg><span class="progress-main-title">Third block<\/span><\/div>/);
   assert.match(
     mainBlock,
     /class="progress-main-title">Third block<\/span><\/div>\s*<ul class="progress-task-list">\s*[\s\S]*?Step A[\s\S]*?Step B[\s\S]*?<\/ul><\/div>/,
@@ -281,7 +281,7 @@ test("the main task timeline runs in history order with green history checks and
   assert.equal((history.match(/class="progress-task-icon-fill"/g) ?? []).length, 3);
   assert.doesNotMatch(history, /is-expanded|progress-spinner|data-progress-status=/);
   const mainRow = html.match(/<div class="progress-main-row">[\s\S]*?<\/div>/)?.[0] ?? "";
-  assert.match(mainRow, /<span class="progress-task-dot" aria-hidden="true"><\/span><svg class="progress-task-dot-mobile" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle class="progress-task-dot-ring" cx="6" cy="6" r="5"><\/circle><\/svg>/);
+  assert.match(mainRow, /<span class="progress-task-dot" aria-hidden="true"><\/span><svg class="progress-task-dot-mobile" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle class="progress-task-dot-ring" cx="6" cy="6" r="4.75"><\/circle><\/svg>/);
   assert.doesNotMatch(mainRow, /progress-task-icon|is-completed|progress-spinner|progress-main-chevron/);
   // Pending subtasks reuse the running spinner's frozen frame: the same 13px
   // eight-dot SVG geometry with uniform dot brightness (opacity 1, dimmed by
@@ -305,7 +305,7 @@ test("the main task timeline runs in history order with green history checks and
   assert.deepEqual(staticCircles.map(({ position }) => position), runningCircles.map(({ position }) => position), "pending uses the spinner's dot geometry");
   assert.deepEqual(runningCircles.map(({ opacity }) => opacity), ["0.22", "0.33", "0.44", "0.55", "0.66", "0.77", "0.88", "0.99"], "running spinner keeps its opacity gradient");
   const pendingMainDot = pendingHtml.match(/<span class="progress-task-dot" aria-hidden="true"><\/span><svg class="progress-task-dot-mobile"[^>]*>[\s\S]*?<\/svg>/)?.[0] ?? "";
-  assert.match(pendingMainDot, /<circle class="progress-task-dot-ring" cx="6" cy="6" r="5"><\/circle>/);
+  assert.match(pendingMainDot, /<circle class="progress-task-dot-ring" cx="6" cy="6" r="4.75"><\/circle>/);
   assert.doesNotMatch(pendingMainDot, /stroke-dasharray|stroke-dashoffset|pathLength/);
   // Only the active subtask spins; completed subtasks keep the green circular check (3 history + 1 subtask).
   assert.equal(html.match(/class="progress-spinner"/g)?.length, 1);
@@ -323,11 +323,11 @@ test("the main task timeline runs in history order with green history checks and
   assert.doesNotMatch(indentRule, /border-left/);
   const mainRowRule = css.match(/\.progress-main-row \{[^}]*\}/)?.[0] ?? "";
   assert.match(mainRowRule, /gap: 6px;[\s\S]*padding: 2px 5px;/);
-  assert.match(mainRow, /<span class="progress-task-dot" aria-hidden="true"><\/span><svg class="progress-task-dot-mobile" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle class="progress-task-dot-ring" cx="6" cy="6" r="5"><\/circle><\/svg>/);
+  assert.match(mainRow, /<span class="progress-task-dot" aria-hidden="true"><\/span><svg class="progress-task-dot-mobile" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle class="progress-task-dot-ring" cx="6" cy="6" r="4.75"><\/circle><\/svg>/);
   assert.doesNotMatch(mainRow, /stroke-dasharray/);
   const dotRule = css.match(/\.progress-task-dot \{[^}]*\}/)?.[0] ?? "";
   assert.match(dotRule, /width: 11\.5px;[\s\S]*height: 11\.5px;[\s\S]*margin-top: 1\.25px;[\s\S]*margin-left: 0\.25px;/);
-  assert.match(dotRule, /border: 1\.5px solid color-mix\(in srgb, var\(--text-dim\) 65%, transparent\);/);
+  assert.match(dotRule, /border: 2px solid color-mix\(in srgb, var\(--text-dim\) 65%, transparent\);/);
   assert.match(dotRule, /border-radius: 50%;/);
   assert.doesNotMatch(dotRule, /dashed/);
   const mainDotRule = css.match(/\.progress-main-row \.progress-task-dot \{[^}]*\}/)?.[0] ?? "";
@@ -371,12 +371,28 @@ test("the main task timeline runs in history order with green history checks and
   const taskIconRule = css.match(/\.progress-task-icon \{[^}]*\}/)?.[0] ?? "";
   assert.match(taskIconRule, /margin-top: 1px;/);
   const dotRingRule = css.match(/\.progress-task-dot-ring \{[^}]*\}/)?.[0] ?? "";
-  assert.match(dotRingRule, /fill: none;[\s\S]*stroke: currentColor;[\s\S]*stroke-width: 1\.5;/);
+  assert.match(dotRingRule, /fill: none;[\s\S]*stroke: currentColor;[\s\S]*stroke-width: 2;/);
   assert.match(css, /@media \(max-width: 640px\) \{\s*\.progress-panel \{[^}]*\}\s*\.progress-task-dot \{\s*display: none;\s*\}\s*\.progress-task-dot-mobile \{\s*display: block;\s*\}\s*\}/);
   assert.doesNotMatch(css, /\.progress-main-chevron/);
   assert.doesNotMatch(panelSource, /ProgressMainChevron/);
-  // The main-row dot SVG is 1:1 CSS pixels (12px viewBox 0 0 12 12), and its
-  // r=5 ring with CSS stroke-width 1.5 gives an exact 11.5px outer diameter.
+  // Main-row hollow circle: the 2px stroke grows inward from the same 11.5px
+  // outer diameter (border-box desktop border and mobile SVG r=4.75 + 2-unit
+  // stroke), leaving the identical 7.5px inner hole in both variants.
+  const dotCircleRadius = Number(mainRow.match(/<circle class="progress-task-dot-ring" cx="6" cy="6" r="([^"]+)"/)?.[1] ?? "0");
+  const dotRingStroke = Number(dotRingRule.match(/stroke-width: ([\d.]+);/)?.[1] ?? "0");
+  const mainDotBorder = Number(dotRule.match(/border: ([\d.]+)px solid/)?.[1] ?? "0");
+  const desktopOuterDiameter = Number(dotRule.match(/width: ([\d.]+)px/)?.[1] ?? "0");
+  assert.equal(dotCircleRadius, 4.75);
+  assert.equal(dotRingStroke, 2);
+  assert.equal(mainDotBorder, 2);
+  assert.equal(desktopOuterDiameter, 11.5);
+  const mobileOuterDiameter = 2 * (dotCircleRadius + dotRingStroke / 2);
+  const mobileInnerDiameter = 2 * dotCircleRadius - dotRingStroke;
+  assert.ok(Math.abs(mobileOuterDiameter - 11.5) < 0.01, `main dot outer ${mobileOuterDiameter}`);
+  assert.ok(Math.abs(mobileInnerDiameter - 7.5) < 0.01, `main dot inner ${mobileInnerDiameter}`);
+  const desktopInnerDiameter = desktopOuterDiameter - 2 * mainDotBorder;
+  assert.ok(Math.abs(desktopOuterDiameter - mobileOuterDiameter) < 0.01);
+  assert.ok(Math.abs(desktopInnerDiameter - mobileInnerDiameter) < 0.01, `desktop inner ${desktopInnerDiameter} vs mobile ${mobileInnerDiameter}`);
   // Centres: completed icon svg (1 + 12/2 = 7), spinner/static (1 + 12/2 = 7),
   // mobile main dot (1 + 12/2 = 7), desktop dot span (1.25 + 11.5/2 = 7).
   // Horizontally 12px icons centre at 6 and the desktop dot's 0.25px left margin

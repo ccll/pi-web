@@ -263,3 +263,9 @@
 - [x] 44.1 `components/ProgressPanel.tsx`：进行中与待办静帧的内层 SVG 从 13px 改回 `width="12" height="12"`，保持外层 span 旋转
 - [x] 44.2 `app/progress-panel.css`：`.progress-spinner, .progress-spinner-static` 宽高改回 12px、`margin-top: 1px`、移除左右 `-0.5px` 外边距；内层 SVG 同步 12px；保留 `transform-origin: 50% 50%` 与蓝色 `--progress-active`
 - [x] 44.3 测试与场景：`components/ProgressPanel.test.mjs` 断言 12px SVG、11.5px 外径与绿勾一致、无负外边距和中心对齐；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与真实页面验证后只部署 4082
+
+## 45. 主任务空心圆向内加粗
+
+- [x] 45.1 `app/progress-panel.css`：`.progress-task-dot` 桌面边框从 1.5px 改为 2px（border-box 保持 11.5px 外径，向内加粗，内径 7.5px）；`.progress-task-dot-ring` 描边改为 2px
+- [x] 45.2 `components/ProgressPanel.tsx`：主任务移动端 SVG 圆环半径从 `r=5` 改为 `r=4.75`，配合 2px 描边保持 11.5px 外径与 7.5px 内径
+- [x] 45.3 测试与场景：`components/ProgressPanel.test.mjs` 断言 2px 边框/描边、`r=4.75`、桌面与移动端外径均 11.5px 且内径均 7.5px；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与真实页面验证后只部署 4082

@@ -543,15 +543,16 @@
   }
 }
 
-/* Desktop main-task hollow circle: kept as the CSS thin-line ring. Mobile
-   hides it in favor of the 12px SVG ring below at the mobile breakpoint. */
+/* Desktop main-task hollow circle: a 2px stroke that grows inward from the
+   same 11.5px outer diameter (border-box). Mobile hides it in favor of the
+   12px SVG ring below at the mobile breakpoint. */
 .progress-task-dot {
   flex: 0 0 auto;
   width: 11.5px;
   height: 11.5px;
   margin-top: 1.25px;
   margin-left: 0.25px;
-  border: 1.5px solid color-mix(in srgb, var(--text-dim) 65%, transparent);
+  border: 2px solid color-mix(in srgb, var(--text-dim) 65%, transparent);
   border-radius: 50%;
 }
 
@@ -563,8 +564,8 @@
 }
 
 /* Mobile-only solid SVG ring for the main row: 12px at 1:1 CSS pixel
-   coordinates; r=5 plus a 1.5-unit stroke keeps the 11.5px outer diameter and
-   y=7px centre of the desktop CSS ring. */
+   coordinates; r=4.75 plus a 2-unit stroke thickens inward while keeping the
+   same 11.5px outer diameter and y=7px centre as the desktop CSS ring. */
 .progress-task-dot-mobile {
   display: none;
   flex: 0 0 auto;
@@ -577,7 +578,7 @@
 .progress-task-dot-ring {
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.5;
+  stroke-width: 2;
 }
 
 /* The expanded view of an update_progress tool call: the same plan-ordered
