@@ -252,3 +252,8 @@
 - [x] 42.1 `components/ProgressPanel.tsx`：进行中与待办静帧改为 `span.progress-spinner` / `span.progress-spinner-static` 包裹 13px SVG，动画只应用在外层 span，SVG 内保留 `ProgressSpinnerDots`（待办 uniform）
 - [x] 42.2 `app/progress-panel.css`：`.progress-spinner, .progress-spinner-static` `display: block`、13px、外边距不变、`transform-origin: 50% 50%`；新增 `.progress-spinner svg, .progress-spinner-static svg` 13px block；仅 `.progress-spinner` 播放旋转动画
 - [x] 42.3 测试与场景：`components/ProgressPanel.test.mjs` 断言外层 span 结构、内部 SVG 尺寸与 `transform-origin: 50% 50%`；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与真实页面验证（含移动端 WebKit 中心不漂移）后只部署 4082
+
+## 43. 进行中转圈固定使用蓝色
+
+- [x] 43.1 `app/progress-panel.css`：`.progress-spinner` 颜色改用 `var(--progress-active)`（浅色 `#245bce`、深色 `#60a5fa`），不再使用会随主题变化的 `var(--accent)`；`.progress-spinner-static` 保持弱化中性色
+- [x] 43.2 测试与场景：`components/ProgressPanel.test.mjs` 断言 `.progress-spinner` 使用 `--progress-active` 且不含 `--accent`，并校验 `:root`/`html.dark` 蓝色值；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与真实页面验证（多主题）后只部署 4082

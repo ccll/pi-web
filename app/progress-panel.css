@@ -522,7 +522,6 @@
   margin-top: 0.5px;
   margin-left: -0.5px;
   margin-right: -0.5px;
-  color: var(--accent);
   transform-origin: 50% 50%;
 }
 
@@ -534,6 +533,7 @@
 }
 
 .progress-spinner {
+  color: var(--progress-active);
   animation: progress-panel-spin 0.9s linear infinite;
 }
 

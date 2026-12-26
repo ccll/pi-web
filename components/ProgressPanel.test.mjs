@@ -357,10 +357,14 @@ test("the main task timeline runs in history order with green history checks and
   assert.ok(spinnerDiameter > completedOuterDiameter + 0.9 && spinnerDiameter < completedOuterDiameter + 1.1, `spinner ${spinnerDiameter} vs check ${completedOuterDiameter}`);
   const spinnerGeometryRule = css.match(/\.progress-spinner,\s*\.progress-spinner-static \{([^}]*)\}/)?.[1] ?? "";
   assert.match(spinnerGeometryRule, /display: block;[\s\S]*width: 13px;[\s\S]*height: 13px;[\s\S]*margin-top: 0\.5px;[\s\S]*margin-left: -0\.5px;[\s\S]*margin-right: -0\.5px;[\s\S]*transform-origin: 50% 50%;/);
+  assert.doesNotMatch(spinnerGeometryRule, /color:/);
   const spinnerInnerSvgRule = css.match(/\.progress-spinner svg,\s*\.progress-spinner-static svg \{([^}]*)\}/)?.[1] ?? "";
   assert.match(spinnerInnerSvgRule, /display: block;[\s\S]*width: 13px;[\s\S]*height: 13px;/);
   const spinnerRule = css.match(/\.progress-spinner \{[^}]*\}/)?.[0] ?? "";
-  assert.match(spinnerRule, /animation: progress-panel-spin 0\.9s linear infinite;/);
+  assert.match(spinnerRule, /color: var\(--progress-active\);[\s\S]*animation: progress-panel-spin 0\.9s linear infinite;/);
+  assert.doesNotMatch(spinnerRule, /--accent/);
+  assert.match(globalsCss, /:root \{[^}]*--progress-active: #245bce;/);
+  assert.match(globalsCss, /html\.dark \{[^}]*--progress-active: #60a5fa;/);
   const spinnerStaticRule = css.match(/(?:^|\n)\.progress-spinner-static \{[^}]*color: color-mix[^}]*\}/)?.[0] ?? "";
   assert.match(spinnerStaticRule, /color: color-mix\(in srgb, var\(--text-dim\) 65%, transparent\);/);
   assert.doesNotMatch(spinnerStaticRule, /animation:/);

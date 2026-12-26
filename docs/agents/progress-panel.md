@@ -142,8 +142,8 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   spaced exactly like the other main task rows (2px 5px row padding, gap 0, no extra gap or divider line), and the current main row keeps its text color while work is open with a solid hollow circle in the 12px icon column (pending subtasks use the spinner's frozen eight-dot frame, dimmed and motionless); once its subtasks are all completed (or, with no subtasks, its status is completed) it carries `data-progress-main-complete="true"`, swaps the solid hollow circle for the green circular check, and its title fades to 80% like the completed subtasks and history rows. Main task titles (history
   included) use regular weight (`font-weight: 400`), subtask titles are one size smaller (10.5px, line-height
   1.3), and rows sit tight (2px 5px padding, zero list gap). The in-progress subtask is neither
-  bold nor boxed: no background tint, no highlighted border, only the accent spinner and body text
-  color. Pending subtasks render the same spinner geometry as a static frame
+  bold nor boxed: no background tint, no highlighted border, only the blue `--progress-active`
+  spinner (`#245bce` light, `#60a5fa` dark, independent of the theme accent) and body text color. Pending subtasks render the same spinner geometry as a static frame
   (`progress-spinner-static` span wrapping the SVG), dimmed with `--text-dim` mix, equal dot
   opacity and no animation. Subtasks are indented under the current main task (18px) with no vertical guide line;
   the indent lines each subtask icon's left edge up with the parent main task title's left edge.
