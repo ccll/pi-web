@@ -235,3 +235,9 @@
 - [x] 39.1 `components/ProgressPanel.tsx`：`ProgressStatusIcon` 的待办/主任务空心圆同时渲染桌面 `span.progress-task-dot` 与移动端 `svg.progress-task-dot-mobile`；主任务行桌面为 `border-style: solid`，移动端无 `pathLength`、`dasharray`、`dashoffset`
 - [x] 39.2 `app/progress-panel.css`：恢复 `.progress-task-dot` 原 11.5px 1.5px 虚线 CSS 边框（主任务行 `margin-right: 0.25px` + `border-style: solid`）；`.progress-task-dot-mobile` 默认 `display: none`，`@media (max-width: 640px)` 隐藏 `.progress-task-dot` 并显示 `.progress-task-dot-mobile`，SVG 8 段对称虚线样式保持不变
 - [x] 39.3 测试与场景：`components/ProgressPanel.test.mjs` 断言桌面 CSS 虚线/实线规则、SVG 样式与 640px 媒体切换；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与真实页面验证后只部署 4082
+
+## 40. 放大运行中转圈并用其静帧作为待办图标
+
+- [x] 40.1 `components/ProgressPanel.tsx`：抽取 `ProgressSpinnerDots` 供进行中与待办共用；`progress-spinner` 与 `progress-spinner-static` 使用 13px SVG、相同 8 点坐标与透明度渐尾；待办子任务用 `progress-spinner-static` 静帧，主任务行仍用 `mainRing` 实线空心圆
+- [x] 40.2 `app/progress-panel.css`：`.progress-spinner, .progress-spinner-static` 宽高 13px、`margin-top: 0.5px`、左右 `-0.5px` 保持 12px 布局盒与 x=6/y=7px 中心；仅 `.progress-spinner` 旋转，`.progress-spinner-static` 无动画并使用弱化中性色；桌面主任务实线圆与移动端 SVG 实线圆保留
+- [x] 40.3 测试与场景：`components/ProgressPanel.test.mjs` 断言转圈与待办静帧均为 13px、待办圆点几何/透明度与运行中一致、静帧无动画、中心与外径计算更新；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与真实页面验证后只部署 4082

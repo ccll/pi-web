@@ -95,13 +95,12 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   current main task last as an expanded row (a solid hollow circle while open, green circular
   check once complete) with its plan-ordered subtask rows
   indented beneath it. Subtask rows use a green circular check for completed, an eight-dot rotating
-  ring for in-progress (no closed spinner circle), and a dashed hollow circle for pending. Desktop
-  uses the original CSS hollow circles (solid for the main row, 1.5px dashed for pending); at the
-  mobile breakpoint (`max-width: 640px`) they hide and swap to the SVG variants, 12px rings at 1:1
-  CSS pixel coordinates with eight thin dashes (`pathLength="8"`, `stroke-dasharray="0.62 0.38"`,
-  `stroke-dashoffset="0.31"`) that stay crisp, symmetric and truly round where a dashed CSS border
-  collapses into coarse corner segments. All three sit in a 12px column, share a visual diameter of
-  about 11.3-11.5px, and centre on the same y (7px) in the row. The header always shows the current main task title
+  ring for in-progress (no closed spinner circle), and the same eight-dot ring as a motionless,
+  dimmed static frame for pending. The running spinner and pending frame are 13px SVGs (about
+  12.46px outer diameter, a touch larger than the 11.475px check), using -0.5px side margins and a
+  0.5px top margin so their 12px layout box, x=6 and y=7 centres stay aligned with the other icons.
+  The main task's open hollow circle keeps the desktop CSS 1.5px solid border and swaps to the
+  mobile-only 12px solid SVG ring at `max-width: 640px` (both 11.5px outer diameter, centre y=7px). The header always shows the current main task title
   (never the active subtask title, never `allDone`); the count is the current main task's subtask
   count. `ProgressTaskList` and the panel accept an optional `onOpenAnchor`: when an anchor exists
   and the callback is provided, history rows, completed/in-progress subtasks and the current main
@@ -136,21 +135,22 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   the arc on its new share at once instead of snapping back to the old completed edge. Completed
   subtask titles fade to 80% with no strike-through and keep the original green circular check
   (success-filled circle with a check); history main task rows are faded rows with the same green circular check above the current main row,
-  spaced exactly like the other main task rows (2px 5px row padding, gap 0, no extra gap or divider line), and the current main row keeps its text color while work is open with a solid hollow circle in the 12px icon column (pending subtasks use the dashed CSS circle, both hidden on mobile by the media query below); once its subtasks are all completed (or, with no subtasks, its status is completed) it carries `data-progress-main-complete="true"`, swaps the solid hollow circle for the green circular check, and its title fades to 80% like the completed subtasks and history rows. Main task titles (history
+  spaced exactly like the other main task rows (2px 5px row padding, gap 0, no extra gap or divider line), and the current main row keeps its text color while work is open with a solid hollow circle in the 12px icon column (pending subtasks use the spinner's frozen eight-dot frame, dimmed and motionless); once its subtasks are all completed (or, with no subtasks, its status is completed) it carries `data-progress-main-complete="true"`, swaps the solid hollow circle for the green circular check, and its title fades to 80% like the completed subtasks and history rows. Main task titles (history
   included) use regular weight (`font-weight: 400`), subtask titles are one size smaller (10.5px, line-height
   1.3), and rows sit tight (2px 5px padding, zero list gap). The in-progress subtask is neither
   bold nor boxed: no background tint, no highlighted border, only the accent spinner and body text
-  color. Subtasks are indented under the current main task (18px) with no vertical guide line;
+  color. Pending subtasks render the same spinner geometry as a static frame
+  (`progress-spinner-static`), dimmed with `--text-dim` mix and no animation. Subtasks are indented under the current main task (18px) with no vertical guide line;
   the indent lines each subtask icon's left edge up with the parent main task title's left edge.
-  Desktop hollow circles are `span.progress-task-dot` (11.5px, 1.5px dashed CSS border; the main
-  row sets `border-style: solid` and a 0.25px right margin to fill the 12px icon column). Mobile-only
-  `svg.progress-task-dot-mobile` stays `display: none` until `@media (max-width: 640px)`, where the
-  CSS dot hides and the SVG shows; it is a 12px ring in a 1:1 CSS pixel viewBox
-  (`viewBox="0 0 12 12"`, `cx=6`, `cy=6`, `r=5`, CSS `stroke-width: 1.5`) so it keeps the
-  completed check and spinner's 11.5px outer diameter and y=7px centre without fractional
-  scaling. Pending subtasks carry `pathLength="8"`, `stroke-dasharray="0.62 0.38"` and
-  `stroke-dashoffset="0.31"` for eight thin line dashes whose half-dash offset centers one dash at
-  the path start, giving horizontal and vertical symmetry, while the main row is solid. No mount animation (the panel appears immediately when switching
+  Desktop main-task hollow circles are `span.progress-task-dot` (11.5px, 1.5px solid CSS border
+  with a 0.25px right margin filling the 12px icon column). Mobile-only `svg.progress-task-dot-mobile`
+  stays `display: none` until `@media (max-width: 640px)`, where the CSS dot hides and the solid SVG
+  ring shows; it is a 12px ring in a 1:1 CSS pixel viewBox (`viewBox="0 0 12 12"`, `cx=6`, `cy=6`,
+  `r=5`, CSS `stroke-width: 1.5`) at the same 11.5px outer diameter and y=7px centre. Pending
+  subtasks render `svg.progress-spinner-static` with the running spinner's exact eight dot
+  coordinates and opacity tail, at 13px (about 12.46px outer diameter) with -0.5px side margins and
+  `margin-top: 0.5px`; it shares the geometry rule with `.progress-spinner` but has no animation
+  and uses the dim pending color. No mount animation (the panel appears immediately when switching
   sessions), reduced-motion handling stops both ring animations, the meter active pulse and the
   spinner, and keeps the active slice and meter visible at their static 0.55 opacity so they stay
   distinct from the solid completed arc. Clickable rows keep their 2px 5px row padding and 6px gap;

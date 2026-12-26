@@ -507,15 +507,27 @@
 }
 
 /* An eight-dot ring that turns like a small flower of petals instead of a
-   closed circle. */
-.progress-spinner {
+   closed circle. It is slightly larger than the 12px status column and uses
+   negative side margins so its 12px layout box stays aligned with the other
+   icons; the static variant is the same frozen frame, dimmed for pending. */
+.progress-spinner,
+.progress-spinner-static {
   flex: 0 0 auto;
-  width: 12px;
-  height: 12px;
-  margin-top: 1px;
+  width: 13px;
+  height: 13px;
+  margin-top: 0.5px;
+  margin-left: -0.5px;
+  margin-right: -0.5px;
   color: var(--accent);
   transform-origin: center;
+}
+
+.progress-spinner {
   animation: progress-panel-spin 0.9s linear infinite;
+}
+
+.progress-spinner-static {
+  color: color-mix(in srgb, var(--text-dim) 65%, transparent);
 }
 
 @keyframes progress-panel-spin {
@@ -524,32 +536,28 @@
   }
 }
 
-/* Desktop keeps the CSS dashed/solid hollow circle of the original thin-line
-   ring. Mobile hides it in favor of the 12px SVG ring below, whose symmetric
-   dashes avoid coarse CSS dashed-border corners on phones. */
+/* Desktop main-task hollow circle: kept as the CSS thin-line ring. Mobile
+   hides it in favor of the 12px SVG ring below at the mobile breakpoint. */
 .progress-task-dot {
   flex: 0 0 auto;
   width: 11.5px;
   height: 11.5px;
   margin-top: 1.25px;
   margin-left: 0.25px;
-  border: 1.5px dashed color-mix(in srgb, var(--text-dim) 65%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--text-dim) 65%, transparent);
   border-radius: 50%;
 }
 
-/* The main row's hollow circle is solid while pending subtasks stay dashed,
-   and it fills the same 12px icon column the other status icons use so the
-   main title and the 18px-indented subtask icons keep their alignment. */
+/* The main row's hollow circle fills the same 12px icon column the other
+   status icons use so the main title and the 18px-indented subtask icons keep
+   their alignment. */
 .progress-main-row .progress-task-dot {
   margin-right: 0.25px;
-  border-style: solid;
 }
 
-/* Mobile-only SVG ring: 12px at 1:1 CSS pixel coordinates, with 8 symmetric
-   thin dashes (pathLength 8, dasharray 0.62/0.38, half-dash offset 0.31) and
-   the same 1.5px stroke thickness as the desktop CSS ring. r=5 plus a 1.5-unit
-   stroke keeps the 11.5px outer diameter and y=7px centre; the main row uses
-   the solid variant without pathLength/dasharray/dashoffset. */
+/* Mobile-only solid SVG ring for the main row: 12px at 1:1 CSS pixel
+   coordinates; r=5 plus a 1.5-unit stroke keeps the 11.5px outer diameter and
+   y=7px centre of the desktop CSS ring. */
 .progress-task-dot-mobile {
   display: none;
   flex: 0 0 auto;

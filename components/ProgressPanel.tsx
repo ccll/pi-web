@@ -75,12 +75,32 @@ export function nextProgressPanelModeState(
   }
 }
 
+function ProgressSpinnerDots() {
+  return (
+    <>
+      {Array.from({ length: 8 }, (_, index) => {
+        const angle = (index / 8) * Math.PI * 2;
+        return (
+          <circle
+            key={index}
+            cx={8 + Math.sin(angle) * 6.0667}
+            cy={8 - Math.cos(angle) * 6.0667}
+            r="1.6"
+            fill="currentColor"
+            opacity={0.22 + index * 0.11}
+          />
+        );
+      })}
+    </>
+  );
+}
+
 function ProgressStatusIcon({
   status,
-  pendingRing = "dashed",
+  mainRing = false,
 }: {
   status: ProgressTaskStatus;
-  pendingRing?: "solid" | "dashed";
+  mainRing?: boolean;
 }) {
   if (status === "completed") {
     return (
@@ -92,42 +112,23 @@ function ProgressStatusIcon({
   }
   if (status === "in_progress") {
     return (
-      <svg className="progress-spinner" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
-        {Array.from({ length: 8 }, (_, index) => {
-          const angle = (index / 8) * Math.PI * 2;
-          return (
-            <circle
-              key={index}
-              cx={8 + Math.sin(angle) * 6.0667}
-              cy={8 - Math.cos(angle) * 6.0667}
-              r="1.6"
-              fill="currentColor"
-              opacity={0.22 + index * 0.11}
-            />
-          );
-        })}
+      <svg className="progress-spinner" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
+        <ProgressSpinnerDots />
+      </svg>
+    );
+  }
+  if (!mainRing) {
+    return (
+      <svg className="progress-spinner-static" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
+        <ProgressSpinnerDots />
       </svg>
     );
   }
   return (
     <>
       <span className="progress-task-dot" aria-hidden="true" />
-      <svg
-        className={`progress-task-dot-mobile is-${pendingRing}`}
-        width="12"
-        height="12"
-        viewBox="0 0 12 12"
-        aria-hidden="true"
-      >
-        <circle
-          className="progress-task-dot-ring"
-          cx="6"
-          cy="6"
-          r="5"
-          pathLength={pendingRing === "dashed" ? 8 : undefined}
-          strokeDasharray={pendingRing === "dashed" ? "0.62 0.38" : undefined}
-          strokeDashoffset={pendingRing === "dashed" ? 0.31 : undefined}
-        />
+      <svg className="progress-task-dot-mobile" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+        <circle className="progress-task-dot-ring" cx="6" cy="6" r="5" />
       </svg>
     </>
   );
@@ -206,7 +207,7 @@ export function ProgressTaskList({
   const mainAnchor = progress.anchors?.mainTask;
   const mainContent = (
     <>
-      <ProgressStatusIcon status={mainComplete ? "completed" : "pending"} pendingRing="solid" />
+      <ProgressStatusIcon status={mainComplete ? "completed" : "pending"} mainRing />
       <span className="progress-main-title">{progress.mainTask.title}</span>
     </>
   );
