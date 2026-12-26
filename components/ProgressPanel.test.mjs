@@ -294,7 +294,7 @@ test("the main task timeline runs in history order with green history checks and
     history: [],
   });
   const pendingStatic = pendingHtml.match(/<span class="progress-spinner-static"[^>]*>[\s\S]*?<\/span>/)?.[0] ?? "";
-  assert.match(pendingStatic, /^<span class="progress-spinner-static" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 16 16">/);
+  assert.match(pendingStatic, /^<span class="progress-spinner-static" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16">/);
   const staticCircles = [...pendingStatic.matchAll(/<circle cx="([^"]+)" cy="([^"]+)" r="([^"]+)" fill="currentColor" opacity="([^"]+)"/g)]
     .map((match) => ({ position: match.slice(1, 4).join("|"), opacity: match[4] }));
   assert.equal(staticCircles.length, 8, "the pending icon is the spinner's eight-dot frame");
@@ -340,26 +340,26 @@ test("the main task timeline runs in history order with green history checks and
   assert.match(css, /\.progress-task-icon-fill \{[^}]*fill: color-mix\(in srgb, var\(--success\) 16%, transparent\);/);
   assert.doesNotMatch(css, /\.progress-main-task > \.progress-task-list \{[^}]*border-left/);
 
-  // The running spinner and pending static frame are 13px SVGs: about 12.46px
-  // outer diameter, a touch larger than the 11.48px completed check. Negative
-  // side margins keep the 12px layout box and centre x=6; margin-top 0.5px
-  // keeps the centre at y=7px.
+  // The running spinner and pending static frame are back at the original 12px
+  // SVG size: 11.5px outer diameter matching the completed check, filling the
+  // 12px column with no negative margins, and margin-top 1px centring y at 7px.
   const spinnerSvg = html.match(/<span class="progress-spinner"[^>]*>[\s\S]*?<\/span>/)?.[0] ?? "";
-  assert.match(spinnerSvg, /^<span class="progress-spinner" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 16 16">/);
+  assert.match(spinnerSvg, /^<span class="progress-spinner" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16">/);
   const spinnerDots = [...spinnerSvg.matchAll(/<circle cx="([^"]+)" cy="([^"]+)" r="([^"]+)"/g)]
     .map((match) => ({ cx: Number(match[1]), cy: Number(match[2]), r: Number(match[3]) }));
   assert.equal(spinnerDots.length, 8);
   const spinnerExtent = Math.max(...spinnerDots.map((dot) => Math.hypot(dot.cx - 8, dot.cy - 8) + dot.r));
-  const spinnerDiameter = spinnerExtent * 2 * (13 / 16);
+  const spinnerDiameter = spinnerExtent * 2 * (12 / 16);
   const completedOuterDiameter = (7 + 1.3 / 2) * 2 * (12 / 16);
   assert.ok(Math.abs(spinnerExtent - 7.6667) < 0.01, `spinner extent ${spinnerExtent}`);
-  assert.ok(Math.abs(spinnerDiameter - 12.4583) < 0.05, `spinner ${spinnerDiameter} vs 12.4583`);
-  assert.ok(spinnerDiameter > completedOuterDiameter + 0.9 && spinnerDiameter < completedOuterDiameter + 1.1, `spinner ${spinnerDiameter} vs check ${completedOuterDiameter}`);
+  assert.ok(Math.abs(spinnerDiameter - 11.5) < 0.05, `spinner ${spinnerDiameter} vs 11.5`);
+  assert.ok(Math.abs(spinnerDiameter - completedOuterDiameter) < 0.05, `spinner ${spinnerDiameter} vs check ${completedOuterDiameter}`);
   const spinnerGeometryRule = css.match(/\.progress-spinner,\s*\.progress-spinner-static \{([^}]*)\}/)?.[1] ?? "";
-  assert.match(spinnerGeometryRule, /display: block;[\s\S]*width: 13px;[\s\S]*height: 13px;[\s\S]*margin-top: 0\.5px;[\s\S]*margin-left: -0\.5px;[\s\S]*margin-right: -0\.5px;[\s\S]*transform-origin: 50% 50%;/);
+  assert.match(spinnerGeometryRule, /display: block;[\s\S]*width: 12px;[\s\S]*height: 12px;[\s\S]*margin-top: 1px;[\s\S]*transform-origin: 50% 50%;/);
+  assert.doesNotMatch(spinnerGeometryRule, /margin-(left|right):/);
   assert.doesNotMatch(spinnerGeometryRule, /color:/);
   const spinnerInnerSvgRule = css.match(/\.progress-spinner svg,\s*\.progress-spinner-static svg \{([^}]*)\}/)?.[1] ?? "";
-  assert.match(spinnerInnerSvgRule, /display: block;[\s\S]*width: 13px;[\s\S]*height: 13px;/);
+  assert.match(spinnerInnerSvgRule, /display: block;[\s\S]*width: 12px;[\s\S]*height: 12px;/);
   const spinnerRule = css.match(/\.progress-spinner \{[^}]*\}/)?.[0] ?? "";
   assert.match(spinnerRule, /color: var\(--progress-active\);[\s\S]*animation: progress-panel-spin 0\.9s linear infinite;/);
   assert.doesNotMatch(spinnerRule, /--accent/);
@@ -377,12 +377,13 @@ test("the main task timeline runs in history order with green history checks and
   assert.doesNotMatch(panelSource, /ProgressMainChevron/);
   // The main-row dot SVG is 1:1 CSS pixels (12px viewBox 0 0 12 12), and its
   // r=5 ring with CSS stroke-width 1.5 gives an exact 11.5px outer diameter.
-  // Centres: completed icon svg (1 + 12/2 = 7), spinner/static (0.5 + 13/2 = 7),
+  // Centres: completed icon svg (1 + 12/2 = 7), spinner/static (1 + 12/2 = 7),
   // mobile main dot (1 + 12/2 = 7), desktop dot span (1.25 + 11.5/2 = 7).
-  // Horizontally spinner/static (-0.5 + 13/2 = 6) match 12px icons (6).
-  assert.equal(1 + 12 / 2, 0.5 + 13 / 2);
+  // Horizontally 12px icons centre at 6 and the desktop dot's 0.25px left margin
+  // matches them (0.25 + 11.5/2 = 6).
+  assert.equal(1 + 12 / 2, 7);
+  assert.equal(1.25 + 11.5 / 2, 7);
   assert.equal(12 / 2, 0.25 + 11.5 / 2);
-  assert.equal(-0.5 + 13 / 2, 12 / 2);
   // Main task rows (history and current) share one spacing rule: equal 2px 5px
   // row padding, zero gaps, and no extra margin/padding or divider between the
   // last history row and the current main task row.

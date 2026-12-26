@@ -113,7 +113,7 @@ function ProgressStatusIcon({
   if (status === "in_progress") {
     return (
       <span className="progress-spinner" aria-hidden="true">
-        <svg width="13" height="13" viewBox="0 0 16 16">
+        <svg width="12" height="12" viewBox="0 0 16 16">
           <ProgressSpinnerDots />
         </svg>
       </span>
@@ -122,7 +122,7 @@ function ProgressStatusIcon({
   if (!mainRing) {
     return (
       <span className="progress-spinner-static" aria-hidden="true">
-        <svg width="13" height="13" viewBox="0 0 16 16">
+        <svg width="12" height="12" viewBox="0 0 16 16">
           <ProgressSpinnerDots uniform />
         </svg>
       </span>

@@ -97,10 +97,9 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   indented beneath it. Subtask rows use a green circular check for completed, an eight-dot rotating
   ring for in-progress (no closed spinner circle), and the same eight-dot ring as a motionless,
   dimmed static frame for pending with every dot at equal brightness (the running spinner keeps
-  its opacity gradient tail). The running spinner and pending frame are 13px outer spans wrapping
-  13px SVGs (about 12.46px outer diameter, a touch larger than the 11.475px check), using -0.5px
-  side margins and a 0.5px top margin so their 12px layout box, x=6 and y=7 centres stay aligned
-  with the other icons. Rotation runs on the outer HTML span with `transform-origin: 50% 50%`
+  its opacity gradient tail). The running spinner and pending frame are back at the original 12px
+  outer span/SVG size (11.5px outer diameter, matching the 11.475px check), filling the 12px icon
+  column with `margin-top: 1px` so the x=6 and y=7 centres stay aligned with the other icons. Rotation runs on the outer HTML span with `transform-origin: 50% 50%`
   rather than on the SVG root, whose CSS transform-origin can drift off-centre on mobile WebKit
   and zoomed pages.
   The main task's open hollow circle keeps the desktop CSS 1.5px solid border and swaps to the
@@ -152,9 +151,9 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   stays `display: none` until `@media (max-width: 640px)`, where the CSS dot hides and the solid SVG
   ring shows; it is a 12px ring in a 1:1 CSS pixel viewBox (`viewBox="0 0 12 12"`, `cx=6`, `cy=6`,
   `r=5`, CSS `stroke-width: 1.5`) at the same 11.5px outer diameter and y=7px centre. Pending
-  subtasks render `span.progress-spinner-static` around the 13px SVG with the running spinner's
-  exact eight dot coordinates but uniform opacity 1, at 13px (about 12.46px outer diameter) with
-  -0.5px side margins and `margin-top: 0.5px`; it shares the geometry rule with `.progress-spinner`
+  subtasks render `span.progress-spinner-static` around the original 12px SVG with the running
+  spinner's exact eight dot coordinates but uniform opacity 1 (11.5px outer diameter,
+  `margin-top: 1px`, no negative margins); it shares the geometry rule with `.progress-spinner`
   (outer span `transform-origin: 50% 50%`) but has no animation and uses the dim pending color. No mount animation (the panel appears immediately when switching
   sessions), reduced-motion handling stops both ring animations, the meter active pulse and the
   spinner, and keeps the active slice and meter visible at their static 0.55 opacity so they stay
