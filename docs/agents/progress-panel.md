@@ -102,9 +102,10 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   column with `margin-top: 1px` so the x=6 and y=7 centres stay aligned with the other icons. Rotation runs on the outer HTML span with `transform-origin: 50% 50%`
   rather than on the SVG root, whose CSS transform-origin can drift off-centre on mobile WebKit
   and zoomed pages.
-  The main task's open hollow circle keeps the desktop CSS 2px solid border that thickens inward,
-  and swaps to the mobile-only 12px solid SVG ring at `max-width: 640px` (`r=4.75`,
-  `stroke-width: 2`; both 11.5px outer diameter, 7.5px inner hole, centre y=7px). The header always shows the current main task title
+  The main task's open hollow circle keeps the desktop CSS 2px solid border that thickens inward
+  (11.5px outer diameter, 7.5px inner hole), and swaps to the mobile-only 12px solid SVG ring at
+  `max-width: 640px` (`r=5`, `stroke-width: 1.5`; same 11.5px outer diameter, 8.5px inner hole,
+  centre y=7px). The header always shows the current main task title
   (never the active subtask title, never `allDone`); the count is the current main task's subtask
   count. `ProgressTaskList` and the panel accept an optional `onOpenAnchor`: when an anchor exists
   and the callback is provided, history rows, completed/in-progress subtasks and the current main
@@ -151,8 +152,9 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   border thickening inward, with a 0.25px right margin filling the 12px icon column). Mobile-only
   `svg.progress-task-dot-mobile` stays `display: none` until `@media (max-width: 640px)`, where the
   CSS dot hides and the solid SVG ring shows; it is a 12px ring in a 1:1 CSS pixel viewBox
-  (`viewBox="0 0 12 12"`, `cx=6`, `cy=6`, `r=4.75`, CSS `stroke-width: 2`), keeping the same
-  11.5px outer diameter (7.5px inner hole) and y=7px centre. Pending
+  (`viewBox="0 0 12 12"`, `cx=6`, `cy=6`, `r=5`, CSS `stroke-width: 1.5`), keeping the same
+  11.5px outer diameter (8.5px inner hole) and y=7px centre while mobile stays at the original
+  1.5px line weight. Pending
   subtasks render `span.progress-spinner-static` around the original 12px SVG with the running
   spinner's exact eight dot coordinates but uniform opacity 1 (11.5px outer diameter,
   `margin-top: 1px`, no negative margins); it shares the geometry rule with `.progress-spinner`

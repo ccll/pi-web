@@ -269,3 +269,8 @@
 - [x] 45.1 `app/progress-panel.css`：`.progress-task-dot` 桌面边框从 1.5px 改为 2px（border-box 保持 11.5px 外径，向内加粗，内径 7.5px）；`.progress-task-dot-ring` 描边改为 2px
 - [x] 45.2 `components/ProgressPanel.tsx`：主任务移动端 SVG 圆环半径从 `r=5` 改为 `r=4.75`，配合 2px 描边保持 11.5px 外径与 7.5px 内径
 - [x] 45.3 测试与场景：`components/ProgressPanel.test.mjs` 断言 2px 边框/描边、`r=4.75`、桌面与移动端外径均 11.5px 且内径均 7.5px；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与真实页面验证后只部署 4082
+
+## 46. 移动端主任务空心圆保持 1.5px 描边
+
+- [x] 46.1 `components/ProgressPanel.tsx`：主任务移动端 SVG 圆环恢复 `r="5"`；`app/progress-panel.css` 的 `.progress-task-dot-ring` 描边恢复 `1.5px`，桌面 `.progress-task-dot` 仍保留 2px 向内加粗边框
+- [x] 46.2 测试与场景：`components/ProgressPanel.test.mjs` 断言桌面 2px 边框外径 11.5px/内径 7.5px、移动端 r=5 + stroke-width 1.5 外径 11.5px/内径 8.5px；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与真实页面验证后只部署 4082

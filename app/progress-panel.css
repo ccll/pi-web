@@ -564,8 +564,8 @@
 }
 
 /* Mobile-only solid SVG ring for the main row: 12px at 1:1 CSS pixel
-   coordinates; r=4.75 plus a 2-unit stroke thickens inward while keeping the
-   same 11.5px outer diameter and y=7px centre as the desktop CSS ring. */
+   coordinates; it keeps the original 1.5px stroke with r=5 (11.5px outer
+   diameter, 8.5px inner hole, y=7px centre) while only desktop thickens inward. */
 .progress-task-dot-mobile {
   display: none;
   flex: 0 0 auto;
@@ -578,7 +578,7 @@
 .progress-task-dot-ring {
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 1.5;
 }
 
 /* The expanded view of an update_progress tool call: the same plan-ordered
