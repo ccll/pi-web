@@ -117,7 +117,7 @@ test("renders the expanded panel in plan order with every task status", () => {
   assert.deepEqual(subtaskTitles(html), ["Read the chat", "Draw the panel", "Add the tool", "Verify it", "Write docs"]);
   // Only the active subtask spins; the main task row carries the solid hollow circle instead.
   assert.equal(html.match(/class="progress-spinner"/g)?.length, 1);
-  const subtaskSpinner = html.match(/<li class="progress-task" data-progress-status="in_progress">\s*<svg class="progress-spinner"[\s\S]*?<\/svg>/)?.[0] ?? "";
+  const subtaskSpinner = html.match(/<li class="progress-task" data-progress-status="in_progress">\s*<span class="progress-spinner"[\s\S]*?<\/span>/)?.[0] ?? "";
   assert.equal((subtaskSpinner.match(/<circle/g) ?? []).length, 8, "the spinner is an eight-dot ring");
   assert.doesNotMatch(html, /progress-panel-ring-pulse/);
   assert.match(html, /class="progress-panel-ring is-active is-active-slice"/);
@@ -293,13 +293,13 @@ test("the main task timeline runs in history order with green history checks and
     tasks: [{ title: "Pending step", status: "pending" }],
     history: [],
   });
-  const pendingStatic = pendingHtml.match(/<svg class="progress-spinner-static"[^>]*>[\s\S]*?<\/svg>/)?.[0] ?? "";
-  assert.match(pendingStatic, /width="13" height="13" viewBox="0 0 16 16"/);
+  const pendingStatic = pendingHtml.match(/<span class="progress-spinner-static"[^>]*>[\s\S]*?<\/span>/)?.[0] ?? "";
+  assert.match(pendingStatic, /^<span class="progress-spinner-static" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 16 16">/);
   const staticCircles = [...pendingStatic.matchAll(/<circle cx="([^"]+)" cy="([^"]+)" r="([^"]+)" fill="currentColor" opacity="([^"]+)"/g)]
     .map((match) => ({ position: match.slice(1, 4).join("|"), opacity: match[4] }));
   assert.equal(staticCircles.length, 8, "the pending icon is the spinner's eight-dot frame");
   assert.deepEqual(staticCircles.map(({ opacity }) => opacity), Array(8).fill("1"), "pending static dots have equal brightness");
-  const runningSvg = html.match(/<svg class="progress-spinner"[\s\S]*?<\/svg>/)?.[0] ?? "";
+  const runningSvg = html.match(/<span class="progress-spinner"[^>]*>[\s\S]*?<\/span>/)?.[0] ?? "";
   const runningCircles = [...runningSvg.matchAll(/<circle cx="([^"]+)" cy="([^"]+)" r="([^"]+)" fill="currentColor" opacity="([^"]+)"/g)]
     .map((match) => ({ position: match.slice(1, 4).join("|"), opacity: match[4] }));
   assert.deepEqual(staticCircles.map(({ position }) => position), runningCircles.map(({ position }) => position), "pending uses the spinner's dot geometry");
@@ -344,7 +344,8 @@ test("the main task timeline runs in history order with green history checks and
   // outer diameter, a touch larger than the 11.48px completed check. Negative
   // side margins keep the 12px layout box and centre x=6; margin-top 0.5px
   // keeps the centre at y=7px.
-  const spinnerSvg = html.match(/<svg class="progress-spinner"[\s\S]*?<\/svg>/)?.[0] ?? "";
+  const spinnerSvg = html.match(/<span class="progress-spinner"[^>]*>[\s\S]*?<\/span>/)?.[0] ?? "";
+  assert.match(spinnerSvg, /^<span class="progress-spinner" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 16 16">/);
   const spinnerDots = [...spinnerSvg.matchAll(/<circle cx="([^"]+)" cy="([^"]+)" r="([^"]+)"/g)]
     .map((match) => ({ cx: Number(match[1]), cy: Number(match[2]), r: Number(match[3]) }));
   assert.equal(spinnerDots.length, 8);
@@ -355,7 +356,9 @@ test("the main task timeline runs in history order with green history checks and
   assert.ok(Math.abs(spinnerDiameter - 12.4583) < 0.05, `spinner ${spinnerDiameter} vs 12.4583`);
   assert.ok(spinnerDiameter > completedOuterDiameter + 0.9 && spinnerDiameter < completedOuterDiameter + 1.1, `spinner ${spinnerDiameter} vs check ${completedOuterDiameter}`);
   const spinnerGeometryRule = css.match(/\.progress-spinner,\s*\.progress-spinner-static \{([^}]*)\}/)?.[1] ?? "";
-  assert.match(spinnerGeometryRule, /width: 13px;[\s\S]*height: 13px;[\s\S]*margin-top: 0\.5px;[\s\S]*margin-left: -0\.5px;[\s\S]*margin-right: -0\.5px;/);
+  assert.match(spinnerGeometryRule, /display: block;[\s\S]*width: 13px;[\s\S]*height: 13px;[\s\S]*margin-top: 0\.5px;[\s\S]*margin-left: -0\.5px;[\s\S]*margin-right: -0\.5px;[\s\S]*transform-origin: 50% 50%;/);
+  const spinnerInnerSvgRule = css.match(/\.progress-spinner svg,\s*\.progress-spinner-static svg \{([^}]*)\}/)?.[1] ?? "";
+  assert.match(spinnerInnerSvgRule, /display: block;[\s\S]*width: 13px;[\s\S]*height: 13px;/);
   const spinnerRule = css.match(/\.progress-spinner \{[^}]*\}/)?.[0] ?? "";
   assert.match(spinnerRule, /animation: progress-panel-spin 0\.9s linear infinite;/);
   const spinnerStaticRule = css.match(/(?:^|\n)\.progress-spinner-static \{[^}]*color: color-mix[^}]*\}/)?.[0] ?? "";
@@ -433,7 +436,7 @@ test("completed and running task rows link to their interval start anchors", () 
   assert.match(html, /<button type="button" class="progress-row-link" data-progress-anchor="e-main"><span class="progress-task-dot" aria-hidden="true"><\/span><svg class="progress-task-dot-mobile"/);
   assert.match(html, /<span class="progress-main-title">Ship the panel<\/span><\/button>/);
   assert.match(html, /<button type="button" class="progress-row-link" data-progress-anchor="e-read"><svg class="progress-task-icon is-completed"[\s\S]*?<\/svg><span class="progress-task-title">Read<\/span><\/button>/);
-  assert.match(html, /<button type="button" class="progress-row-link" data-progress-anchor="e-draw"><svg class="progress-spinner"[\s\S]*?<\/svg><span class="progress-task-title">Draw<\/span><\/button>/);
+  assert.match(html, /<button type="button" class="progress-row-link" data-progress-anchor="e-draw"><span class="progress-spinner"[\s\S]*?<\/span><span class="progress-task-title">Draw<\/span><\/button>/);
   const pendingRow = html.match(/<li class="progress-task" data-progress-status="pending">[\s\S]*?<\/li>/)?.[0] ?? "";
   assert.match(pendingRow, /<span class="progress-task-title">Tool<\/span>/);
   assert.doesNotMatch(pendingRow, /progress-row-link|data-progress-anchor/);

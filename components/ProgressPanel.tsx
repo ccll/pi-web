@@ -112,16 +112,20 @@ function ProgressStatusIcon({
   }
   if (status === "in_progress") {
     return (
-      <svg className="progress-spinner" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
-        <ProgressSpinnerDots />
-      </svg>
+      <span className="progress-spinner" aria-hidden="true">
+        <svg width="13" height="13" viewBox="0 0 16 16">
+          <ProgressSpinnerDots />
+        </svg>
+      </span>
     );
   }
   if (!mainRing) {
     return (
-      <svg className="progress-spinner-static" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
-        <ProgressSpinnerDots uniform />
-      </svg>
+      <span className="progress-spinner-static" aria-hidden="true">
+        <svg width="13" height="13" viewBox="0 0 16 16">
+          <ProgressSpinnerDots uniform />
+        </svg>
+      </span>
     );
   }
   return (

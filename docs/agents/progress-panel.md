@@ -97,9 +97,12 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   indented beneath it. Subtask rows use a green circular check for completed, an eight-dot rotating
   ring for in-progress (no closed spinner circle), and the same eight-dot ring as a motionless,
   dimmed static frame for pending with every dot at equal brightness (the running spinner keeps
-  its opacity gradient tail). The running spinner and pending frame are 13px SVGs (about
-  12.46px outer diameter, a touch larger than the 11.475px check), using -0.5px side margins and a
-  0.5px top margin so their 12px layout box, x=6 and y=7 centres stay aligned with the other icons.
+  its opacity gradient tail). The running spinner and pending frame are 13px outer spans wrapping
+  13px SVGs (about 12.46px outer diameter, a touch larger than the 11.475px check), using -0.5px
+  side margins and a 0.5px top margin so their 12px layout box, x=6 and y=7 centres stay aligned
+  with the other icons. Rotation runs on the outer HTML span with `transform-origin: 50% 50%`
+  rather than on the SVG root, whose CSS transform-origin can drift off-centre on mobile WebKit
+  and zoomed pages.
   The main task's open hollow circle keeps the desktop CSS 1.5px solid border and swaps to the
   mobile-only 12px solid SVG ring at `max-width: 640px` (both 11.5px outer diameter, centre y=7px). The header always shows the current main task title
   (never the active subtask title, never `allDone`); the count is the current main task's subtask
@@ -141,17 +144,18 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   1.3), and rows sit tight (2px 5px padding, zero list gap). The in-progress subtask is neither
   bold nor boxed: no background tint, no highlighted border, only the accent spinner and body text
   color. Pending subtasks render the same spinner geometry as a static frame
-  (`progress-spinner-static`), dimmed with `--text-dim` mix, equal dot opacity and no animation. Subtasks are indented under the current main task (18px) with no vertical guide line;
+  (`progress-spinner-static` span wrapping the SVG), dimmed with `--text-dim` mix, equal dot
+  opacity and no animation. Subtasks are indented under the current main task (18px) with no vertical guide line;
   the indent lines each subtask icon's left edge up with the parent main task title's left edge.
   Desktop main-task hollow circles are `span.progress-task-dot` (11.5px, 1.5px solid CSS border
   with a 0.25px right margin filling the 12px icon column). Mobile-only `svg.progress-task-dot-mobile`
   stays `display: none` until `@media (max-width: 640px)`, where the CSS dot hides and the solid SVG
   ring shows; it is a 12px ring in a 1:1 CSS pixel viewBox (`viewBox="0 0 12 12"`, `cx=6`, `cy=6`,
   `r=5`, CSS `stroke-width: 1.5`) at the same 11.5px outer diameter and y=7px centre. Pending
-  subtasks render `svg.progress-spinner-static` with the running spinner's exact eight dot
-  coordinates but uniform opacity 1, at 13px (about 12.46px outer diameter) with -0.5px side
-  margins and `margin-top: 0.5px`; it shares the geometry rule with `.progress-spinner` but has no
-  animation and uses the dim pending color. No mount animation (the panel appears immediately when switching
+  subtasks render `span.progress-spinner-static` around the 13px SVG with the running spinner's
+  exact eight dot coordinates but uniform opacity 1, at 13px (about 12.46px outer diameter) with
+  -0.5px side margins and `margin-top: 0.5px`; it shares the geometry rule with `.progress-spinner`
+  (outer span `transform-origin: 50% 50%`) but has no animation and uses the dim pending color. No mount animation (the panel appears immediately when switching
   sessions), reduced-motion handling stops both ring animations, the meter active pulse and the
   spinner, and keeps the active slice and meter visible at their static 0.55 opacity so they stay
   distinct from the solid completed arc. Clickable rows keep their 2px 5px row padding and 6px gap;

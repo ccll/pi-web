@@ -509,9 +509,13 @@
 /* An eight-dot ring that turns like a small flower of petals instead of a
    closed circle. It is slightly larger than the 12px status column and uses
    negative side margins so its 12px layout box stays aligned with the other
-   icons; the static variant is the same frozen frame, dimmed for pending. */
+   icons; the static variant is the same frozen frame, dimmed for pending.
+   Rotation runs on the outer HTML span around its 50% centre rather than on
+   the SVG root, whose transform-origin can drift off-centre on mobile WebKit
+   and zoomed pages. */
 .progress-spinner,
 .progress-spinner-static {
+  display: block;
   flex: 0 0 auto;
   width: 13px;
   height: 13px;
@@ -519,7 +523,14 @@
   margin-left: -0.5px;
   margin-right: -0.5px;
   color: var(--accent);
-  transform-origin: center;
+  transform-origin: 50% 50%;
+}
+
+.progress-spinner svg,
+.progress-spinner-static svg {
+  display: block;
+  width: 13px;
+  height: 13px;
 }
 
 .progress-spinner {

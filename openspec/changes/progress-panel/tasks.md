@@ -246,3 +246,9 @@
 
 - [x] 41.1 `components/ProgressPanel.tsx`：`ProgressSpinnerDots` 增加 `uniform` 选项，进行中保持 `0.22..0.99` 透明度渐尾，待办静帧传入 `uniform` 使 8 个圆点统一 `opacity=1`
 - [x] 41.2 测试与场景：`components/ProgressPanel.test.mjs` 断言待办静帧 8 点坐标与转圈一致且全部 `opacity="1"`，进行中仍保留透明度渐尾；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与真实页面验证后只部署 4082
+
+## 42. 转圈旋转移到外层 HTML 容器以消除移动端偏心
+
+- [x] 42.1 `components/ProgressPanel.tsx`：进行中与待办静帧改为 `span.progress-spinner` / `span.progress-spinner-static` 包裹 13px SVG，动画只应用在外层 span，SVG 内保留 `ProgressSpinnerDots`（待办 uniform）
+- [x] 42.2 `app/progress-panel.css`：`.progress-spinner, .progress-spinner-static` `display: block`、13px、外边距不变、`transform-origin: 50% 50%`；新增 `.progress-spinner svg, .progress-spinner-static svg` 13px block；仅 `.progress-spinner` 播放旋转动画
+- [x] 42.3 测试与场景：`components/ProgressPanel.test.mjs` 断言外层 span 结构、内部 SVG 尺寸与 `transform-origin: 50% 50%`；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与真实页面验证（含移动端 WebKit 中心不漂移）后只部署 4082
