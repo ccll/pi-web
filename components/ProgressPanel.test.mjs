@@ -284,8 +284,9 @@ test("the main task timeline runs in history order with green history checks and
   assert.match(mainRow, /<span class="progress-task-dot" aria-hidden="true"><\/span><svg class="progress-task-dot-mobile" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle class="progress-task-dot-ring" cx="6" cy="6" r="5"><\/circle><\/svg>/);
   assert.doesNotMatch(mainRow, /progress-task-icon|is-completed|progress-spinner|progress-main-chevron/);
   // Pending subtasks reuse the running spinner's frozen frame: the same 13px
-  // eight-dot SVG (same dot coordinates and opacity tail), motionless and
-  // dimmed, while the main row keeps its solid hollow ring.
+  // eight-dot SVG geometry with uniform dot brightness (opacity 1, dimmed by
+  // color), motionless, while the running spinner keeps its opacity gradient
+  // and the main row keeps its solid hollow ring.
   const pendingHtml = renderView({
     version: 2,
     mainTask: { title: "Current block", status: "in_progress" },
@@ -295,12 +296,14 @@ test("the main task timeline runs in history order with green history checks and
   const pendingStatic = pendingHtml.match(/<svg class="progress-spinner-static"[^>]*>[\s\S]*?<\/svg>/)?.[0] ?? "";
   assert.match(pendingStatic, /width="13" height="13" viewBox="0 0 16 16"/);
   const staticCircles = [...pendingStatic.matchAll(/<circle cx="([^"]+)" cy="([^"]+)" r="([^"]+)" fill="currentColor" opacity="([^"]+)"/g)]
-    .map((match) => match.slice(1).join("|"));
+    .map((match) => ({ position: match.slice(1, 4).join("|"), opacity: match[4] }));
   assert.equal(staticCircles.length, 8, "the pending icon is the spinner's eight-dot frame");
+  assert.deepEqual(staticCircles.map(({ opacity }) => opacity), Array(8).fill("1"), "pending static dots have equal brightness");
   const runningSvg = html.match(/<svg class="progress-spinner"[\s\S]*?<\/svg>/)?.[0] ?? "";
   const runningCircles = [...runningSvg.matchAll(/<circle cx="([^"]+)" cy="([^"]+)" r="([^"]+)" fill="currentColor" opacity="([^"]+)"/g)]
-    .map((match) => match.slice(1).join("|"));
-  assert.deepEqual(staticCircles, runningCircles, "pending uses the exact spinner static frame");
+    .map((match) => ({ position: match.slice(1, 4).join("|"), opacity: match[4] }));
+  assert.deepEqual(staticCircles.map(({ position }) => position), runningCircles.map(({ position }) => position), "pending uses the spinner's dot geometry");
+  assert.deepEqual(runningCircles.map(({ opacity }) => opacity), ["0.22", "0.33", "0.44", "0.55", "0.66", "0.77", "0.88", "0.99"], "running spinner keeps its opacity gradient");
   const pendingMainDot = pendingHtml.match(/<span class="progress-task-dot" aria-hidden="true"><\/span><svg class="progress-task-dot-mobile"[^>]*>[\s\S]*?<\/svg>/)?.[0] ?? "";
   assert.match(pendingMainDot, /<circle class="progress-task-dot-ring" cx="6" cy="6" r="5"><\/circle>/);
   assert.doesNotMatch(pendingMainDot, /stroke-dasharray|stroke-dashoffset|pathLength/);

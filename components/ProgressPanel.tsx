@@ -75,7 +75,7 @@ export function nextProgressPanelModeState(
   }
 }
 
-function ProgressSpinnerDots() {
+function ProgressSpinnerDots({ uniform = false }: { uniform?: boolean }) {
   return (
     <>
       {Array.from({ length: 8 }, (_, index) => {
@@ -87,7 +87,7 @@ function ProgressSpinnerDots() {
             cy={8 - Math.cos(angle) * 6.0667}
             r="1.6"
             fill="currentColor"
-            opacity={0.22 + index * 0.11}
+            opacity={uniform ? 1 : 0.22 + index * 0.11}
           />
         );
       })}
@@ -120,7 +120,7 @@ function ProgressStatusIcon({
   if (!mainRing) {
     return (
       <svg className="progress-spinner-static" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
-        <ProgressSpinnerDots />
+        <ProgressSpinnerDots uniform />
       </svg>
     );
   }

@@ -241,3 +241,8 @@
 - [x] 40.1 `components/ProgressPanel.tsx`：抽取 `ProgressSpinnerDots` 供进行中与待办共用；`progress-spinner` 与 `progress-spinner-static` 使用 13px SVG、相同 8 点坐标与透明度渐尾；待办子任务用 `progress-spinner-static` 静帧，主任务行仍用 `mainRing` 实线空心圆
 - [x] 40.2 `app/progress-panel.css`：`.progress-spinner, .progress-spinner-static` 宽高 13px、`margin-top: 0.5px`、左右 `-0.5px` 保持 12px 布局盒与 x=6/y=7px 中心；仅 `.progress-spinner` 旋转，`.progress-spinner-static` 无动画并使用弱化中性色；桌面主任务实线圆与移动端 SVG 实线圆保留
 - [x] 40.3 测试与场景：`components/ProgressPanel.test.mjs` 断言转圈与待办静帧均为 13px、待办圆点几何/透明度与运行中一致、静帧无动画、中心与外径计算更新；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与真实页面验证后只部署 4082
+
+## 41. 待办静帧光点改为等亮度
+
+- [x] 41.1 `components/ProgressPanel.tsx`：`ProgressSpinnerDots` 增加 `uniform` 选项，进行中保持 `0.22..0.99` 透明度渐尾，待办静帧传入 `uniform` 使 8 个圆点统一 `opacity=1`
+- [x] 41.2 测试与场景：`components/ProgressPanel.test.mjs` 断言待办静帧 8 点坐标与转圈一致且全部 `opacity="1"`，进行中仍保留透明度渐尾；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与真实页面验证后只部署 4082
