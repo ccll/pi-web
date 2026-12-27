@@ -21,6 +21,7 @@ import { parseBrowserAddress } from "@/lib/browser-url";
 import { useBrowserSidebar } from "@/hooks/useBrowserSidebar";
 import { isAudioPath, isVideoPath } from "@/lib/file-types";
 import { dropDeletedFileTabs, movedFilePath, openFileTab, retargetFileTabId, retargetFileTabs, saveFileViewerState, saveParkedFileViewerState, switchFileWorkspace, updateKeptFileTabIds, type ParkedFileWorkspace } from "./file-tab-state";
+import { browserTabsForSession, forgetSessionPanelState, rememberSessionPanelState, resolveSessionPanelState, savedSessionPanelState, type SessionPanelState } from "./session-panel-state";
 import { dropFileDrafts, endFileDraft, hasUnsavedFileDraft, moveFileDrafts } from "@/lib/file-drafts";
 import { SettingsSectionIcon } from "./SettingsSectionIcon";
 import type { ProjectTrustFailure } from "./ProjectTrustDialog";
@@ -300,6 +301,8 @@ export function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(() => !initialNavigation.sidebarCollapsed);
   const desktopSidebarOpenRef = useRef(!initialNavigation.sidebarCollapsed);
   const [rightPanelOpen, setRightPanelOpen] = useState(false);
+  const rightPanelOpenRef = useRef(rightPanelOpen);
+  rightPanelOpenRef.current = rightPanelOpen;
   const [rightPanelExpanded, setRightPanelExpanded] = useState(false);
   const rightPanelFullWidth = rightPanelOpen && rightPanelExpanded && !isMobile;
   useEffect(() => {
@@ -590,6 +593,18 @@ export function AppShell() {
   // playing with no control in sight.
   const [fileTabs, setFileTabs] = useState<Tab[]>([]);
   const [activeFileTabId, setActiveFileTabId] = useState<string | null>(null);
+  const activeFileTabIdRef = useRef(activeFileTabId);
+  activeFileTabIdRef.current = activeFileTabId;
+  const sessionPanelStatesRef = useRef(new Map<string, SessionPanelState>());
+  const rememberSessionPanel = useCallback((sessionId: string | null | undefined) => {
+    rememberSessionPanelState(sessionPanelStatesRef.current, sessionId, {
+      open: rightPanelOpenRef.current,
+      activeTabId: activeFileTabIdRef.current,
+    });
+  }, []);
+  const forgetSessionPanel = useCallback((sessionId: string) => {
+    forgetSessionPanelState(sessionPanelStatesRef.current, sessionId);
+  }, []);
   const closeFileTabRef = useRef<(tabId: string) => void>(() => {});
   const {
     tabs: browserTabs,
@@ -665,7 +680,7 @@ export function AppShell() {
   );
   const panelTabs: Tab[] = orderPanelTabs([
     ...fileTabs,
-    ...browserTabs.map((tab) => ({
+    ...browserTabsForSession(browserTabs, selectedSession?.id).map((tab) => ({
       id: tab.id,
       label: browserTabLabel(tab, translate("browser.newTab")),
       filePath: tab.url || tab.title || translate("browser.newTab"),
@@ -718,10 +733,16 @@ export function AppShell() {
       if (!next) setRightPanelOpen(false);
     }
   }, [activeFileTabId, browserTabs, panelStripIds, removeBrowserTabsForSession]);
+  // Hidden browser tabs belong to other sessions and stay alive, so their ids
+  // keep their strip order while another session is on screen; closed tabs leave it.
+  const livePanelTabIdsKey = JSON.stringify([...new Set([
+    ...panelTabs.map((tab) => tab.id),
+    ...browserTabs.map((tab) => tab.id),
+  ])]);
   useEffect(() => {
-    const open = new Set(panelStripIds);
-    setPanelTabOrder((order) => order.every((id) => open.has(id)) ? order : order.filter((id) => open.has(id)));
-  }, [panelStripIds]);
+    const live = new Set(JSON.parse(livePanelTabIdsKey) as string[]);
+    setPanelTabOrder((order) => order.every((id) => live.has(id)) ? order : order.filter((id) => live.has(id)));
+  }, [livePanelTabIdsKey]);
 
   useEffect(() => {
     try {
@@ -878,6 +899,53 @@ export function AppShell() {
     setInitialNavigation(next);
     if (next.sessionId) setInitialSessionRestored(false);
   }, [initialNavigation]);
+  // Returning to a session restores the right panel exactly as it was left:
+  // open or hidden, and the tab that was active (including its browser tab).
+  // Sessions not visited since this page loaded keep the shared workspace and
+  // side-tab defaults; only an active browser tab of another session is repaired.
+  const sessionPanelSessionRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!catalogLoaded || !initialSessionRestored) return;
+    const sessionId = selectedSession?.id ?? null;
+    if (sessionPanelSessionRef.current === sessionId) return;
+    sessionPanelSessionRef.current = sessionId;
+    if (sessionId === null) return;
+    const sessionBrowserTabs = browserTabsForSession(browserTabs, sessionId);
+    let sideTabs: { sessionId: string; label: string; side: true }[] = [];
+    let restoredSideActive: string | null = null;
+    if (sideTabOwner) {
+      try {
+        const restored = restoreSideTabs(window.sessionStorage.getItem(sideTabsKey(sideTabOwner)), sideTabOwner, sessionCatalog);
+        sideTabs = restored.tabs;
+        restoredSideActive = restored.activeId === `agent:${sessionId}` ? null : restored.activeId;
+      } catch { /* storage is optional */ }
+    }
+    const fallbackActiveTabId = restoredSideActive ?? sessionBrowserTabs.at(-1)?.id ?? fileTabs.at(-1)?.id ?? terminalTabs.at(-1)?.id ?? null;
+    const saved = savedSessionPanelState(sessionPanelStatesRef.current, sessionId);
+    if (saved === null) {
+      const activeBrowserElsewhere = activeFileTabId !== null
+        && activeFileTabId.startsWith("browser:")
+        && !sessionBrowserTabs.some((tab) => tab.id === activeFileTabId);
+      if (activeBrowserElsewhere) setActiveFileTabId(fallbackActiveTabId);
+      return;
+    }
+    const availableAgentTabs = new Set([
+      ...agentTabs.filter((tab) => !tab.side).map((tab) => `agent:${tab.sessionId}`),
+      ...sideTabs.map((tab) => `agent:${tab.sessionId}`),
+    ]);
+    const tabAvailable = (tabId: string): boolean => {
+      if (tabId.startsWith("browser:")) return sessionBrowserTabs.some((tab) => tab.id === tabId);
+      if (tabId.startsWith("agent:")) return tabId !== `agent:${sessionId}` && availableAgentTabs.has(tabId);
+      if (tabId.startsWith("file:")) return fileTabs.some((tab) => tab.id === tabId);
+      if (tabId.startsWith("terminal:")) return terminalTabs.some((tab) => tab.id === tabId);
+      if (tabId.startsWith(LONG_LIVED_UI_TAB_PREFIX)) return longLivedTabs.some((tab) => tab.id === tabId);
+      if (tabId === GIT_HISTORY_TAB_ID) return gitHistoryCwd !== null;
+      return false;
+    };
+    const restored = resolveSessionPanelState(saved, { tabAvailable, fallbackActiveTabId });
+    setActiveFileTabId(restored.activeTabId);
+    setRightPanelOpen(restored.open);
+  }, [activeFileTabId, agentTabs, browserTabs, catalogLoaded, fileTabs, gitHistoryCwd, initialSessionRestored, longLivedTabs, selectedSession?.id, sessionCatalog, sideTabOwner, terminalTabs]);
   // Suppresses sessionKey bump in handleCwdChange during the initial URL restore
   const suppressCwdBumpRef = useRef(false);
   // Set when the session the URL linked to is gone: the project the sidebar
@@ -1051,6 +1119,7 @@ export function AppShell() {
     }
     // Close any session that belongs to a different project — it no longer
     // matches the selected project directory.
+    rememberSessionPanel(selectedSession?.id);
     const previousDraftKey = activeNewSessionDraftKeyRef.current;
     if (previousDraftKey && currentFreshCwd) {
       rekeyDraft(previousDraftKey, parkedNewSessionDraftKey(currentFreshCwd));
@@ -1079,11 +1148,12 @@ export function AppShell() {
       if (!skipWorkspaceRestore) restoreWorkspaceContext(newProject, cwd);
     }
     router.replace(typeof window !== "undefined" ? window.location.pathname : "/", { scroll: false });
-  }, [activeCwd, changeFileWorkspace, invalidateWorkspaceRestore, newSessionCwd, router, selectedSession, restoreWorkspaceContext]);
+  }, [activeCwd, changeFileWorkspace, invalidateWorkspaceRestore, newSessionCwd, rememberSessionPanel, router, selectedSession, restoreWorkspaceContext]);
 
   const handleSelectSession = useCallback((session: SessionInfo, isRestore = false, entryId?: string, blockIndex?: number, options?: SelectSessionOptions) => {
     // A sidebar pick still waiting for its view yields to this one.
     noteSessionNavigation();
+    rememberSessionPanel(selectedSession?.id);
     setSearchTarget(entryId ? { sessionId: session.id, entryId, blockIndex } : null);
     invalidateWorkspaceRestore();
     const activeDraftKey = activeNewSessionDraftKeyRef.current;
@@ -1130,10 +1200,11 @@ export function AppShell() {
     if (!isRestore || new URLSearchParams(window.location.search).get("session") !== session.id) {
       router.replace(`?session=${encodeURIComponent(session.id)}`, { scroll: false });
     }
-  }, [activeCwd, changeFileWorkspace, invalidateWorkspaceRestore, router, isMobile, newSessionCwd, selectedSession]);
+  }, [activeCwd, changeFileWorkspace, invalidateWorkspaceRestore, rememberSessionPanel, router, isMobile, newSessionCwd, selectedSession]);
 
   const handleNewSession = useCallback((sessionId: string, cwd: string, projectKey?: string | null, options?: NewSessionOptions) => {
     noteSessionNavigation();
+    rememberSessionPanel(selectedSession?.id);
     invalidateWorkspaceRestore();
     const draftKey = `new:${sessionId}:${cwd}`;
     // Leaving a fresh composer for another cwd parks its draft there, as a
@@ -1179,7 +1250,7 @@ export function AppShell() {
         chatInputRef.current?.focus();
       });
     }
-  }, [activeCwd, changeFileWorkspace, invalidateWorkspaceRestore, isMobile, newSessionCwd, router, selectedSession]);
+  }, [activeCwd, changeFileWorkspace, invalidateWorkspaceRestore, isMobile, newSessionCwd, rememberSessionPanel, router, selectedSession]);
 
   // Global keyboard shortcuts (handles Esc, Ctrl+Alt+N etc.)
   // Ctrl+Alt+N is the sidebar's "+": it starts where that button would, the
@@ -1381,6 +1452,7 @@ export function AppShell() {
       return;
     }
     invalidateWorkspaceRestore();
+    rememberSessionPanel(selectedSessionRef.current?.id);
     activeNewSessionDraftKeyRef.current = null;
     setRefreshKey((k) => k + 1);
     setSessionKey((k) => k + 1);
@@ -1392,7 +1464,7 @@ export function AppShell() {
     }));
     hydrateSelectedSession(newSessionId);
     router.replace(`?session=${encodeURIComponent(newSessionId)}`, { scroll: false });
-  }, [handleSelectSession, invalidateWorkspaceRestore, router, hydrateSelectedSession]);
+  }, [handleSelectSession, invalidateWorkspaceRestore, rememberSessionPanel, router, hydrateSelectedSession]);
 
   // The sidebar calls this when the initial session is not in its list.
   const handleInitialRestoreDone = useCallback(() => {
@@ -1402,6 +1474,7 @@ export function AppShell() {
 
   const handleSessionDeleted = useCallback((sessionId: string) => {
     invalidateWorkspaceRestore();
+    forgetSessionPanel(sessionId);
     closeBrowserTabsForSession(sessionId);
     setRefreshKey((k) => k + 1);
     // The DELETE can outlive a session switch: this callback's captured
@@ -1423,7 +1496,7 @@ export function AppShell() {
       setActiveTopPanel((panel) => panel === "debug" ? panel : null);
       router.replace(cwd ? `?cwd=${encodeURIComponent(cwd)}` : (typeof window !== "undefined" ? window.location.pathname : "/"), { scroll: false });
     }
-  }, [closeBrowserTabsForSession, invalidateWorkspaceRestore, router]);
+  }, [closeBrowserTabsForSession, forgetSessionPanel, invalidateWorkspaceRestore, router]);
 
   const handleOpenFile = useCallback((
     openedPath: string,

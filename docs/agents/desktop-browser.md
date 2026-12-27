@@ -269,10 +269,19 @@ carrier is resolved once per page load (`resolveBrowserCarrier`):
   the token's target origin, POSTs with `op=send`/`op=close` carry client
   frames; bounded to 64 connections and 4 MB messages. This relay is what lets
   Next's dev preview hydrate (Next dev waits on its HMR socket).
-- **UI wiring** — `components/AppShell.tsx` uses the hook, adds browser tabs to
-  `panelTabs` with `kind: "browser"`, mounts every browser tab hidden, handles
-  close/replacement and session deletion, opens blank tabs from the sidebar,
-  and opens chat links in a browser tab. `BrowserPanel` resolves the frame
+- **UI wiring** — `components/AppShell.tsx` uses the hook, adds the selected
+  session's browser tabs to `panelTabs` with `kind: "browser"` (other sessions'
+  tabs stay mounted hidden for their page state, and their strip order is kept),
+  mounts every browser tab hidden, handles close/replacement and session
+  deletion, opens blank tabs from the sidebar, and opens chat links in a browser
+  tab. The right panel also remembers each session's own open/hidden state and
+  active tab (`components/session-panel-state.ts`, page memory like file tabs):
+  leaving a session snapshots `rightPanelOpen` and `activeFileTabId` before any
+  workspace or session change, and returning restores them, so a hidden panel
+  stays hidden and its browser tab comes back when the panel is shown again. A
+  saved active tab that vanished falls back to the session's last browser tab,
+  restored side tab, file tab or terminal.
+ `BrowserPanel` resolves the frame
   URL through `resolveBrowserFrameUrl` for Web and Electron carriers, keeps
   the tab record's opened address (not the proxy URL), and normalizes observed
   webview URLs/executePageAction snapshot URLs back to the original address
@@ -293,6 +302,10 @@ carrier is resolved once per page load (`resolveBrowserCarrier`):
   conversation to be the one on screen. Navigation/reload/page actions work on
   hidden tabs and carry a view note; screenshots require the tab visible
   (`mounted && expanded && active`).
+- Each session's right-panel state (open/hidden, active tab) is restored on
+  switching back, including its browser tabs; the panel strip never shows
+  another session's browser tabs, and hiding the panel never closes or unloads
+  its browser page.
 - The Web iframe carrier never attempts page content control; page actions
   return a message pointing to the Electron wrapper or the server CDP browser.
   Tab management and navigation still work so the agent can drive the iframe's
