@@ -33,8 +33,9 @@ carrier is resolved once per page load (`resolveBrowserCarrier`):
 
 - **CDP browser host** — `lib/browser-cdp-connection.ts`,
   `lib/browser-cdp-page.ts`, `lib/browser-cdp-service.ts`,
-  `lib/browser-cdp-protocol.ts`, `lib/browser-cdp-input.ts`, client
-  `lib/browser-cdp-client.ts`, `lib/browser-cdp-controller.ts`. The connection
+  `lib/browser-cdp-protocol.ts`, `lib/browser-cdp-input.ts`,
+  `lib/browser-cursor.ts`, client `lib/browser-cdp-client.ts`,
+  `lib/browser-cdp-controller.ts`. The connection
   finds Chrome (`PI_WEB_BROWSER_CHROME`, then platform paths/PATH), launches it
   once (`--headless=new --remote-debugging-port=0`,
   `--disable-blink-features=AutomationControlled`, persistent user-data-dir,
@@ -43,10 +44,15 @@ carrier is resolved once per page load (`resolveBrowserCarrier`):
   `PI_WEB_BROWSER_HEADFUL=1` (and a desktop `DISPLAY`, e.g. `:0` on this
   server, plus GDM `XAUTHORITY` when unset) the host launches a real GUI Chrome
   instead: no `--headless=new`, `--no-startup-window --keep-alive-for-test`,
-  background-throttling/occlusion switches, and Linux GPU flags
-  `--enable-gpu --ignore-gpu-blocklist` plus NVIDIA Vulkan flags when
-  `/dev/nvidiactl` and the NVIDIA Vulkan ICD exist (`PI_WEB_BROWSER_GPU=off`
-  drops the GPU flags). Headful pages keep Chrome's real UA/UA-CH, so no
+  background-throttling/occlusion switches, and software compositing by
+  default. On this server the GPU/Vulkan flags (`--enable-gpu
+  --ignore-gpu-blocklist` plus `--use-gl=angle --use-angle=vulkan
+  --enable-features=Vulkan` when `/dev/nvidiactl` and the NVIDIA Vulkan ICD
+  exist) cut the headful screencast to about 21 fps and made CDP input take
+  about 45 ms per event (about 40 fps / 16 ms without them), so they are
+  opt-in with `PI_WEB_BROWSER_GPU=on` (generic GPU) or
+  `PI_WEB_BROWSER_GPU=vulkan` (adds the NVIDIA Vulkan flags). Headful pages
+  keep Chrome's real UA/UA-CH, so no
   `Emulation.setUserAgentOverride` or identity probe is applied. The
   AutomationControlled switch makes `navigator.webdriver` false. Before each
   page's first navigation, `CdpPage` overrides its identity with
@@ -90,9 +96,10 @@ carrier is resolved once per page load (`resolveBrowserCarrier`):
   On this server the systemd drop-in sets `PI_WEB_BROWSER_HEADFUL=1`,
   `DISPLAY=:0`, `XAUTHORITY=/run/user/1000/gdm/Xauthority`; the GNOME desktop
   is on `:0` (VNC/NoVNC on 5900/6080). GUI Chrome is still a Linux Chrome on
-  the server (1920×1080, 32 cores, Tesla P40 Vulkan renderer, server IP), not
-  the user's laptop identity; a locked desktop hides the window for manual
-  desktop takeover while the sidebar stream and CDP control keep working.
+  the server (1920×1080, 32 cores, server IP), not the user's laptop identity;
+  Vulkan rendering is available only with the GPU opt-in above. A locked
+  desktop hides the window for manual desktop takeover while the sidebar
+  stream and CDP control keep working.
 - **CDP routes** — `app/api/browser/cdp/route.ts`: GET returns
   `{available, browser?, reason?}` without launching Chrome; POST validates one
   strict `CdpRequest` (ensure/release/navigate/reload/back/forward/zoom/
@@ -105,20 +112,30 @@ carrier is resolved once per page load (`resolveBrowserCarrier`):
   restarts after a debounced viewport change while a viewer is attached:
   Chrome fixes the frame cap per call and only scales frames down, so a panel
   resized or maximized mid-stream otherwise stays capped at its old width and
-  the canvas stretches blurry frames. Chrome's screencast frames stay at
-  CSS-pixel resolution (the call ignores `deviceScaleFactor`), so a HiDPI
-  client still upscales them. Both routes sit behind `isApiRequestAllowed`.
+  the canvas stretches blurry frames. The stream conflates frames to the
+  newest one while backpressured (and coalesces consecutive `state` messages),
+  so a slow client does not receive a queue of stale screenshots. Chrome's
+  screencast frames stay at CSS-pixel resolution (the call ignores
+  `deviceScaleFactor`), so a HiDPI client still upscales them. Both routes sit
+  behind `isApiRequestAllowed`.
 - **CDP client** — `lib/browser-cdp-controller.ts` is the tab's
   `BrowserTabHandle` on the client: it caches facts from stream `state` and
   command responses, forwards `loadUrl`/`reload`/`goBack`/`goForward`/
   `setViewport`/`executePageAction` to the command route, serializes manual input
-  POSTs, and debounces container-size `layout` updates. `BrowserPanel` resolves
-  the carrier asynchronously, mounts a canvas plus an invisible textarea for
-  IME/paste, draws frames (latest pending frame wins), maps pointer coordinates
-  through the server-reported CSS viewport, forwards mouse down/up/move/click,
-  wheel, keyboard presses (printable keys carry `text`, `Ctrl/Cmd+V` lets the
-  textarea paste event insert text) and composition end as `Input.insertText`,
-  and streams only while `active && document.visibilityState === "visible"`.
+  POSTs with consecutive mouse moves coalesced to the newest position, and
+  debounces container-size `layout` updates. `BrowserPanel` resolves the carrier
+  asynchronously, mounts a canvas plus an invisible textarea for IME/paste,
+  draws frames (latest pending frame wins), maps pointer coordinates through
+  the server-reported CSS viewport, forwards mouse down/up/move/click and wheel
+  from canvas/window listeners with the pressed button on drag moves (so
+  scrollbar and text-selection dragging work), keyboard presses (printable keys
+  carry `text`, `Ctrl/Cmd+V` lets the textarea paste event insert text) and
+  composition end as `Input.insertText`, and streams only while `active &&
+  document.visibilityState === "visible"`. The input command returns the page
+  cursor at the pointer (`lib/browser-cursor.ts` probes computed style through
+  shadow roots and same-origin iframes, sanitizes custom cursor URLs away, and
+  maps `auto` over selectable text to `text`), and the panel sets the canvas
+  cursor from it.
   `useBrowserSidebar` resolves the carrier once (`resolveBrowserCarrier`, cached
   GET probe), enables page actions/back/forward/viewport on both native
   carriers, updates the dialog policy from a `dialog` action result, and reports
@@ -323,6 +340,7 @@ carrier is resolved once per page load (`resolveBrowserCarrier`):
   `lib/browser-tab-state.test.mjs`, `lib/browser-proxy.test.mjs`,
   `lib/browser-cdp-protocol.test.mjs`, `lib/browser-cdp.test.mjs` (real Chrome
   integration: navigation, page actions, full-page/clip screenshots, manual
-  input, frame stream, failed navigation, app-origin rejection, plus a headful
-  `DISPLAY` case that checks window sizing and real viewport reporting; headful
-  case skipped when `DISPLAY` is unset), `lib/external-links.test.mjs`.
+  input, cursor responses, scrollbar drag, frame stream, failed navigation,
+  app-origin rejection, plus a headful `DISPLAY` case that checks window sizing
+  and real viewport reporting; headful case skipped when `DISPLAY` is unset),
+  `lib/browser-cursor.test.mjs`, `lib/external-links.test.mjs`.

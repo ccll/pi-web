@@ -18,6 +18,7 @@ import { executePageAction, readPageInfo } from "./browser-page-actions";
 import type { CdpConnection, CdpEventMessage } from "./browser-cdp-connection";
 import type { CdpInputEvent, CdpPageFacts, CdpScreencastFrameMetadata, CdpStreamMessage, CdpViewportSize } from "./browser-cdp-protocol";
 import { cdpButtonMask, cdpModifierMask, electronKeyDescriptor } from "./browser-cdp-input";
+import { cursorFromProbe, cursorPointExpression } from "./browser-cursor";
 import type { WebviewElement, WebviewInputEvent, WebviewNativeImage } from "./desktop-bridge";
 
 export interface CdpViewer {
@@ -1293,8 +1294,8 @@ export class CdpPage {
     }
   }
 
-  /** Manual input from the live view; validated CdpInputEvent. */
-  async dispatchManualInput(event: CdpInputEvent): Promise<void> {
+  /** Manual input from the live view; validated CdpInputEvent. Returns the page cursor for pointer events. */
+  async dispatchManualInput(event: CdpInputEvent): Promise<string | null> {
     this.lastUsed = Date.now();
     if (event.kind === "mouse") {
       const params = {
@@ -1307,7 +1308,7 @@ export class CdpPage {
       };
       if (event.type === "move") {
         await this.conn.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...params, buttons: event.buttons }, this.sessionId);
-        return;
+        return this.cursorAt(event.x, event.y);
       }
       if (event.type === "down") {
         await this.conn.send("Input.dispatchMouseEvent", {
@@ -1315,16 +1316,16 @@ export class CdpPage {
           ...params,
           buttons: event.buttons || (event.button !== "none" ? cdpButtonMask(event.button) : 0),
         }, this.sessionId);
-        return;
+        return this.cursorAt(event.x, event.y);
       }
       if (event.type === "up") {
         await this.conn.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...params, buttons: event.buttons }, this.sessionId);
-        return;
+        return this.cursorAt(event.x, event.y);
       }
       const pressedButtons = event.button !== "none" ? cdpButtonMask(event.button) : 0;
       await this.conn.send("Input.dispatchMouseEvent", { type: "mousePressed", ...params, buttons: pressedButtons }, this.sessionId);
       await this.conn.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...params, buttons: 0 }, this.sessionId);
-      return;
+      return this.cursorAt(event.x, event.y);
     }
     if (event.kind === "wheel") {
       await this.conn.send("Input.dispatchMouseEvent", {
@@ -1336,7 +1337,7 @@ export class CdpPage {
         modifiers: event.modifiers,
         pointerType: "mouse",
       }, this.sessionId);
-      return;
+      return this.cursorAt(event.x, event.y);
     }
     if (event.kind === "key") {
       const downParams = {
@@ -1356,16 +1357,27 @@ export class CdpPage {
       if (event.type === "press") {
         await this.conn.send("Input.dispatchKeyEvent", down, this.sessionId);
         await this.conn.send("Input.dispatchKeyEvent", { type: "keyUp", ...downParams }, this.sessionId);
-        return;
+        return null;
       }
       if (event.type === "down") {
         await this.conn.send("Input.dispatchKeyEvent", down, this.sessionId);
-        return;
+        return null;
       }
       await this.conn.send("Input.dispatchKeyEvent", { type: "keyUp", ...downParams }, this.sessionId);
-      return;
+      return null;
     }
     await this.conn.send("Input.insertText", { text: event.text }, this.sessionId);
+    return null;
+  }
+
+  /** Computed cursor under one viewport point; page values are sanitized to a safe keyword. */
+  private async cursorAt(x: number, y: number): Promise<string | null> {
+    try {
+      const value = await this.evaluate(cursorPointExpression(x, y), { returnByValue: true });
+      return cursorFromProbe(value);
+    } catch {
+      return null;
+    }
   }
 
   // -------------------------------------------------------------------------

@@ -99,6 +99,13 @@ function mouseButtonName(button: number): "left" | "middle" | "right" | null {
   return null;
 }
 
+function mouseButtonFromButtons(buttons: number): "left" | "middle" | "right" | null {
+  if ((buttons & 1) !== 0) return "left";
+  if ((buttons & 4) !== 0) return "middle";
+  if ((buttons & 2) !== 0) return "right";
+  return null;
+}
+
 function canvasPagePoint(
   canvas: HTMLCanvasElement,
   controller: CdpTabController,
@@ -218,7 +225,7 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
   const frameDrawRef = useRef<{ busy: boolean; pending: string | null }>({ busy: false, pending: null });
   const frameDrawnRef = useRef(false);
   const composingRef = useRef(false);
-  const lastMoveRef = useRef(0);
+  const pressedButtonRef = useRef<"left" | "middle" | "right" | null>(null);
   const [hasFrame, setHasFrame] = useState(false);
   const [pageVisible, setPageVisible] = useState(() => typeof document === "undefined" ? true : document.visibilityState !== "hidden");
   const readyRef = useRef(false);
@@ -245,6 +252,11 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
   useEffect(() => {
     setDraft(tab.url);
     setAddressError(null);
+  }, [tab.url]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (canvas !== null) canvas.style.cursor = "";
   }, [tab.url]);
 
   const normalizeObservedUrl = useCallback((url: string): string => {
@@ -312,6 +324,10 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
       onUpdate: (patch) => callbacksRef.current.onUpdate(tabId, patch),
       onOpenRequested: (url) => callbacksRef.current.onOpenRequested(url),
       onFrame: (data) => drawFrame(data),
+      onCursor: (cursor) => {
+        const canvas = canvasRef.current;
+        if (canvas !== null && canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
+      },
       getFrame: () => elementFrame(containerRef.current),
     });
     cdpControllerRef.current = controller;
@@ -384,8 +400,51 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
       };
       controller.sendInput(input);
     };
+    const onMouseMove = (event: MouseEvent) => {
+      const controller = cdpControllerRef.current;
+      if (controller === null) return;
+      const pressed = pressedButtonRef.current;
+      if (pressed === null && event.target !== canvas) return;
+      const point = canvasPagePoint(canvas, controller, event.clientX, event.clientY);
+      controller.sendInput({
+        kind: "mouse",
+        type: "move",
+        x: point.x,
+        y: point.y,
+        button: pressed ?? mouseButtonFromButtons(event.buttons) ?? "none",
+        buttons: event.buttons,
+        clickCount: 0,
+        modifiers: inputModifierMask(event),
+      });
+    };
+    const onMouseUp = (event: MouseEvent) => {
+      const pressed = pressedButtonRef.current;
+      if (pressed === null) return;
+      pressedButtonRef.current = null;
+      const controller = cdpControllerRef.current;
+      if (controller === null) return;
+      const button = mouseButtonName(event.button) ?? pressed;
+      const point = canvasPagePoint(canvas, controller, event.clientX, event.clientY);
+      controller.sendInput({
+        kind: "mouse",
+        type: "up",
+        x: point.x,
+        y: point.y,
+        button,
+        buttons: event.buttons,
+        clickCount: event.detail || 1,
+        modifiers: inputModifierMask(event),
+      });
+    };
     canvas.addEventListener("wheel", onWheel, { passive: false });
-    return () => canvas.removeEventListener("wheel", onWheel);
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", onMouseUp);
+    return () => {
+      canvas.removeEventListener("wheel", onWheel);
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", onMouseUp);
+      pressedButtonRef.current = null;
+    };
   }, [carrier, tab.id]);
 
   const focusRemoteInput = useCallback(() => {
@@ -405,6 +464,7 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
     if (button === null) return;
     event.preventDefault();
     focusRemoteInput();
+    pressedButtonRef.current = button;
     const point = canvasPagePoint(event.currentTarget, controller, event.clientX, event.clientY);
     controller.sendInput({
       kind: "mouse",
@@ -417,44 +477,6 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
       modifiers: inputModifierMask(event),
     });
   }, [focusRemoteInput]);
-
-  const handleCanvasMouseUp = useCallback((event: ReactMouseEvent<HTMLCanvasElement>) => {
-    const controller = cdpControllerRef.current;
-    if (controller === null) return;
-    const button = mouseButtonName(event.button);
-    if (button === null) return;
-    event.preventDefault();
-    const point = canvasPagePoint(event.currentTarget, controller, event.clientX, event.clientY);
-    controller.sendInput({
-      kind: "mouse",
-      type: "up",
-      x: point.x,
-      y: point.y,
-      button,
-      buttons: event.buttons,
-      clickCount: event.detail || 1,
-      modifiers: inputModifierMask(event),
-    });
-  }, []);
-
-  const handleCanvasMouseMove = useCallback((event: ReactMouseEvent<HTMLCanvasElement>) => {
-    const controller = cdpControllerRef.current;
-    if (controller === null) return;
-    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
-    if (now - lastMoveRef.current < 35) return;
-    lastMoveRef.current = now;
-    const point = canvasPagePoint(event.currentTarget, controller, event.clientX, event.clientY);
-    controller.sendInput({
-      kind: "mouse",
-      type: "move",
-      x: point.x,
-      y: point.y,
-      button: "none",
-      buttons: event.buttons,
-      clickCount: 0,
-      modifiers: inputModifierMask(event),
-    });
-  }, []);
 
   const handleRemoteKeyDown = useCallback((event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
     const controller = cdpControllerRef.current;
@@ -1144,8 +1166,6 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
               className="browser-cdp-canvas"
               aria-label={label}
               onMouseDown={handleCanvasMouseDown}
-              onMouseUp={handleCanvasMouseUp}
-              onMouseMove={handleCanvasMouseMove}
               onContextMenu={(event) => event.preventDefault()}
             />
             <textarea

@@ -477,8 +477,8 @@ class CdpBrowserManager {
       }
       case "input": {
         const page = await this.ensurePage(request.tabId, appOrigin === undefined ? {} : { appOrigin });
-        await page.dispatchManualInput(request.event);
-        return {};
+        const cursor = await page.dispatchManualInput(request.event);
+        return cursor === null ? {} : { cursor };
       }
       default:
         throw new CdpRequestError(400, "unknown cdp command");
@@ -559,13 +559,18 @@ export async function openCdpStream(
   const page = await manager.ensurePage(tabId, appOrigin === undefined ? {} : { appOrigin });
   const encoder = new TextEncoder();
   let cleanup = (): void => {};
+  let flush = (): void => {};
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
       let closed = false;
       let unsubscribe = (): void => {};
+      let pendingFrame: Extract<CdpStreamMessage, { type: "frame" }> | null = null;
+      const queued: CdpStreamMessage[] = [];
       const close = (): void => {
         if (closed) return;
         closed = true;
+        pendingFrame = null;
+        queued.length = 0;
         cleanup();
         try {
           controller.close();
@@ -573,17 +578,40 @@ export async function openCdpStream(
           /* already closed */
         }
       };
-      const viewer: CdpViewer = {
-        send(message: CdpStreamMessage) {
-          if (closed) return;
+      flush = (): void => {
+        if (closed) return;
+        for (;;) {
+          if (controller.desiredSize !== null && controller.desiredSize <= 0) return;
+          const next = queued.length > 0 ? queued.shift() : pendingFrame;
+          if (next === undefined || next === null) return;
+          if (next.type === "frame") pendingFrame = null;
           try {
-            controller.enqueue(encoder.encode(`${JSON.stringify(message)}\n`));
+            controller.enqueue(encoder.encode(`${JSON.stringify(next)}\n`));
           } catch {
             close();
+            return;
           }
-        },
-        close,
+        }
       };
+      const push = (message: CdpStreamMessage): void => {
+        if (closed) return;
+        if (message.type === "frame") {
+          // Keep only the newest frame while the viewer is behind; Chrome keeps
+          // producing frames and stale ones would otherwise queue up and arrive late.
+          pendingFrame = message;
+          flush();
+          return;
+        }
+        if (message.type === "state") {
+          const last = queued[queued.length - 1];
+          if (last !== undefined && last.type === "state") queued[queued.length - 1] = message;
+          else queued.push(message);
+        } else {
+          queued.push(message);
+        }
+        flush();
+      };
+      const viewer: CdpViewer = { send: push, close };
       unsubscribe = page.subscribeViewer(viewer);
       const onAbort = (): void => {
         unsubscribe();
@@ -595,6 +623,9 @@ export async function openCdpStream(
       };
       signal.addEventListener("abort", onAbort, { once: true });
       if (signal.aborted) onAbort();
+    },
+    pull() {
+      flush();
     },
     cancel() {
       cleanup();

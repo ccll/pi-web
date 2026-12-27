@@ -111,8 +111,14 @@ export function defaultBrowserProfileDir(env: NodeJS.ProcessEnv = process.env): 
 }
 
 function headfulGpuArgs(env: NodeJS.ProcessEnv): string[] {
-  if (process.platform !== "linux" || env.PI_WEB_BROWSER_GPU === "off") return [];
+  if (process.platform !== "linux") return [];
+  const mode = (env.PI_WEB_BROWSER_GPU ?? "").trim().toLowerCase();
+  // Vulkan/ANGLE on the server's Tesla P40 cut the headful screencast to about
+  // 21 fps and made CDP input take about 45 ms per event (vs about 40 fps and
+  // 16 ms without GPU flags), so GPU acceleration is opt-in here.
+  if (mode === "" || mode === "0" || mode === "off" || mode === "false" || mode === "no") return [];
   const args = ["--enable-gpu", "--ignore-gpu-blocklist"];
+  if (mode !== "vulkan") return args;
   try {
     if (fs.existsSync("/dev/nvidiactl") && fs.existsSync("/usr/share/vulkan/icd.d/nvidia_icd.json")) {
       args.push("--use-gl=angle", "--use-angle=vulkan", "--enable-features=Vulkan");

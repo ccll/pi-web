@@ -24,6 +24,7 @@ export interface CdpTabControllerOptions {
   onUpdate: (patch: BrowserTabPatch) => void;
   onOpenRequested: (url: string) => void;
   onFrame?: (data: string, metadata: CdpScreencastFrameMetadata) => void;
+  onCursor?: (cursor: string) => void;
   getFrame?: () => { width: number; height: number } | null;
 }
 
@@ -72,7 +73,8 @@ export class CdpTabController {
   private streaming = false;
   private disposed = false;
   private streamAbort: AbortController | null = null;
-  private inputQueue: Promise<void> = Promise.resolve();
+  private readonly inputQueue: CdpInputEvent[] = [];
+  private inputDraining = false;
   private layoutTimer: ReturnType<typeof setTimeout> | null = null;
   private pendingLayout: CdpViewportSize | null = null;
   private lastLayout: CdpViewportSize | null = null;
@@ -288,9 +290,35 @@ export class CdpTabController {
 
   sendInput(event: CdpInputEvent): void {
     if (this.disposed) return;
-    this.inputQueue = this.inputQueue
-      .then(() => cdpCommand(this.tabId, { type: "input", event }))
-      .then(() => undefined, () => undefined);
+    const last = this.inputQueue[this.inputQueue.length - 1];
+    if (event.kind === "mouse" && event.type === "move" && last !== undefined && last.kind === "mouse" && last.type === "move") {
+      // Only the newest pointer position matters; replace a queued move instead
+      // of letting HTTP round-trips fall behind the pointer.
+      this.inputQueue[this.inputQueue.length - 1] = event;
+    } else {
+      this.inputQueue.push(event);
+    }
+    void this.drainInput();
+  }
+
+  private async drainInput(): Promise<void> {
+    if (this.inputDraining) return;
+    this.inputDraining = true;
+    try {
+      while (!this.disposed && this.inputQueue.length > 0) {
+        const event = this.inputQueue.shift();
+        if (event === undefined) break;
+        try {
+          const response = await cdpCommand(this.tabId, { type: "input", event });
+          if (this.disposed) return;
+          if (typeof response.cursor === "string") this.options.onCursor?.(response.cursor);
+        } catch {
+          /* best effort; the next event still runs */
+        }
+      }
+    } finally {
+      this.inputDraining = false;
+    }
   }
 
   private async refreshFacts(): Promise<void> {
@@ -395,6 +423,7 @@ export class CdpTabController {
 
   dispose(): void {
     this.disposed = true;
+    this.inputQueue.length = 0;
     this.streaming = false;
     this.streamAbort?.abort();
     this.streamAbort = null;
