@@ -289,3 +289,8 @@
 
 - [x] 49.1 `components/ProgressPanel.tsx`：待办静帧圆点半径 1.2→1.0、轨道半径 6.4667→6.6667，外径仍为 7.6667（12px 下 11.5px），进行中旋转环不变
 - [x] 49.2 测试与场景：`components/ProgressPanel.test.mjs` 断言待办静帧圆点半径 1.0 且外径仍为 7.6667；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与场景验证后快进合并回 main
+
+## 50. 待办静帧圆点缩小但保持原轨道不外扩
+
+- [x] 50.1 `components/ProgressPanel.tsx`：移除 `PENDING_ORBIT_RADIUS`，待办静帧与进行中转圈共用 6.0667 轨道，仅圆点半径由 1.6 收细到 1.0，外径随之缩到约 10.6px（extent 7.0667）而不向外扩展
+- [x] 50.2 测试与场景：`components/ProgressPanel.test.mjs` 断言待办静帧 8 点坐标与进行中一致、圆点半径 1.0、外径约 10.6px；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与场景验证后快进合并回 main

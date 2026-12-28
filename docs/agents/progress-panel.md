@@ -97,10 +97,12 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   check once complete) with its plan-ordered subtask rows
   indented beneath it. Subtask rows use a green circular check for completed, an eight-dot rotating
   ring for in-progress (no closed spinner circle), and the same eight-dot ring as a motionless,
-  dimmed static frame for pending with thinner dots (radius 1.0 vs the spinner's 1.6) on a wider
-  orbit that keeps the 11.5px outer diameter and every dot at equal brightness (the running spinner
-  keeps its opacity gradient tail). The running spinner and pending frame are back at the original 12px
-  outer span/SVG size (11.5px outer diameter, matching the 11.475px check), filling the 12px icon
+  dimmed static frame for pending with thinner dots (radius 1.0 vs the spinner's 1.6) on the
+  spinner's same orbit so the dots stay in place and the outer diameter shrinks to about 10.6px,
+  with every dot at equal brightness (the running spinner keeps its opacity gradient tail). The
+  running spinner and pending frame are back at the original 12px outer span/SVG size (the
+  spinner's 11.5px outer diameter matches the 11.475px check; the pending frame's smaller dots give
+  it about 10.6px), filling the 12px icon
   column with `margin-top: 1px` so the x=6 and y=7 centres stay aligned with the other icons. Rotation runs on the outer HTML span with `transform-origin: 50% 50%`
   rather than on the SVG root, whose CSS transform-origin can drift off-centre on mobile WebKit
   and zoomed pages.
@@ -158,8 +160,9 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   11.5px outer diameter (8.5px inner hole) and y=7px centre while mobile stays at the original
   1.5px line weight. Pending
   subtasks render `span.progress-spinner-static` around the original 12px SVG with eight thinner
-  dots (radius 1.0 vs the spinner's 1.6) moved out to a 6.6667 orbit so the outer diameter stays
-  11.5px, and uniform opacity 1 (`margin-top: 1px`, no negative margins); it shares the geometry rule with `.progress-spinner`
+  dots (radius 1.0 vs the spinner's 1.6) on the spinner's same 6.0667 orbit so the dots stay in
+  place and the outer diameter is about 10.6px, and uniform opacity 1 (`margin-top: 1px`, no
+  negative margins); it shares the geometry rule with `.progress-spinner`
   (outer span `transform-origin: 50% 50%`) but has no animation and uses the dim pending color. No mount animation (the panel appears immediately when switching
   sessions), reduced-motion handling stops both ring animations, the meter active pulse and the
   spinner, and keeps the active slice and meter visible at their static 0.55 opacity so they stay

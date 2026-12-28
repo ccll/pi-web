@@ -75,17 +75,16 @@ export function nextProgressPanelModeState(
   }
 }
 
-// Both rings share an outer extent of 7.6667 in the 16-unit viewBox (11.5px at
-// the rendered 12px size, matching the completed check). The pending frame
-// keeps that diameter with thinner dots on a wider orbit.
+// Both rings share the same eight-dot orbit of 6.0667 in the 16-unit viewBox.
+// The pending frame keeps the spinner's dot positions and only thins the dots
+// (1.0 vs 1.6), so its outer extent shrinks to 7.0667 instead of expanding
+// outward.
 const SPINNER_DOT_RADIUS = 1.6;
 const SPINNER_ORBIT_RADIUS = 6.0667;
 const PENDING_DOT_RADIUS = 1.0;
-const PENDING_ORBIT_RADIUS = 6.6667;
 
 function ProgressSpinnerDots({ pendingFrame = false }: { pendingFrame?: boolean }) {
   const dotRadius = pendingFrame ? PENDING_DOT_RADIUS : SPINNER_DOT_RADIUS;
-  const orbitRadius = pendingFrame ? PENDING_ORBIT_RADIUS : SPINNER_ORBIT_RADIUS;
   return (
     <>
       {Array.from({ length: 8 }, (_, index) => {
@@ -93,8 +92,8 @@ function ProgressSpinnerDots({ pendingFrame = false }: { pendingFrame?: boolean 
         return (
           <circle
             key={index}
-            cx={8 + Math.sin(angle) * orbitRadius}
-            cy={8 - Math.cos(angle) * orbitRadius}
+            cx={8 + Math.sin(angle) * SPINNER_ORBIT_RADIUS}
+            cy={8 - Math.cos(angle) * SPINNER_ORBIT_RADIUS}
             r={dotRadius}
             fill="currentColor"
             opacity={pendingFrame ? 1 : 0.22 + index * 0.11}
