@@ -1,0 +1,395 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { createJiti } from "jiti";
+
+const jiti = createJiti(import.meta.url, { jsx: { runtime: "automatic" }, tsconfigPaths: true });
+const React = await jiti.import("react");
+const { renderToStaticMarkup } = await jiti.import("react-dom/server");
+const { I18nProvider } = await jiti.import("@/hooks/useI18n");
+const { BackgroundTasksPanelView } = await jiti.import("./BackgroundTasksPanel.tsx");
+
+const NOW = 1_700_000_010_000;
+
+function snapshot(overrides = {}) {
+  return {
+    id: "task-1",
+    name: "Build",
+    command: "npm run build",
+    status: "running",
+    outputPath: "/tmp/task-1.log",
+    cwd: "/repo",
+    startTime: NOW - 5_000,
+    bytesWritten: 2048,
+    isAgent: false,
+    surviveReload: false,
+    ...overrides,
+  };
+}
+
+function view(overrides = {}, taskOverrides = {}) {
+  return {
+    task: snapshot(taskOverrides),
+    kind: "shell",
+    seen: false,
+    canRerun: true,
+    canReadResult: false,
+    truncatedFields: [],
+    ...overrides,
+  };
+}
+
+const counts = {
+  running: 1,
+  completed: 2,
+  failed: 1,
+  killed: 1,
+  unseenCompleted: 1,
+  unseenFailed: 0,
+  unseenKilled: 0,
+  total: 5,
+};
+
+function fixture(overrides = {}) {
+  return {
+    availability: "available",
+    tasks: [
+      view({}, { id: "task-run", status: "running", name: "Build", bytesWritten: 2048 }),
+      view({ seen: false }, { id: "task-done", status: "completed", name: "Tests", startTime: NOW - 9_000, endTime: NOW - 7_000, bytesWritten: 512, exitCode: 0 }),
+      view({ seen: true, kind: "delegate" }, { id: "task-fail", status: "failed", name: "Review", startTime: NOW - 20_000, endTime: NOW - 12_000, bytesWritten: 100, exitCode: 2, error: "boom" }),
+      view({ seen: true }, { id: "task-kill", status: "killed", name: "Dev server", startTime: NOW - 30_000, endTime: NOW - 25_000, bytesWritten: 0 }),
+    ],
+    counts,
+    nextCursor: "cursor-2",
+    loadingOlder: false,
+    listError: null,
+    selectedTaskId: null,
+    selected: null,
+    detailError: null,
+    logs: null,
+    logsState: "idle",
+    logsError: null,
+    follow: true,
+    result: null,
+    resultState: "idle",
+    resultError: null,
+    actionMessage: null,
+    actionError: null,
+    actionBusy: false,
+    stopAllArmed: false,
+    onRefresh() {},
+    onRetry() {},
+    onLoadOlder() {},
+    onOpenTask() {},
+    onBack() {},
+    onStop() {},
+    onStopAll() {},
+    onRerun() {},
+    onCopyOutputPath() {},
+    onLoadResult() {},
+    onResumeFollow() {},
+    now: NOW,
+    ...overrides,
+  };
+}
+
+function render(props) {
+  return renderToStaticMarkup(
+    React.createElement(
+      I18nProvider,
+      null,
+      React.createElement(BackgroundTasksPanelView, props),
+    ),
+  );
+}
+
+test("lists tasks sorted running, failed, killed, completed, with counts, unread dots, facts and header actions", () => {
+  const html = render(fixture());
+  assert.match(html, /<h2 class="bg-tasks-title">Background tasks<\/h2>/);
+  assert.match(html, /><b>1<\/b> running/);
+  assert.match(html, /><b>2<\/b> done/);
+  assert.match(html, /><b>1<\/b> failed/);
+  assert.match(html, /><b>1<\/b> stopped/);
+  assert.match(html, /><b>1<\/b> unread/);
+  assert.match(html, />Refresh</);
+  assert.match(html, />Stop all</);
+  assert.match(html, />Load older</);
+
+  const order = [...html.matchAll(/data-task-id="([^"]+)"/g)].map(([, id]) => id);
+  assert.deepEqual(order, ["task-run", "task-fail", "task-kill", "task-done"]);
+
+  const rows = html.split('<li class="bg-tasks-row-item">').slice(1);
+  const runningRow = rows.find((row) => row.includes('data-task-id="task-run"'));
+  const doneRow = rows.find((row) => row.includes('data-task-id="task-done"'));
+  const failedRow = rows.find((row) => row.includes('data-task-id="task-fail"'));
+  assert.ok(runningRow && doneRow && failedRow);
+  assert.doesNotMatch(runningRow, /is-unseen/);
+  assert.match(doneRow, /bg-tasks-unread is-unseen/);
+  assert.doesNotMatch(failedRow, /is-unseen/);
+  assert.match(runningRow, /bg-tasks-kind">shell</);
+  assert.match(runningRow, />Build</);
+  assert.match(runningRow, />task-run</);
+  assert.match(runningRow, />running</);
+  assert.match(runningRow, />5s</);
+  assert.match(runningRow, />2.0KB</);
+  assert.match(doneRow, />done</);
+  assert.match(doneRow, />exit 0</);
+  assert.match(failedRow, /is-failed">failed</);
+  assert.match(failedRow, />exit 2</);
+  assert.match(html, /bg-tasks-kind">delegate</);
+
+  assert.match(render(fixture({ nextCursor: null })), /^(?!.*Load older).*$/s);
+  assert.match(render(fixture({ loadingOlder: true })), /Loading older…/);
+  assert.match(render(fixture({ stopAllArmed: true })), /aria-pressed="true"[^>]*>Confirm stop all</);
+});
+
+test("shows the empty state and retryable error banners", () => {
+  const empty = render(fixture({ tasks: [], counts: { running: 0, completed: 0, failed: 0, killed: 0, unseenCompleted: 0, unseenFailed: 0, unseenKilled: 0, total: 0 } }));
+  assert.match(empty, /No background tasks in this session\./);
+  assert.doesNotMatch(empty, /data-task-id/);
+
+  const withError = render(fixture({ listError: "offline" }));
+  assert.match(withError, /Could not load background tasks: offline/);
+  assert.match(withError, /role="alert"/);
+  assert.match(withError, />Retry</);
+});
+
+test("the unavailable state is calm and offers Retry without normal controls", () => {
+  const html = render(fixture({ availability: "unavailable" }));
+  assert.match(html, /Background tasks are not available in this session\./);
+  assert.match(html, /role="status"/);
+  assert.match(html, />Retry</);
+  assert.doesNotMatch(html, />Refresh</);
+  assert.doesNotMatch(html, />Stop all</);
+});
+
+test("renders the detail identity, actions, facts and output tail", () => {
+  const selected = view(
+    { seen: true, canRerun: true, canReadResult: false },
+    {
+      id: "task-detail",
+      name: "Long task",
+      status: "completed",
+      exitCode: 3,
+      signal: "SIGTERM",
+      pid: 4242,
+      startTime: NOW - 10_000,
+      endTime: NOW - 4_000,
+      outputPath: "/tmp/long.log",
+      cwd: "/work/project",
+      description: "A longer description",
+      command: "node ./long.js --flag",
+      error: "failed somewhere",
+      model: "provider/model",
+      contextUsage: { tokens: 4200, contextWindow: 100_000, percent: 4.2 },
+      tokenUsage: { input: 1000, output: 500, cacheRead: 200, cacheWrite: 100, totalTokens: 1800 },
+      toolUsage: { total: 4, failed: 1, byName: { bash: 2 } },
+    },
+  );
+  const html = render(fixture({
+    selectedTaskId: "task-detail",
+    selected,
+    logsState: "ready",
+    logs: {
+      task: snapshot({ id: "task-detail", status: "completed", bytesWritten: 100 }),
+      path: "/tmp/long.log",
+      text: "hello from task",
+      tail: true,
+      maxBytes: 65536,
+      bytesRead: 12,
+      totalBytes: 100,
+      windowStart: 0,
+      windowEnd: 12,
+      truncated: true,
+      bytesWritten: 100,
+    },
+    actionMessage: "Stopped Long task.",
+  }));
+
+  assert.match(html, />Back</);
+  assert.match(html, />Long task</);
+  assert.match(html, />task-detail</);
+  assert.match(html, /bg-tasks-kind">shell</);
+  assert.match(html, />done</);
+  assert.match(html, />Copy output path</);
+  assert.match(html, />Rerun</);
+  assert.doesNotMatch(html, />Stop</, "completed tasks do not show Stop");
+  assert.doesNotMatch(html, />Load result</);
+
+  assert.match(html, /Runtime/);
+  assert.match(html, />6s</);
+  assert.match(html, /Started/);
+  assert.match(html, /Ended/);
+  assert.match(html, /Exit/);
+  assert.match(html, />3</);
+  assert.match(html, /Signal/);
+  assert.match(html, />SIGTERM</);
+  assert.match(html, /PID/);
+  assert.match(html, />4242</);
+  assert.match(html, /\/tmp\/long\.log/);
+  assert.match(html, /\/work\/project/);
+  assert.match(html, /A longer description/);
+  assert.match(html, /node \.\/long\.js --flag/);
+  assert.match(html, /failed somewhere/);
+  assert.match(html, /provider\/model/);
+  assert.match(html, /4\.2% of 100k \(4\.2k tokens\)/);
+  assert.match(html, /in 1\.0k · out 500 · cache 300 · total 1\.8k/);
+  assert.match(html, /4 total \(1 failed\)/);
+
+  assert.match(html, /Output tail/);
+  assert.match(html, /<pre class="bg-tasks-output-pre"/);
+  assert.match(html, /hello from task/);
+  assert.match(html, /bytes 0–12 of 100/);
+  assert.match(html, /Stopped Long task\./);
+});
+
+test("running detail shows Stop, calm no-output and Follow when paused", () => {
+  const selected = view({ canRerun: false, canReadResult: false }, { id: "task-running", status: "running" });
+  const html = render(fixture({
+    selectedTaskId: "task-running",
+    selected,
+    logsState: "unavailable",
+    follow: false,
+    actionBusy: true,
+  }));
+  assert.match(html, />Stop</);
+  assert.match(html, /<button[^>]*disabled[^>]*>Stop</);
+  assert.match(html, /No output yet\./);
+  assert.doesNotMatch(html, /bg-tasks-output-error/);
+  assert.match(html, />Follow</);
+  assert.doesNotMatch(html, />Rerun</);
+});
+
+test("terminal detail without an output file shows the calm not-found message", () => {
+  const selected = view({}, { id: "task-terminal", status: "failed" });
+  const html = render(fixture({
+    selectedTaskId: "task-terminal",
+    selected,
+    logsState: "unavailable",
+  }));
+  assert.match(html, /Output file not found\./);
+  assert.doesNotMatch(html, /bg-tasks-output-error/);
+});
+
+test("delegate and fusion results render running, inline, artifact, failed and cancelled states", () => {
+  const selected = view(
+    { canReadResult: true, canRerun: false, kind: "delegate" },
+    { id: "task-result", status: "completed", name: "Delegate" },
+  );
+  const base = {
+    selectedTaskId: "task-result",
+    selected,
+    logsState: "idle",
+  };
+
+  const running = render(fixture({
+    ...base,
+    resultState: "ready",
+    result: { taskId: "task-result", kind: "delegate", state: "running", delivery: "none" },
+  }));
+  assert.match(running, />Load result</);
+  assert.match(running, />Result</);
+  assert.match(running, /The result is not ready while the task is running\./);
+
+  const inline = render(fixture({
+    ...base,
+    resultState: "ready",
+    result: {
+      taskId: "task-result",
+      kind: "delegate",
+      state: "committed",
+      delivery: "inline",
+      answerBytes: 4,
+      answerSha256: "sha",
+      artifactPath: "/tmp/result.json",
+      text: "verified answer",
+    },
+  }));
+  assert.match(inline, /verified answer/);
+  assert.match(inline, /bg-tasks-result-text/);
+
+  const artifact = render(fixture({
+    ...base,
+    resultState: "ready",
+    result: {
+      taskId: "task-result",
+      kind: "fusion",
+      state: "committed",
+      delivery: "artifact",
+      answerBytes: 1000,
+      answerSha256: "sha",
+      artifactPath: "/tmp/merged.md",
+    },
+  }));
+  assert.match(artifact, />Artifact</);
+  assert.match(artifact, /\/tmp\/merged\.md/);
+
+  const failed = render(fixture({
+    ...base,
+    resultState: "ready",
+    result: {
+      taskId: "task-result",
+      kind: "delegate",
+      state: "failed",
+      delivery: "none",
+      errorCode: "child_result_invalid",
+      message: "child failed",
+    },
+  }));
+  assert.match(failed, /No answer was produced\./);
+  assert.match(failed, /Error code: child_result_invalid/);
+  assert.match(failed, /child failed/);
+
+  const fusionFailed = render(fixture({
+    ...base,
+    selected: view(
+      { canReadResult: true, canRerun: false, kind: "fusion" },
+      { id: "task-result", status: "failed", name: "Fusion" },
+    ),
+    resultState: "ready",
+    result: {
+      taskId: "task-result",
+      kind: "fusion",
+      state: "failed",
+      delivery: "none",
+      fusionFailure: {
+        schema_version: "v1",
+        summary_status: "verified",
+        terminal_state: "failed",
+        failure: { code: "budget_exhausted", message: { inline_message: "budget ran out" } },
+      },
+    },
+  }));
+  assert.match(fusionFailed, /budget ran out/);
+
+  const cancelled = render(fixture({
+    ...base,
+    resultState: "ready",
+    result: {
+      taskId: "task-result",
+      kind: "fusion",
+      state: "cancelled",
+      delivery: "none",
+    },
+  }));
+  assert.match(cancelled, /The result was cancelled\./);
+});
+
+test("the panel stylesheet uses theme tokens and is imported by the layout", () => {
+  const css = readFileSync(new URL("../app/background-tasks.css", import.meta.url), "utf8");
+  assert.match(css, /\.bg-tasks-panel/);
+  assert.match(css, /var\(--bg-panel\)/);
+  assert.match(css, /var\(--border\)/);
+  assert.match(css, /var\(--text-muted\)/);
+  assert.match(css, /var\(--accent\)/);
+  assert.match(css, /var\(--success\)/);
+  assert.match(css, /var\(--danger\)/);
+  assert.match(css, /var\(--warning\)/);
+  assert.match(css, /var\(--font-mono\)/);
+  assert.match(css, /@media \(max-width: 640px\)/);
+  assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i);
+  assert.doesNotMatch(css, /\brgba?\(/i);
+
+  const layout = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
+  assert.match(layout, /import "\.\/background-tasks\.css";/);
+});

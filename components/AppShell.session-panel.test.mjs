@@ -30,6 +30,7 @@ function repairHarness({
   visibleAgentTabs = [],
   longLivedTabs = [],
   gitHistoryCwd = null,
+  backgroundTasksOpen = false,
   panelOwner = sessionPanelOwner("session-a"),
   sideTabOwner = "root-a",
   restoredSideActive = null,
@@ -44,6 +45,8 @@ function repairHarness({
     visibleAgentTabs,
     longLivedTabs,
     gitHistoryCwd,
+    backgroundTasksOpen,
+    BACKGROUND_TASKS_TAB_ID: "background-tasks",
     panelOwner,
     sideTabOwner,
     restoredSideActiveRef: { current: restoredSideActive },
@@ -72,12 +75,23 @@ test("repair leaves an available active tab untouched", () => {
     { activeFileTabId: "agent:child-a", visibleAgentTabs: [{ sessionId: "child-a", owner: "session:session-a", label: "Plan" }] },
     { activeFileTabId: "extension-ui:1", longLivedTabs: [{ id: "extension-ui:1" }] },
     { activeFileTabId: "git:history", gitHistoryCwd: "/repo" },
+    { activeFileTabId: "background-tasks", backgroundTasksOpen: true },
   ];
   for (const input of cases) {
     const context = repairHarness(input);
     assert.equal(context.activeFileTabId, input.activeFileTabId);
     assert.equal(context.rightPanelOpen, true);
   }
+});
+
+test("repair treats a closed background-tasks tab as unavailable", () => {
+  const context = repairHarness({
+    activeFileTabId: "background-tasks",
+    backgroundTasksOpen: false,
+    fileTabs: [{ id: "file:/repo/a.ts" }],
+  });
+  assert.equal(context.activeFileTabId, "file:/repo/a.ts");
+  assert.equal(context.rightPanelOpen, true);
 });
 
 test("repair falls back from a vanished tab in the documented order", () => {
@@ -166,6 +180,7 @@ function createSwitchHarness({ owner = sessionPanelOwner("session-a"), fileTabs 
   const panelOwnerRef = { current: owner };
   const activeFileTabIdRef = { current: activeTabId };
   const rightPanelOpenRef = { current: open };
+  const backgroundTasksOpenRef = { current: false };
   const keptIds = [];
   const savedSide = [];
   const context = vm.createContext({
@@ -176,6 +191,7 @@ function createSwitchHarness({ owner = sessionPanelOwner("session-a"), fileTabs 
     panelOwnerRef,
     activeFileTabIdRef,
     rightPanelOpenRef,
+    backgroundTasksOpenRef,
     sideTabsReadyRef: { current: true },
     sideTabOwnerRef: { current: "root-a" },
     sideTabsSavedOnWorkspaceSwitchRef: { current: false },
@@ -203,6 +219,7 @@ function createSwitchHarness({ owner = sessionPanelOwner("session-a"), fileTabs 
       rightPanelOpenRef.current = state.open;
       livePanelRef.current.open = state.open;
     },
+    setBackgroundTasksOpen(value) { backgroundTasksOpenRef.current = value; },
   });
   const switchPanelOwner = vm.runInContext(`${switchCallback}\nswitchPanelOwner`, context);
   return { context, state, switchPanelOwner, panelWorkspacesRef, panelOwnerRef, keptIds, savedSide };

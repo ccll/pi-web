@@ -287,3 +287,64 @@ test("a custom header shows its lines, and nothing without any", () => {
   assert.equal(render([""]), "");
   assert.equal(render(["  pi", "v1"]), '<pre class="extension-header"><span>  pi\nv1</span></pre>');
 });
+
+test("a background-tasks status opens the native panel when a handler is given", () => {
+  const statuses = [
+    { key: "background-tasks", text: "\x1b[32mbg 1 running\x1b[0m" },
+    { key: "zz-other", text: "other" },
+  ];
+  const html = renderStatusBar({ statuses, onOpenBackgroundTasks: () => {} });
+  assert.match(html, /class="extension-status-shelf has-status has-commands"/);
+  assert.match(
+    html,
+    /<button[^>]*class="extension-status-item extension-status-command"[^>]*title="bg 1 running"[^>]*aria-label="bg 1 running"[^>]*><span><span class="ansi-green-fg">bg 1 running<\/span><\/span><\/button>/,
+  );
+  assert.doesNotMatch(html, /<button[^>]*disabled/);
+  assert.match(html, /aria-label="bg 1 running other"/);
+  assert.doesNotMatch(html, /background-tasks/);
+});
+
+test("without the handler the background-tasks status keeps its old plain markup", () => {
+  const status = { key: "background-tasks", text: "\x1b[32mbg 1 running\x1b[0m" };
+  const html = renderStatusBar({ statuses: [status] });
+  assert.doesNotMatch(html, /<button/);
+  assert.match(html, /<span class="extension-status-item"><span><span class="ansi-green-fg">bg 1 running<\/span><\/span><\/span>/);
+  assert.match(html, /aria-label="bg 1 running"/);
+  assert.doesNotMatch(html, /has-commands/);
+  assert.equal(html, renderStatusBar({ statuses: [{ key: "some-other-key", text: status.text }] }));
+});
+
+test("the background-tasks button stays under a custom footer; plain status still hides", () => {
+  const statuses = [{ key: "background-tasks", text: "bg 1 running" }];
+  const withHandler = renderStatusBar({ statuses, footer: ["footer"], onOpenBackgroundTasks: () => {} });
+  assert.match(withHandler, /extension-status-command/);
+  assert.match(withHandler, />bg 1 running</);
+  assert.ok(withHandler.indexOf("extension-status-line") < withHandler.indexOf("extension-footer"));
+
+  const without = renderStatusBar({ statuses, footer: ["footer"] });
+  assert.doesNotMatch(without, /bg 1 running/);
+});
+
+test("clicking the background-tasks status calls its handler, not onCommand", () => {
+  const opened = [];
+  const commands = [];
+  // The component has no hooks, so calling it returns the element tree.
+  const tree = ExtensionStatusBar({
+    statuses: [{ key: "background-tasks", text: "\x1b[32mbg 1 running\x1b[0m" }],
+    onOpenBackgroundTasks: () => opened.push("open"),
+    onCommand: (command) => commands.push(command),
+  });
+  const buttons = [];
+  const walk = (node) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (node.type === "button") buttons.push(node);
+    walk(node.props?.children);
+  };
+  walk(tree);
+  assert.equal(buttons.length, 1);
+  assert.equal(buttons[0].props["aria-label"], "bg 1 running");
+  buttons[0].props.onClick();
+  assert.deepEqual(opened, ["open"]);
+  assert.deepEqual(commands, []);
+});

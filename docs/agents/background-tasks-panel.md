@@ -1,0 +1,98 @@
+# Native background-tasks panel (fork-only)
+
+A right-panel tab that lists, inspects, tails logs, stops, reruns and reads results of background
+tasks when a pi-web session has `pi-background-tasks` loaded. It speaks the extension's public
+EventBus host API v1 (`pi-background-tasks:host:request:v1` /
+`pi-background-tasks:host:response:v1`, schemas `pi-background-tasks.host-request.v1` /
+`pi-background-tasks.host-response.v1`); pi-background-tasks is unchanged and no pi-web-only
+extension API is added.
+
+## Files
+
+- `lib/background-tasks-types.ts`: browser-safe wire types mirroring the host v1 snapshots,
+  task views, counts, logs, result views and stop/stop-all/rerun/mark-seen results, plus pure
+  helpers for the extension TUI's sorting, display names, duration/bytes/telemetry formatting
+  and the `/tasks` / `/bg-tasks` interception predicate.
+- `lib/background-tasks-host.ts`: server host client over one session's `createEventBus()`.
+  It subscribes with a stable client id and lease, sends one request id per call, serializes
+  operations through a promise queue with strictly increasing per-lease sequence numbers, renews
+  the lease on `ACTIVATION_MISMATCH` / `LEASE_INVALID` / `CLOSED` and retries once with a fresh
+  sequence, uses a 1.5 s subscribe timeout so a session without the extension fails fast with
+  `UNAVAILABLE`, uses a 30 s operation timeout, bounds error messages, and disposes its bus
+  listener and pending requests without throwing.
+- `lib/rpc-manager.ts` and `lib/agent-session-wrapper.ts`: one `BackgroundTasksHost` is created
+  right after the session event bus and web plugin host and passed to the main wrapper as its
+  public `backgroundTasksHost`; `destroy()` calls `dispose()`. Subagent wrappers made by the
+  subagent controller have no event bus and no host field.
+- `app/api/sessions/[id]/background-tasks/route.ts`: the session route. `GET` handles `view=list`
+  (default, cursor and clamped limit 1..50), `detail`, `logs` (clamped maxBytes 1..65536, tail)
+  and `result`; `POST` handles `stop`, `stop_all`, `rerun` and `mark_seen` with id validation.
+  A missing live session or wrapper host answers `{ available: false }`. Host errors return
+  `{ error, code }` with 400 for invalid request / not rerunnable / no result / log unavailable,
+  404 for not found, 503 for unavailable / closed / busy / lease / timeout, 500 otherwise. It
+  never starts a session.
+- `lib/background-tasks-copy.ts`: the panel's own short-copy table for en, zh-CN, zh-TW, ko, ru
+  and ar (English fallback), like the context and progress tables.
+- `components/BackgroundTasksPanel.tsx`: pure `BackgroundTasksPanelView` plus hook-driven
+  `BackgroundTasksPanel({ sessionId, active })`. Each session mounts its own state. It fetches
+  the list on activation and polls every 1 s only while active and the page is visible, never
+  overlapping cycles; when a task is selected it also refreshes detail, logs (tail 65536 bytes)
+  and, for delegate/fusion tasks, fetches the verified result on open and status change.
+  Terminal unseen detail opens POST `mark_seen` once per task id and update the local seen bit;
+  running tasks are never marked. Stop-all arms for 4 s and confirms on a second click. Actions
+  guard double clicks and show inline status/error text. The output `<pre>` follows the tail at
+  the bottom, pauses when scrolled up, and resumes at the bottom or with Follow; `LOG_UNAVAILABLE`
+  is a calm no-output/not-found message. An unavailable list stops polling and offers Retry.
+- `app/background-tasks.css`: theme-token-only styles for the panel, list rows, detail facts,
+  output tail, result view and phone/narrow-container layouts; imported in `app/layout.tsx`.
+- `components/AppShell.tsx`, `components/session-panel-state.ts`, `components/TabBar.tsx`: the
+  right-panel tab (`BACKGROUND_TASKS_TAB_ID = "background-tasks"`, kind `tasks`, localized
+  `backgroundTasksCopy(locale).title`, SVG icon). `backgroundTasksOpen` is optional in
+  `PanelWorkspaceState` / `SavedPanelState`, preserved through park/restore with conditional
+  spread so workspaces without it keep their exact shape, restored in `switchPanelOwner`, included
+  in parked tab ids and the repair-effect availability check, and excluded from the empty-panel
+  placeholder. The panel is lazy-loaded through `dynamic` and `loadPagePart` and rendered when the
+  flag is open and a selected session exists.
+- `components/ChatWindow.tsx` and `components/ExtensionStatusBar.tsx`: the main chat wraps the
+  composer send handler so an exact trimmed `/tasks` or `/bg-tasks` with no arguments, when the
+  slash command list has an extension command of that name whose description mentions background
+  tasks, opens the panel instead of invoking the TUI dock; the wrapped sender goes to `ChatInput`
+  `onSend` and `ExtensionStatusBar` `onCommand`. The status cell whose key is exactly
+  `background-tasks` becomes a button cell (same `extension-status-item extension-status-command`
+  styling, ANSI text inside, plain `title`/`aria-label`) only when the main chat supplies
+  `onOpenBackgroundTasks`, stays visible under a custom footer, and keeps its earlier plain-text
+  markup without the handler.
+- `docs/agents/background-tasks-panel.md`: this note.
+
+## Entry points and behavior
+
+Click the `bg …` extension status cell, or type `/tasks` or `/bg-tasks` with no arguments in a
+session's main composer. Both open the right-panel tab for the selected session. The status cell
+exists only while the session wrapper has statuses; the slash interception needs an extension
+command matching the name and a description mentioning background tasks. Panel chats (subagent
+and side-chat tabs) do not receive the handler. Closing the tab clears the flag and falls back to
+the previous tab through `panelTabAfterClosing`; switching sessions parks and restores the flag
+with the session workspace. The route never starts a session.
+
+Polling stops when the panel is inactive, the page is hidden (`usePageHidden`), or the route says
+the host is unavailable (or answers `{ available: false }`). A later activation or Retry starts
+one fetch again; other list errors show a retryable banner while subsequent polls may recover.
+
+## Checks
+
+`node_modules/.bin/tsc --noEmit`, `npm run lint`, `npm test`.
+
+- `lib/background-tasks-host.test.mjs`: fake EventBus and fake host v1 service covering lease and
+  sequence order, every operation's payload/result, resubscribe after `ACTIVATION_MISMATCH`,
+  `LEASE_INVALID` and `CLOSED`, single retry, bounded errors, subscribe/operation timeouts, and
+  dispose.
+- `lib/background-tasks-types.test.mjs`: sorting, display name fallback, duration/bytes formatting,
+  slash-command predicate and fusion failure text.
+- `components/BackgroundTasksPanel.test.mjs`: list/detail/unavailable/result states, unread dots,
+  output tail metadata and CSS theme tokens/import.
+- `app/api/sessions/background-tasks-route.test.mjs`: available false, query clamps, POST actions,
+  validation and host error status mapping.
+- `components/session-panel-state.test.mjs`: `backgroundTasksOpen` park/restore and older shapes.
+- `components/ExtensionStatusBar.test.mjs`: background-tasks button with/without handler, custom
+  footer and click behavior; `components/AppShell.session-panel.test.mjs` repair harness covers
+  the new state.

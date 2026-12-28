@@ -35,6 +35,7 @@ import type { SlashCommandInfo } from "@earendil-works/pi-coding-agent";
 import type { AgentSessionLike, ExtensionUiContextLike, NavigateTreeOptions, ToolInfo } from "./pi-types";
 import type { BlockingExtensionUiRequest, ExtensionUiRequest, ExtensionUiResponse, SessionMessageEntry } from "./types";
 import { WebPluginHost } from "./web-plugins";
+import type { BackgroundTasksHost } from "./background-tasks-host";
 import { readSubagentSessionResources, SUBAGENT_CONTROL_TOOL_NAMES } from "./subagents";
 import type { SubagentActiveTool } from "./subagent-progress";
 import { hasSideMetadata } from "./side-session";
@@ -151,6 +152,8 @@ type AgentSessionWrapperOptions = {
    * (a subagent the controller registers), the session has no cards and claims go unheard.
    */
   webPlugins?: WebPluginHost;
+  /** The background-tasks host client on this session's event bus (fork-only panel). */
+  backgroundTasksHost?: BackgroundTasksHost;
   /** A normal session: its cards are what its folder's sessions read without a runtime draw with. */
   rememberWebCards?: boolean;
   exactSystemPrompt?: () => string;
@@ -405,6 +408,8 @@ export class AgentSessionWrapper {
   private pendingParallelToolCalls = new Set<string>();
   /** Extension dialogs, custom UIs, widgets, statuses and web cards (`lib/extension-ui-host.ts`). */
   readonly ui: ExtensionUiHost;
+  /** The background-tasks host client on this session's event bus, when this wrapper is a full session. */
+  readonly backgroundTasksHost?: BackgroundTasksHost;
   private pendingPromptCount = 0;
   /** Prompts that reached send() and wait on the extensions or their admission, not counted yet. */
   private arrivingPromptCount = 0;
@@ -518,6 +523,7 @@ export class AgentSessionWrapper {
       webPlugins: options.webPlugins,
       rememberWebCards: options.rememberWebCards === true,
     });
+    this.backgroundTasksHost = options.backgroundTasksHost;
     this.onAgentRunComplete = options.onAgentRunComplete;
     this.onAwaitingInput = options.onAwaitingInput;
     this.awaitingInputPushDelayMs = options.awaitingInputPushDelayMs ?? AWAITING_INPUT_PUSH_DELAY_MS;
@@ -2458,6 +2464,11 @@ export class AgentSessionWrapper {
     if (!this._alive) return;
     this._alive = false;
     this.closingAt ??= Date.now();
+    try {
+      this.backgroundTasksHost?.dispose();
+    } catch {
+      // dispose never throws, but a stale wrapper must still finish tearing down.
+    }
     this.disposeMcpHost();
     // Tell attached SSE listeners to drop this instance so the browser
     // EventSource errors and reconnects instead of staying OPEN on a dead wrapper.

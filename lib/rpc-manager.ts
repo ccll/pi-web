@@ -26,6 +26,7 @@ import type {
   SubagentSessionStatus,
 } from "./types";
 import { WebPluginHost } from "./web-plugins";
+import { BackgroundTasksHost } from "./background-tasks-host";
 import {
   createSubagentExtension,
   preferPiWebSubagentExtension,
@@ -921,6 +922,7 @@ export async function startRpcSession(
       : subagentBaseLoaderOptions?.extensionsOverride;
     const eventBus = createEventBus();
     const webPlugins = new WebPluginHost(eventBus);
+    const backgroundTasksHost = new BackgroundTasksHost(eventBus);
     // Before any wrapper exists: an extension's footer reads the git branch as it is created.
     await prepareGitBranchSource();
     const services = await createAgentSessionServices({
@@ -1130,6 +1132,7 @@ export async function startRpcSession(
       : undefined;
     const wrapper = new AgentSessionWrapper(inner, {
       webPlugins,
+      backgroundTasksHost,
       rememberWebCards: !chatOnly && !subagentResources && !isSideChat,
       exactSystemPrompt,
       chatOnly,

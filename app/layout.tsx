@@ -14,6 +14,7 @@ import "./git-graph.css";
 import "./context-panel.css";
 import "./browser-panel.css";
 import "./progress-panel.css";
+import "./background-tasks.css";
 
 const notoSansMono = Noto_Sans_Mono({
   // Only what every page preloads. The other subsets stay in the font's CSS by `unicode-range`:

@@ -43,7 +43,8 @@ export function formatExtensionStatusLine(statuses: ExtensionStatusItem[]): stri
 
 type StatusCell =
   | { kind: "text"; text: string }
-  | { kind: "command"; command: string; label: string };
+  | { kind: "command"; command: string; label: string }
+  | { kind: "background-tasks"; text: string; label: string };
 
 /**
  * One cell per status, in key order. A status with nothing visible to show has no cell.
@@ -55,16 +56,20 @@ type StatusCell =
  */
 export function buildExtensionStatusCells(
   statuses: ExtensionStatusItem[],
-  options: { customFooter?: boolean } = {},
+  options: { customFooter?: boolean; backgroundTasksOpenAction?: boolean } = {},
 ): StatusCell[] {
   const cells: StatusCell[] = [];
   for (const item of sortedStatuses(statuses)) {
     const text = sanitizeExtensionStatusText(item.text);
     const command = extensionStatusCommand(item.key);
-    if (options.customFooter && !command) continue;
+    const backgroundTasks = options.backgroundTasksOpenAction === true && item.key === "background-tasks";
+    if (options.customFooter && !command && !backgroundTasks) continue;
     if (command) {
       const label = stripAnsi(text).replace(/\s+/g, " ").trim();
       cells.push({ kind: "command", command, label: label || command });
+    } else if (backgroundTasks) {
+      const label = stripAnsi(text).replace(/\s+/g, " ").trim() || "background-tasks";
+      cells.push({ kind: "background-tasks", text, label });
     } else if (stripAnsi(text).trim()) {
       cells.push({ kind: "text", text });
     }
@@ -118,6 +123,7 @@ export function ExtensionStatusBar({
   footer = null,
   onFooterResize,
   onCommand,
+  onOpenBackgroundTasks,
   commandsDisabled = false,
 }: {
   statuses: ExtensionStatusItem[];
@@ -128,14 +134,19 @@ export function ExtensionStatusBar({
   onFooterResize?: (columns: number) => void;
   /** Sends the command of a `command:` status; without it those buttons stay disabled. */
   onCommand?: (command: string) => void;
+  /** Opens the native background-tasks panel from the `background-tasks` status cell. */
+  onOpenBackgroundTasks?: () => void;
   commandsDisabled?: boolean;
 }) {
-  const cells = buildExtensionStatusCells(statuses, { customFooter: footer !== null });
+  const cells = buildExtensionStatusCells(statuses, {
+    customFooter: footer !== null,
+    backgroundTasksOpenAction: Boolean(onOpenBackgroundTasks),
+  });
   // A footer that draws nothing takes no room, as in pi's TUI.
   const footerText = footer && !footer.every(isBlankAnsiLine) ? footer.join("\n") : null;
   if (cells.length === 0 && widgets.length === 0 && !footerText) return null;
 
-  const hasCommands = cells.some((cell) => cell.kind === "command");
+  const hasCommands = cells.some((cell) => cell.kind === "command" || cell.kind === "background-tasks");
   const plainStatusLine = cells
     .map((cell) => (cell.kind === "text" ? stripAnsi(cell.text) : cell.label))
     .join(" ");
@@ -152,6 +163,17 @@ export function ExtensionStatusBar({
           <span key={index} className="extension-status-item">
             <AnsiText text={cell.text} />
           </span>
+        ) : cell.kind === "background-tasks" ? (
+          <button
+            key={index}
+            type="button"
+            className="extension-status-item extension-status-command"
+            title={cell.label}
+            aria-label={cell.label}
+            onClick={() => onOpenBackgroundTasks?.()}
+          >
+            <AnsiText text={cell.text} />
+          </button>
         ) : (
           <button
             key={index}

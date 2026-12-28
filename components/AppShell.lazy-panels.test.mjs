@@ -11,6 +11,9 @@ const LAZY_PANELS = [
   "DebugPanel",
   "TerminalPanel",
   "GitGraphPanel",
+  "ContextPanel",
+  "BrowserPanel",
+  "BackgroundTasksPanel",
 ];
 
 test("AppShell dynamically loads default-closed heavy panels without static value imports", async () => {

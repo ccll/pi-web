@@ -43,7 +43,7 @@ import { attachFilesToChat, dropIntoChat, type ChatDropTarget } from "@/lib/chat
 import type { SessionReferenceTarget } from "@/lib/session-reference-target";
 import { MessageView } from "./MessageView";
 import { MarkdownBody } from "./MarkdownBody";
-import { ChatInput, type ChatInputHandle } from "./ChatInput";
+import { ChatInput, type AttachedImage, type ChatInputHandle } from "./ChatInput";
 import { getUserMessageDraftImages, getUserMessageText } from "@/lib/composer-images";
 import { DirectoryPicker } from "./DirectoryPicker";
 import { GetStarted } from "./GetStarted";
@@ -68,6 +68,7 @@ import { useAgentSession, type AgentEndInfo, type NewSessionChoices } from "@/ho
 import { useTranscriptScroll, type TranscriptScroll } from "@/hooks/useTranscriptScroll";
 import { resolveUserMessageStepTarget, USER_MESSAGE_ANCHOR_OFFSET, type UserMessageAnchor, type UserMessageStep } from "@/lib/transcript-nav";
 import type { NoticeItem } from "@/lib/notice-queue";
+import { isBackgroundTasksSlashCommand } from "@/lib/background-tasks-types";
 import { selectHasStreamingContent, selectIsStreaming, selectStreamingMessage, useStreamingSelector } from "@/hooks/useStreamingSelector";
 import type { StreamingStore } from "@/lib/streaming-message";
 import { streamRateKey } from "@/lib/stream-token-rate";
@@ -148,6 +149,8 @@ interface Props {
   /** Files dropped onto the chat were written into the working directory. */
   onFilesUploaded?: () => void;
   onOpenSubagent?: (sessionId: string, label: string) => void;
+  /** Opens the fork-only native background-tasks right-panel tab (`/tasks` or the `bg ...` status). */
+  onOpenBackgroundTasks?: () => void;
   quoteSelectionEnabled?: boolean;
   initialPrompt?: string;
   onInitialPromptConsumed?: () => void;
@@ -337,7 +340,7 @@ function ProcessDetailsGroup({ messageCount, toolCallCount, durationMs, cost, ca
 let composerFocusedOnPageLoad = false;
 const noop = () => {};
 
-export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initialScrollPosition, onScrollPositionChange, sessionRunning, newSessionCwd, newSessionDraftKey, projectKey, newSessionContextBar, initialNewSessionChoices, onNewSessionChoicesChange, onAgentEnd, onSessionEnded, onToolEnd, onAttentionNeeded, onSessionCreated, onSessionForked, panel = false, mobileMinimapOpen = false, onMobileMinimapClose, onSideSession, modelsRefreshKey, chatInputRef, onToolbarFeed, onLongLivedUiFeed, onSessionStatsPanelOpen, onOpenSettings, onOpenFile, onFilesUploaded, onOpenSubagent, quoteSelectionEnabled = false, initialPrompt, onInitialPromptConsumed, soundEnabled = true, onSoundToggle, playDoneSound = () => {}, unlockAudio, holdAudio }: Props) {
+export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initialScrollPosition, onScrollPositionChange, sessionRunning, newSessionCwd, newSessionDraftKey, projectKey, newSessionContextBar, initialNewSessionChoices, onNewSessionChoicesChange, onAgentEnd, onSessionEnded, onToolEnd, onAttentionNeeded, onSessionCreated, onSessionForked, panel = false, mobileMinimapOpen = false, onMobileMinimapClose, onSideSession, modelsRefreshKey, chatInputRef, onToolbarFeed, onLongLivedUiFeed, onSessionStatsPanelOpen, onOpenSettings, onOpenFile, onFilesUploaded, onOpenSubagent, onOpenBackgroundTasks, quoteSelectionEnabled = false, initialPrompt, onInitialPromptConsumed, soundEnabled = true, onSoundToggle, playDoneSound = () => {}, unlockAudio, holdAudio }: Props) {
   const { t } = useI18n();
   const isMobile = useIsMobile();
   const completionNotificationsEnabled = !isHiddenRelation(session?.relation);
@@ -441,6 +444,15 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
     onStreamOutput: followStreamOutput,
     isReadingHistory,
   });
+  // `/tasks` and `/bg-tasks` open the native panel; every other send, including
+  // one with arguments, still reaches the extension command through pi.
+  const composerSend = useCallback((message: string, images?: AttachedImage[]) => {
+    if (onOpenBackgroundTasks && isBackgroundTasksSlashCommand(message, slashCommands)) {
+      onOpenBackgroundTasks();
+      return;
+    }
+    void handleSend(message, images);
+  }, [handleSend, onOpenBackgroundTasks, slashCommands]);
   // Only whether a reply is streaming and has content yet: the chunks themselves
   // re-render StreamingReply alone.
   const isStreaming = useStreamingSelector(streamingStore, selectIsStreaming);
@@ -1534,7 +1546,7 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
   const chatInputElement = offerProviders ? null : (
     <ChatInput
       ref={chatInputRef}
-      onSend={handleSend}
+      onSend={composerSend}
       onAbort={handleAbort}
       onScrollTranscript={isEmptyNew ? undefined : scrollByPage}
       onSideChat={onSideSession && !isHiddenRelation(session?.relation) ? askInSideChat : undefined}
@@ -2180,7 +2192,8 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
             widgets={extensionWidgets}
             footer={extensionFooter}
             onFooterResize={resizeExtensionFooter}
-            onCommand={handleSend}
+            onCommand={composerSend}
+            onOpenBackgroundTasks={onOpenBackgroundTasks}
             commandsDisabled={sessionBusy}
           />
         </div>
