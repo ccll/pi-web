@@ -130,14 +130,28 @@ function base64ToBytes(data: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
+function currentDevicePixelRatio(): number {
+  if (typeof window === "undefined") return 1;
+  const ratio = window.devicePixelRatio;
+  if (!Number.isFinite(ratio)) return 1;
+  return Math.max(1, Math.min(4, Math.round(ratio * 100) / 100));
+}
+
 function fitRemoteCanvas(canvas: HTMLCanvasElement | null, container: HTMLElement | null): void {
   if (canvas === null || container === null) return;
   if (canvas.width <= 0 || canvas.height <= 0) return;
   const rect = container.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return;
-  const scale = Math.min(rect.width / canvas.width, rect.height / canvas.height);
-  const width = Math.max(1, Math.floor(canvas.width * scale));
-  const height = Math.max(1, Math.floor(canvas.height * scale));
+  // Frames are captured at the client's device pixel ratio. Display them at
+  // their natural CSS size (bitmap pixels / ratio) so every frame pixel lands on
+  // a device pixel, and only shrink when the frame is larger than the panel;
+  // upscaling a smaller frame is what makes text blurry.
+  const ratio = currentDevicePixelRatio();
+  const naturalWidth = canvas.width / ratio;
+  const naturalHeight = canvas.height / ratio;
+  const scale = Math.min(1, rect.width / naturalWidth, rect.height / naturalHeight);
+  const width = Math.max(1, naturalWidth * scale);
+  const height = Math.max(1, naturalHeight * scale);
   canvas.style.width = `${width}px`;
   canvas.style.height = `${height}px`;
   canvas.style.left = `${Math.round((rect.width - width) / 2)}px`;
@@ -338,7 +352,7 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
     const rect = containerRef.current?.getBoundingClientRect();
     const width = rect !== undefined && rect.width >= 120 ? Math.round(rect.width) : undefined;
     const height = rect !== undefined && rect.height >= 120 ? Math.round(rect.height) : undefined;
-    void controller.ensure(latestTabRef.current.url, width, height).catch((error: unknown) => {
+    void controller.ensure(latestTabRef.current.url, width, height, currentDevicePixelRatio()).catch((error: unknown) => {
       callbacksRef.current.onUpdate(tabId, { loading: false, error: errorText(error) });
     });
     return () => {
@@ -364,7 +378,7 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
       const rect = containerRef.current?.getBoundingClientRect();
       const width = rect !== undefined && rect.width >= 120 ? Math.round(rect.width) : undefined;
       const height = rect !== undefined && rect.height >= 120 ? Math.round(rect.height) : undefined;
-      void controller.ensure(latestTabRef.current.url, width, height).catch(() => {});
+      void controller.ensure(latestTabRef.current.url, width, height, currentDevicePixelRatio()).catch(() => {});
     }
     controller.setStreaming(streaming);
   }, [carrier, active, pageVisible]);
@@ -376,13 +390,20 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
     const report = () => {
       const rect = element.getBoundingClientRect();
       fitRemoteCanvas(canvasRef.current, element);
-      if (rect.width >= 120 && rect.height >= 120) cdpControllerRef.current?.setLayout(rect.width, rect.height);
+      if (rect.width >= 120 && rect.height >= 120) {
+        cdpControllerRef.current?.setLayout(rect.width, rect.height, currentDevicePixelRatio());
+      }
     };
     report();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(report);
-    observer.observe(element);
-    return () => observer.disconnect();
+    // Browser zoom and moving the window to another display change the
+    // device pixel ratio without resizing the panel element.
+    window.addEventListener("resize", report);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(report);
+    observer?.observe(element);
+    return () => {
+      window.removeEventListener("resize", report);
+      observer?.disconnect();
+    };
   }, [carrier, active, tab.id]);
 
   useEffect(() => {

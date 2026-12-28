@@ -82,11 +82,17 @@ carrier is resolved once per page load (`resolveBrowserCarrier`):
   `outerWidth - innerWidth` / `outerHeight - innerHeight` per window and uses
   `Browser.setWindowBounds` to make the real window's inner viewport match the
   sidebar container (agent `viewport` resizes the window; `reset` restores the
-  layout size). It does not call `Emulation.setDeviceMetricsOverride` or
-  `Emulation.setFocusEmulationEnabled` in GUI mode; `Page.frameResized` plus
-  navigation/load events refresh the actual inner viewport so manual window
-  resizes are reported. Full-page screenshots use `captureBeyondViewport` with
-  the style clip instead of emulating a taller viewport. The first viewer
+  layout size). It does not call `Emulation.setFocusEmulationEnabled` in GUI
+  mode; it applies `Emulation.setDeviceMetricsOverride` only to render the page
+  at the client's device pixel ratio (see the CDP routes entry), pinning
+  `innerWidth`/`innerHeight` to the layout size. `windowMetrics` then derives
+  the real inner size from `outerWidth`/`outerHeight` minus the window chrome
+  delta so `Page.frameResized` plus navigation/load events still report manual
+  window resizes. Chrome restores stale metrics on
+  `Emulation.clearDeviceMetricsOverride` in GUI mode, so once emulation is used
+  the page stays emulated at scale 1 instead of clearing it. Full-page
+  screenshots use `captureBeyondViewport` with the style clip instead of
+  emulating a taller viewport. The first viewer
   subscription calls `Target.activateTarget` to raise that window, and
   `--disable-backgrounding-occluded-windows` / `--disable-renderer-backgrounding`
   / `--disable-background-timer-throttling` keep unfocused windows painting and
@@ -115,9 +121,19 @@ carrier is resolved once per page load (`resolveBrowserCarrier`):
   the canvas stretches blurry frames. The stream conflates frames to the
   newest one while backpressured (and coalesces consecutive `state` messages),
   so a slow client does not receive a queue of stale screenshots. Chrome's
-  screencast frames stay at CSS-pixel resolution (the call ignores
-  `deviceScaleFactor`), so a HiDPI client still upscales them. Both routes sit
-  behind `isApiRequestAllowed`.
+  screencast frames always stay at CSS-pixel resolution (the call ignores
+  `deviceScaleFactor`), so the panel sends the client's `devicePixelRatio` with
+  `ensure` and `layout` (bounded 1–4). `CdpPage` renders the page at that
+  device scale factor (capped so a frame stays within 4096 px on each side) and,
+  above 1, uses each screencast frame only as a repaint signal: it captures the
+  streamed JPEG with `Page.captureScreenshot` at the device resolution, keeping
+  up to two captures in flight and sending the newest frame. Identical
+  screencast JPEGs (including the frame Chrome emits for our own capture) are
+  ignored so a static page does not capture in a loop; identical scaled frames
+  are not resent. Screenshot sizes and `resize` scale account for the device
+  scale factor. `BrowserPanel` reports the ratio on the initial `ensure`,
+  debounced `layout` updates and window `resize` events (browser zoom and
+  moving to another display). Both routes sit behind `isApiRequestAllowed`.
 - **CDP client** — `lib/browser-cdp-controller.ts` is the tab's
   `BrowserTabHandle` on the client: it caches facts from stream `state` and
   command responses, forwards `loadUrl`/`reload`/`goBack`/`goForward`/

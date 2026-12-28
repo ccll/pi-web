@@ -31,6 +31,12 @@ export interface CdpTabControllerOptions {
 const LAYOUT_DEBOUNCE_MS = 120;
 const MIN_DIMENSION = 120;
 
+interface CdpLayout {
+  width: number;
+  height: number;
+  devicePixelRatio: number;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -76,8 +82,8 @@ export class CdpTabController {
   private readonly inputQueue: CdpInputEvent[] = [];
   private inputDraining = false;
   private layoutTimer: ReturnType<typeof setTimeout> | null = null;
-  private pendingLayout: CdpViewportSize | null = null;
-  private lastLayout: CdpViewportSize | null = null;
+  private pendingLayout: CdpLayout | null = null;
+  private lastLayout: CdpLayout | null = null;
   private factsPollTimer: ReturnType<typeof setTimeout> | null = null;
   private factsPollDeadline = 0;
 
@@ -150,12 +156,13 @@ export class CdpTabController {
     if (validViewport(response.viewport)) this.viewport = response.viewport;
   }
 
-  async ensure(url: string, width?: number, height?: number): Promise<void> {
+  async ensure(url: string, width?: number, height?: number, devicePixelRatio?: number): Promise<void> {
     const response = await cdpCommand(this.tabId, {
       type: "ensure",
       ...(url === "" ? {} : { url }),
       ...(width === undefined ? {} : { width }),
       ...(height === undefined ? {} : { height }),
+      ...(devicePixelRatio === undefined ? {} : { devicePixelRatio }),
     });
     this.applyResponse(response);
     this.pollFactsUntilIdle();
@@ -267,11 +274,20 @@ export class CdpTabController {
     }
   }
 
-  setLayout(width: number, height: number): void {
+  setLayout(width: number, height: number, devicePixelRatio = 1): void {
     if (this.disposed) return;
-    const rounded: CdpViewportSize = { width: Math.round(width), height: Math.round(height) };
+    const rounded: CdpLayout = {
+      width: Math.round(width),
+      height: Math.round(height),
+      devicePixelRatio: Math.max(1, Math.min(4, Math.round(devicePixelRatio * 100) / 100)),
+    };
     if (rounded.width < MIN_DIMENSION || rounded.height < MIN_DIMENSION) return;
-    if (this.lastLayout !== null && this.lastLayout.width === rounded.width && this.lastLayout.height === rounded.height) return;
+    if (
+      this.lastLayout !== null
+      && this.lastLayout.width === rounded.width
+      && this.lastLayout.height === rounded.height
+      && this.lastLayout.devicePixelRatio === rounded.devicePixelRatio
+    ) return;
     this.pendingLayout = rounded;
     if (this.layoutTimer !== null) return;
     this.layoutTimer = setTimeout(() => {
@@ -280,7 +296,12 @@ export class CdpTabController {
       this.pendingLayout = null;
       if (layout === null || this.disposed) return;
       this.lastLayout = layout;
-      void cdpCommand(this.tabId, { type: "layout", width: layout.width, height: layout.height })
+      void cdpCommand(this.tabId, {
+        type: "layout",
+        width: layout.width,
+        height: layout.height,
+        devicePixelRatio: layout.devicePixelRatio,
+      })
         .then((response) => {
           if (validViewport(response.viewport)) this.viewport = response.viewport;
         })

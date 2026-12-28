@@ -12,6 +12,8 @@ import {
 
 export const MAX_CDP_DIMENSION = 4096;
 export const MIN_CDP_DIMENSION = 100;
+export const MIN_CDP_PIXEL_RATIO = 1;
+export const MAX_CDP_PIXEL_RATIO = 4;
 export const MAX_CDP_TEXT_LENGTH = 10_000;
 export const MAX_CDP_KEY_LENGTH = 64;
 export const MAX_CDP_URL_LENGTH = 16 * 1024;
@@ -96,7 +98,7 @@ export interface CdpPageActionContext {
 }
 
 export type CdpRequest =
-  | { type: "ensure"; tabId: string; url?: string; width?: number; height?: number }
+  | { type: "ensure"; tabId: string; url?: string; width?: number; height?: number; devicePixelRatio?: number }
   | { type: "release"; tabId: string }
   | { type: "navigate"; tabId: string; url: string }
   | { type: "reload"; tabId: string }
@@ -104,7 +106,7 @@ export type CdpRequest =
   | { type: "forward"; tabId: string }
   | { type: "zoom"; tabId: string; zoomFactor?: number }
   | { type: "viewport"; tabId: string; width?: number; height?: number; reset?: boolean }
-  | { type: "layout"; tabId: string; width: number; height: number }
+  | { type: "layout"; tabId: string; width: number; height: number; devicePixelRatio?: number }
   | { type: "facts"; tabId: string }
   | { type: "pageInfo"; tabId: string }
   | { type: "pageAction"; tabId: string; command: BrowserCommandFields; context: CdpPageActionContext }
@@ -117,6 +119,15 @@ function boundedDimension(value: unknown, name: string): ParseResult<number> {
   const rounded = Math.round(value);
   if (rounded < MIN_CDP_DIMENSION || rounded > MAX_CDP_DIMENSION) {
     return { ok: false, error: `${name} must be between ${MIN_CDP_DIMENSION} and ${MAX_CDP_DIMENSION}` };
+  }
+  return { ok: true, value: rounded };
+}
+
+function boundedPixelRatio(value: unknown): ParseResult<number> {
+  if (typeof value !== "number" || !Number.isFinite(value)) return { ok: false, error: "devicePixelRatio must be a finite number" };
+  const rounded = Math.round(value * 100) / 100;
+  if (rounded < MIN_CDP_PIXEL_RATIO || rounded > MAX_CDP_PIXEL_RATIO) {
+    return { ok: false, error: `devicePixelRatio must be between ${MIN_CDP_PIXEL_RATIO} and ${MAX_CDP_PIXEL_RATIO}` };
   }
   return { ok: true, value: rounded };
 }
@@ -272,6 +283,8 @@ export function parseCdpRequest(raw: unknown): ParseResult<CdpRequest> {
       if (width !== undefined && !width.ok) return width;
       const height = raw.height === undefined ? undefined : boundedDimension(raw.height, "height");
       if (height !== undefined && !height.ok) return height;
+      const pixelRatio = raw.devicePixelRatio === undefined ? undefined : boundedPixelRatio(raw.devicePixelRatio);
+      if (pixelRatio !== undefined && !pixelRatio.ok) return pixelRatio;
       const url = raw.url === undefined || raw.url === "" ? undefined : boundedUrl(raw.url, "url");
       if (url !== undefined && !url.ok) return url;
       return {
@@ -282,6 +295,7 @@ export function parseCdpRequest(raw: unknown): ParseResult<CdpRequest> {
           ...(url === undefined ? {} : { url: url.value }),
           ...(width === undefined ? {} : { width: width.value }),
           ...(height === undefined ? {} : { height: height.value }),
+          ...(pixelRatio === undefined ? {} : { devicePixelRatio: pixelRatio.value }),
         },
       };
     }
@@ -330,7 +344,18 @@ export function parseCdpRequest(raw: unknown): ParseResult<CdpRequest> {
       if (!width.ok) return width;
       const height = boundedDimension(raw.height, "height");
       if (!height.ok) return height;
-      return { ok: true, value: { type: "layout", tabId, width: width.value, height: height.value } };
+      const pixelRatio = raw.devicePixelRatio === undefined ? undefined : boundedPixelRatio(raw.devicePixelRatio);
+      if (pixelRatio !== undefined && !pixelRatio.ok) return pixelRatio;
+      return {
+        ok: true,
+        value: {
+          type: "layout",
+          tabId,
+          width: width.value,
+          height: height.value,
+          ...(pixelRatio === undefined ? {} : { devicePixelRatio: pixelRatio.value }),
+        },
+      };
     }
     case "pageAction": {
       const command = parseBrowserCommandFields(raw.command);

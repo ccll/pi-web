@@ -311,7 +311,12 @@ class CdpBrowserManager {
     }
   }
 
-  private async createPage(tabId: string, viewport: CdpViewportSize, explicitViewport: boolean): Promise<CdpPage> {
+  private async createPage(
+    tabId: string,
+    viewport: CdpViewportSize,
+    explicitViewport: boolean,
+    devicePixelRatio: number | undefined,
+  ): Promise<CdpPage> {
     const conn = await this.ensureConnection();
     const targetParams: Record<string, unknown> = { url: "about:blank" };
     if (this.headful) {
@@ -328,6 +333,7 @@ class CdpBrowserManager {
     const page = new CdpPage(conn, tabId, targetId, sessionId, viewport, {
       mode: this.headful ? "gui" : "headless",
       identity: this.identity,
+      ...(devicePixelRatio === undefined ? {} : { devicePixelRatio }),
     });
     this.pages.set(tabId, page);
     this.targetToTab.set(targetId, tabId);
@@ -346,7 +352,7 @@ class CdpBrowserManager {
 
   async ensurePage(
     tabId: string,
-    options: { width?: number; height?: number; appOrigin?: string } = {},
+    options: { width?: number; height?: number; devicePixelRatio?: number; appOrigin?: string } = {},
   ): Promise<CdpPage> {
     this.addBlockedOrigin(options.appOrigin);
     this.sweepPages();
@@ -355,7 +361,9 @@ class CdpBrowserManager {
     if (existing !== undefined && !existing.isClosed) {
       existing.lastUsed = Date.now();
       if (hasSize) {
-        await existing.setLayoutViewport(options.width as number, options.height as number);
+        await existing.setLayoutViewport(options.width as number, options.height as number, options.devicePixelRatio);
+      } else if (options.devicePixelRatio !== undefined) {
+        await existing.setDevicePixelRatio(options.devicePixelRatio);
       }
       return existing;
     }
@@ -365,7 +373,7 @@ class CdpBrowserManager {
       height: options.height ?? DEFAULT_VIEWPORT.height,
     };
     if (pending === undefined) {
-      pending = this.createPage(tabId, initialViewport, hasSize);
+      pending = this.createPage(tabId, initialViewport, hasSize, options.devicePixelRatio);
       this.creating.set(tabId, pending);
       void pending.finally(() => {
         if (this.creating.get(tabId) === pending) this.creating.delete(tabId);
@@ -403,6 +411,7 @@ class CdpBrowserManager {
         const page = await this.ensurePage(request.tabId, {
           ...(request.width === undefined ? {} : { width: request.width }),
           ...(request.height === undefined ? {} : { height: request.height }),
+          ...(request.devicePixelRatio === undefined ? {} : { devicePixelRatio: request.devicePixelRatio }),
           ...(appOrigin === undefined ? {} : { appOrigin }),
         });
         if (request.url !== undefined) {
@@ -453,7 +462,7 @@ class CdpBrowserManager {
       }
       case "layout": {
         const page = await this.ensurePage(request.tabId, appOrigin === undefined ? {} : { appOrigin });
-        await page.setLayoutViewport(request.width, request.height);
+        await page.setLayoutViewport(request.width, request.height, request.devicePixelRatio);
         return { viewport: page.viewport() };
       }
       case "facts": {
