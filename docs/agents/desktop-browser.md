@@ -160,22 +160,30 @@ carrier is resolved once per page load (`resolveBrowserCarrier`):
   record, not in a subset store.
 - **Long-poll bridge** — `lib/browser-bridge.ts`: the process-wide `BrowserBridge`
   keeps one parked poll per client id, replaces an older poll when the same
-  client polls again, delivers commands preferentially to a waiter matching
-  `command.sessionId`, queues when no waiter is parked, settles pending calls
-  from the result route, clears stale clients after 120 s, waits 5 s for a
-  waiter on dispatch, and defaults to a 30 s result timeout (330 s for batch).
-  Cues and queued commands are removed on timeout/abort. Routes:
+  client polls again, and delivers commands preferentially to a waiter that
+  owns `command.sessionId` (its parked poll lists the sessions whose browser
+  tabs that page holds as `ownedSessionId`), then to a waiter showing that
+  session, then to any waiter. It queues when no waiter is parked, settles
+  pending calls from the result route, clears stale clients after 120 s, waits
+  5 s for a waiter on dispatch, and defaults to a 30 s result timeout (330 s for
+  batch). Cues and queued commands are removed on timeout/abort. Routes:
   `app/api/browser/poll/route.ts` (GET, thin) and
   `app/api/browser/result/route.ts` (POST, JSON, bounded body, thin); both use
   `getBrowserBridge()` and `isApiRequestAllowed`.
 - **Client hook** — `hooks/useBrowserSidebar.ts`: owns `tabs` with a ref mirror,
-  mounted guest handles and dialog policies; exposes `openTab`, `closeTab`,
-  `closeTabsForSession`, `updateTab`, `registerHandle`. It keeps an always-on
-  poll/result loop with backoff (400 ms growing to 5 s) and `AbortController`
-  cleanup, executes commands sequentially, validates the mounted session for
-  visibility/layout actions (`open`, `focus`, `close`, `show`, `hide`,
-  `finalize`), allows navigation/reload/page actions on hidden tabs with an
-  offscreen note, and rejects page-control actions in the Web iframe carrier.
+  mounted guest handles, dialog policies and each session's active browser tab;
+  exposes `openTab`, `closeTab`, `closeTabsForSession`, `updateTab`,
+  `registerHandle`. The host API is session-scoped (`openPanel`, `hidePanel`,
+  `isPanelOpen`, `getActiveTabId`, `closeTabFromHost`): the selected session's
+  panel state is live, another session's is saved in the shell without
+  touching the visible panel. Tabs and panel actions are never gated on the
+  calling session being on screen; hidden sessions keep getting operations and
+  an offscreen note, and screenshots run on their own page. It keeps an
+  always-on poll/result loop with backoff (400 ms growing to 5 s) and
+  `AbortController` cleanup, re-polls when the selected session or owned
+  sessions change, runs commands concurrently across sessions while
+  serializing one session's commands (`lib/browser-session-queue.ts`), and
+  rejects page-control actions in the Web iframe carrier.
 - **Panel** — `components/BrowserPanel.tsx`: lazy-loaded from `AppShell`.
   Electron path acquires a lease, creates the detached
   `<webview data-pi-web-browser-frame="webview" name=lease partition=partition
@@ -200,9 +208,9 @@ carrier is resolved once per page load (`resolveBrowserCarrier`):
   snapshot, reads, native click/dblclick/right click/hover/focus/clear/type/
   press/select/check/scroll, navigation waits, eval (last resort, bounded),
   screenshot (clip/fullPage, temp layout restored, downsample to fit base64
-  limit, requires mounted+expanded+active or `[offscreen]`), dialog policy,
-  and sequential batch (no nesting/screenshots, 25 steps, 300 s budget). Drag,
-  upload and download are intentionally not exposed.
+  limit), dialog policy, and sequential batch (no nesting/screenshots, 25
+  steps, 300 s budget). Drag, upload and download are intentionally not
+  exposed.
 - **Extension** — `lib/browser-extension.ts`: hidden inline extension
   registering `sidebar_browser` and `sidebar_page` with TypeBox schemas and
   strict boundary validation. `help` is answered locally; everything else is
@@ -278,9 +286,11 @@ carrier is resolved once per page load (`resolveBrowserCarrier`):
   active tab (`components/session-panel-state.ts`, page memory like file tabs):
   leaving a session snapshots `rightPanelOpen` and `activeFileTabId` before any
   workspace or session change, and returning restores them, so a hidden panel
-  stays hidden and its browser tab comes back when the panel is shown again. A
-  saved active tab that vanished falls back to the session's last browser tab,
-  restored side tab, file tab or terminal.
+  stays hidden and its browser tab comes back when the panel is shown again.
+  Browser panel actions for a session that is not selected update that
+  session's saved entry instead of the live panel, so the visible panel and the
+  shown session never change. A saved active tab that vanished falls back to
+  the session's last browser tab, restored side tab, file tab or terminal.
  `BrowserPanel` resolves the frame
   URL through `resolveBrowserFrameUrl` for Web and Electron carriers, keeps
   the tab record's opened address (not the proxy URL), and normalizes observed
@@ -298,14 +308,18 @@ carrier is resolved once per page load (`resolveBrowserCarrier`):
 
 - Browser URLs never target the Pi Web application origin; `parseBrowserAddress`
   rejects it on both the toolbar and command paths.
-- `open`, `show`, `hide`, `focus`, `close` and `finalize` require the calling
-  conversation to be the one on screen. Navigation/reload/page actions work on
-  hidden tabs and carry a view note; screenshots require the tab visible
-  (`mounted && expanded && active`).
-- Each session's right-panel state (open/hidden, active tab) is restored on
-  switching back, including its browser tabs; the panel strip never shows
-  another session's browser tabs, and hiding the panel never closes or unloads
-  its browser page.
+- Every session owns its browser tabs, active browser tab and right-panel
+  state (open/hidden, active tab). Tool actions (including `open`, `show`,
+  `hide`, `focus`, `close`, `finalize` and screenshots) run for the calling
+  session on its own hidden browser page while another session is on screen;
+  the visible panel and the other session's state are untouched. Switching to
+  a session restores its saved panel state and browser tabs. The panel strip
+  never shows another session's browser tabs, and hiding the panel never closes
+  or unloads its browser page.
+- All sessions' CDP pages share the server Chrome process and persistent
+  profile (`~/.pi-web-browser` by default), so cookies and logins carry across
+  sessions, while each tab is its own page target/window and its own browser
+  instance state.
 - The Web iframe carrier never attempts page content control; page actions
   return a message pointing to the Electron wrapper or the server CDP browser.
   Tab management and navigation still work so the agent can drive the iframe's
@@ -315,9 +329,9 @@ carrier is resolved once per page load (`resolveBrowserCarrier`):
   Chrome's sandbox by default, denies downloads, blocks the Pi Web application
   origin, and rejects app-origin navigation server-side. `PI_WEB_BROWSER_CDP=off`
   or a missing Chrome binary falls back to the iframe carrier. Screenshots on
-  the CDP carrier are captured from the real page, so the `[offscreen]` guard is
-  the caller-provided view context rather than Chromium refusing a hidden guest.
-  Zoom is not implemented on the CDP carrier yet.
+  the CDP carrier are captured server-side from the real page and work for a
+  hidden session without mounting that session's panel; `view` stays
+  informational. Zoom is not implemented on the CDP carrier yet.
 - The CDP identity normalization removes the decisive headless markers Baidu's
   risk control checks: with `HeadlessChrome` in the UA or
   `navigator.webdriver === true`, a homepage search was redirected to Baidu's

@@ -73,17 +73,17 @@ export class BrowserBridge {
     this.lastSessionId = query.sessionId;
     this.lastTabCount = query.tabCount ?? null;
 
-    const immediate = this.queue.splice(0, this.queue.length);
-    if (immediate.length > 0) return Promise.resolve({ commands: immediate });
-
     const previous = this.waiters.get(query.clientId);
     if (previous !== undefined) {
       this.waiters.delete(query.clientId);
       previous.answer([]);
     }
 
+    const immediate = this.queue.splice(0, this.queue.length);
+    if (immediate.length > 0) return Promise.resolve({ commands: immediate });
+
     return new Promise((resolve) => {
-      const waiter = new PollWaiter(query.clientId, query.sessionId, resolve);
+      const waiter = new PollWaiter(query.clientId, query.sessionId, query.ownedSessionIds ?? [], resolve);
       waiter.timer = setTimeout(() => {
         if (this.waiters.get(query.clientId) === waiter) this.waiters.delete(query.clientId);
         waiter.answer([]);
@@ -204,7 +204,11 @@ export class BrowserBridge {
 
   private deliver(entry: BrowserCommandEntry, sessionId: string): void {
     const parked = [...this.waiters.values()];
-    const preferred = parked.find((waiter) => waiter.sessionId === sessionId) ?? parked[0];
+    const owners = parked.filter((waiter) => waiter.owns(sessionId));
+    const preferred = owners.find((waiter) => waiter.sessionId === sessionId)
+      ?? owners[0]
+      ?? parked.find((waiter) => waiter.sessionId === sessionId)
+      ?? parked[0];
     if (preferred !== undefined) {
       this.waiters.delete(preferred.clientId);
       preferred.answer([entry]);
@@ -217,6 +221,7 @@ export class BrowserBridge {
 class PollWaiter {
   readonly clientId: string;
   readonly sessionId: string;
+  readonly ownedSessionIds: Set<string>;
   readonly respond: (result: { commands: BrowserCommandEntry[] }) => void;
   timer: ReturnType<typeof setTimeout> | undefined;
   onAnswer: (() => void) | undefined;
@@ -225,11 +230,17 @@ class PollWaiter {
   constructor(
     clientId: string,
     sessionId: string,
+    ownedSessionIds: readonly string[],
     respond: (result: { commands: BrowserCommandEntry[] }) => void,
   ) {
     this.clientId = clientId;
     this.sessionId = sessionId;
+    this.ownedSessionIds = new Set(ownedSessionIds);
     this.respond = respond;
+  }
+
+  owns(sessionId: string): boolean {
+    return this.ownedSessionIds.has(sessionId);
   }
 
   answer(commands: BrowserCommandEntry[]): void {

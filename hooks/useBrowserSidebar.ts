@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { resolveBrowserCarrier } from "@/lib/browser-cdp-client";
 import { browserTitleForUrl, parseBrowserAddress } from "@/lib/browser-url";
 import {
@@ -26,16 +26,17 @@ import {
   type BrowserTabPatch,
   type BrowserTabRecord,
 } from "@/lib/browser-tab-state";
+import { BrowserSessionQueue } from "@/lib/browser-session-queue";
 
 export interface BrowserSidebarHost {
   getSelectedSessionId(): string | null;
   getWorkspace(sessionId: string): string;
-  /** Activate `tabId` (unless empty) and open the right panel. */
-  openPanel(tabId: string): void;
-  hidePanel(): void;
-  isPanelOpen(): boolean;
-  getActiveTabId(): string | null;
-  closeTabFromHost(tabId: string): void;
+  /** Activate `tabId` (unless empty) and open the right panel in the session's own panel state. */
+  openPanel(sessionId: string, tabId: string): void;
+  hidePanel(sessionId: string): void;
+  isPanelOpen(sessionId: string): boolean;
+  getActiveTabId(sessionId: string): string | null;
+  closeTabFromHost(sessionId: string, tabId: string): void;
 }
 
 export interface BrowserSidebarOpenOptions {
@@ -56,7 +57,7 @@ export interface BrowserSidebarApi {
 }
 
 const NAVIGATION_TIMEOUT_MS = 20_000;
-const OFFSCREEN_NOTE = "The calling conversation is not the one on screen; the operation ran on its hidden browser tab and is not visible right now.";
+const OFFSCREEN_NOTE = "The calling conversation is not the one on screen; the operation ran on its own hidden browser tab and is not visible right now.";
 const BROWSER_CAPABILITIES = {
   snapshot: true,
   refs: true,
@@ -167,6 +168,7 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
   const [tabs, setTabs] = useState<BrowserTabRecord[]>([]);
   const handlesRef = useRef(new Map<string, BrowserTabHandle>());
   const dialogPoliciesRef = useRef(new Map<string, BrowserDialogPolicyState>());
+  const browserActiveRef = useRef(new Map<string, string>());
   const executeRef = useRef<(command: BrowserCommandEntry) => Promise<BrowserCommandResult>>(async () => ({ ok: false, error: "browser bridge is not ready" }));
 
   const updateTabs = useCallback((updater: (previous: BrowserTabRecord[]) => BrowserTabRecord[]) => {
@@ -198,12 +200,21 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
       title: options.title,
     });
     updateTabs((previous) => [...previous, record]);
-    if (options.focus !== false) hostRef.current.openPanel(record.id);
+    if (options.focus !== false) {
+      browserActiveRef.current.set(options.sessionId, record.id);
+      hostRef.current.openPanel(options.sessionId, record.id);
+    }
     return record;
   }, [updateTabs]);
 
   const closeTab = useCallback((tabId: string) => {
     dialogPoliciesRef.current.delete(tabId);
+    const closing = tabsRef.current.find((tab) => tab.id === tabId);
+    if (closing !== undefined && browserActiveRef.current.get(closing.sessionId) === tabId) {
+      const remaining = tabsRef.current.filter((tab) => tab.id !== tabId && tab.sessionId === closing.sessionId);
+      if (remaining.length === 0) browserActiveRef.current.delete(closing.sessionId);
+      else browserActiveRef.current.set(closing.sessionId, remaining[remaining.length - 1].id);
+    }
     updateTabs((previous) => {
       const next = previous.filter((tab) => tab.id !== tabId);
       return next.length === previous.length ? previous : next;
@@ -211,6 +222,7 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
   }, [updateTabs]);
 
   const closeTabsForSession = useCallback((sessionId: string) => {
+    browserActiveRef.current.delete(sessionId);
     updateTabs((previous) => {
       const next = closeBrowserTabsForSession(previous, sessionId);
       if (next === previous) return previous;
@@ -281,22 +293,21 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
     return handlesRef.current.get(tabId) ?? null;
   }, []);
 
-  const viewFacts = useCallback((sessionId: string, tabId: string): BrowserViewFacts => {
-    const mounted = hostRef.current.getSelectedSessionId() === sessionId;
-    const expanded = hostRef.current.isPanelOpen();
-    return {
-      mounted,
-      expanded,
-      active: mounted && hostRef.current.getActiveTabId() === tabId,
-    };
+  const activeBrowserTabId = useCallback((sessionId: string, sessionTabs: BrowserTabRecord[]): string => {
+    const hostActive = hostRef.current.getActiveTabId(sessionId);
+    if (hostActive !== null && sessionTabs.some((tab) => tab.id === hostActive)) return hostActive;
+    const remembered = browserActiveRef.current.get(sessionId);
+    if (remembered !== undefined && sessionTabs.some((tab) => tab.id === remembered)) return remembered;
+    return sessionTabs[sessionTabs.length - 1]?.id ?? "";
   }, []);
 
-  const requireMounted = useCallback((sessionId: string): void => {
-    const selected = hostRef.current.getSelectedSessionId();
-    if (selected === null) throw new Error("The right panel has no conversation on screen; open the calling conversation and retry.");
-    if (selected !== sessionId) {
-      throw new Error(`The right panel is showing conversation ${selected}, not the calling conversation ${sessionId}; switch to the calling conversation and retry.`);
-    }
+  const viewFacts = useCallback((sessionId: string, tabId: string): BrowserViewFacts => {
+    const mounted = hostRef.current.getSelectedSessionId() === sessionId;
+    return {
+      mounted,
+      expanded: hostRef.current.isPanelOpen(sessionId),
+      active: mounted && hostRef.current.getActiveTabId(sessionId) === tabId,
+    };
   }, []);
 
   const resolveTab = useCallback((sessionId: string, tabId?: string): BrowserTabRecord => {
@@ -311,14 +322,9 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
       }
       return match;
     }
-    if (hostRef.current.getSelectedSessionId() === sessionId) {
-      const activeId = hostRef.current.getActiveTabId();
-      const active = sessionTabs.find((tab) => tab.id === activeId);
-      if (active !== undefined) return active;
-    }
-    if (sessionTabs.length === 1) return sessionTabs[0];
-    throw new Error(`multiple browser tabs are open; pass tabId (${sessionTabs.map((tab) => tab.id).join(", ")})`);
-  }, [tabsForSession]);
+    const activeId = activeBrowserTabId(sessionId, sessionTabs);
+    return sessionTabs.find((tab) => tab.id === activeId) ?? sessionTabs[sessionTabs.length - 1];
+  }, [activeBrowserTabId, tabsForSession]);
 
   const tabInfo = useCallback((tab: BrowserTabRecord, activeId: string | null): Record<string, unknown> => {
     const facts = liveFacts(tab);
@@ -371,7 +377,7 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
     const tab = resolveTab(sessionId, command.tabId);
     const handle = await waitForHandle(tab.id);
     if (handle === null) {
-      throw new Error(`Browser tab ${tab.id} has no mounted guest yet; focus that tab in the right panel, wait for it to finish loading, or reload it with sidebar_browser action "reload".`);
+      throw new Error(`Browser tab ${tab.id} has no mounted browser page yet; wait for it to finish opening or reload it with sidebar_browser action "reload".`);
     }
     const view = viewFacts(sessionId, tab.id);
     const context: PageActionContext = {
@@ -438,8 +444,8 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
     if (action === "list") {
       const sessionTabs = tabsForSession(sessionId);
       const mounted = hostRef.current.getSelectedSessionId() === sessionId;
-      const active = mounted ? hostRef.current.getActiveTabId() : null;
-      const expanded = hostRef.current.isPanelOpen();
+      const active = activeBrowserTabId(sessionId, sessionTabs);
+      const expanded = hostRef.current.isPanelOpen(sessionId);
       return {
         action: "list",
         sessionId,
@@ -451,7 +457,6 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
 
     if (action === "open") {
       const targetUrl = parseCommandUrl(command.url, "open");
-      requireMounted(sessionId);
       const workspace = hostRef.current.getWorkspace(sessionId);
       if (command.reuse === true) {
         const hostname = browserTitleForUrl(targetUrl);
@@ -461,7 +466,8 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
           return candidate !== "" && browserTitleForUrl(candidate) === hostname;
         });
         if (existing !== undefined) {
-          hostRef.current.openPanel(existing.id);
+          browserActiveRef.current.set(sessionId, existing.id);
+          hostRef.current.openPanel(sessionId, existing.id);
           const handle = await waitForHandle(existing.id);
           updateTab(existing.id, { url: targetUrl, title: browserTitleForUrl(targetUrl), loading: true, error: null });
           if (handle !== null) {
@@ -503,7 +509,7 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
       const targetUrl = parseCommandUrl(command.url, "navigate");
       const tab = resolveTab(sessionId, command.tabId);
       const handle = await waitForHandle(tab.id);
-      if (handle === null) throw new Error(`Browser tab ${tab.id} has no mounted guest yet; focus that tab in the right panel and retry.`);
+      if (handle === null) throw new Error(`Browser tab ${tab.id} has no mounted browser page yet; wait for it to load or reload it with sidebar_browser action "reload".`);
       updateTab(tab.id, { url: targetUrl, title: browserTitleForUrl(targetUrl), loading: true, error: null });
       try {
         await withTimeout(handle.loadUrl(targetUrl), NAVIGATION_TIMEOUT_MS, "The navigation");
@@ -528,7 +534,7 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
     if (action === "reload") {
       const tab = resolveTab(sessionId, command.tabId);
       const handle = await waitForHandle(tab.id);
-      if (handle === null) throw new Error(`Browser tab ${tab.id} has no mounted guest yet; focus that tab in the right panel and retry.`);
+      if (handle === null) throw new Error(`Browser tab ${tab.id} has no mounted browser page yet; wait for it to load or reload it with sidebar_browser action "reload".`);
       const view = viewFacts(sessionId, tab.id);
       updateTab(tab.id, { loading: true, error: null });
       try {
@@ -556,7 +562,7 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
       }
       const tab = resolveTab(sessionId, command.tabId);
       const handle = await waitForHandle(tab.id);
-      if (handle === null) throw new Error(`Browser tab ${tab.id} has no mounted guest yet; focus that tab in the right panel and retry.`);
+      if (handle === null) throw new Error(`Browser tab ${tab.id} has no mounted browser page yet; wait for it to load or reload it with sidebar_browser action "reload".`);
       const before = liveFacts(tab, handle);
       const canGo = action === "back" ? before.canGoBack : before.canGoForward;
       if (!canGo) throw new Error(`[no-history] the tab has no ${action} history`);
@@ -582,35 +588,35 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
     }
 
     if (action === "focus") {
-      requireMounted(sessionId);
       const tab = resolveTab(sessionId, command.tabId);
-      hostRef.current.openPanel(tab.id);
+      browserActiveRef.current.set(sessionId, tab.id);
+      hostRef.current.openPanel(sessionId, tab.id);
       return { action: "focus", sessionId, tabId: tab.id };
     }
 
     if (action === "close") {
-      requireMounted(sessionId);
       const tab = resolveTab(sessionId, command.tabId);
       dialogPoliciesRef.current.delete(tab.id);
-      hostRef.current.closeTabFromHost(tab.id);
+      if (browserActiveRef.current.get(sessionId) === tab.id) {
+        const remaining = tabsForSession(sessionId).filter((entry) => entry.id !== tab.id);
+        if (remaining.length === 0) browserActiveRef.current.delete(sessionId);
+        else browserActiveRef.current.set(sessionId, remaining[remaining.length - 1].id);
+      }
+      hostRef.current.closeTabFromHost(sessionId, tab.id);
       return { action: "close", sessionId, tabId: tab.id };
     }
 
     if (action === "show" || action === "hide") {
-      requireMounted(sessionId);
       if (action === "show") {
-        if (!hostRef.current.isPanelOpen()) {
-          const active = hostRef.current.getActiveTabId();
+        if (!hostRef.current.isPanelOpen(sessionId)) {
           const sessionTabs = tabsForSession(sessionId);
-          const tabId = active !== null && sessionTabs.some((tab) => tab.id === active)
-            ? active
-            : (sessionTabs[0]?.id ?? "");
-          hostRef.current.openPanel(tabId);
+          const tabId = activeBrowserTabId(sessionId, sessionTabs);
+          hostRef.current.openPanel(sessionId, tabId);
         }
-      } else if (hostRef.current.isPanelOpen()) {
-        hostRef.current.hidePanel();
+      } else if (hostRef.current.isPanelOpen(sessionId)) {
+        hostRef.current.hidePanel(sessionId);
       }
-      return { action, sessionId, expanded: action === "show" };
+      return { action, sessionId, expanded: hostRef.current.isPanelOpen(sessionId) };
     }
 
     if (action === "zoom") {
@@ -619,7 +625,7 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
       }
       const tab = resolveTab(sessionId, command.tabId);
       const handle = await waitForHandle(tab.id);
-      if (handle === null) throw new Error(`Browser tab ${tab.id} has no mounted guest yet; focus that tab in the right panel and retry.`);
+      if (handle === null) throw new Error(`Browser tab ${tab.id} has no mounted browser page yet; wait for it to load or reload it with sidebar_browser action "reload".`);
       if (command.zoomFactor !== undefined) {
         if (!Number.isFinite(command.zoomFactor) || command.zoomFactor < 0.25 || command.zoomFactor > 3) {
           throw new Error("[bad-zoom] zoomFactor must be a number between 0.25 and 3");
@@ -690,7 +696,6 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
     }
 
     if (action === "finalize") {
-      requireMounted(sessionId);
       const tab = resolveTab(sessionId, command.tabId);
       const mark = command.mark;
       if (mark !== "deliverable" && mark !== "handoff" && mark !== "none") {
@@ -707,7 +712,7 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
     }
 
     throw new Error(`unknown sidebar action "${String(action)}"`);
-  }, [factsValue, liveFacts, openTab, parseCommandUrl, requireMounted, resolveTab, settleTab, tabInfo, tabsForSession, updateTab, viewFacts, waitForHandle]);
+  }, [activeBrowserTabId, factsValue, liveFacts, openTab, parseCommandUrl, resolveTab, settleTab, tabInfo, tabsForSession, updateTab, viewFacts, waitForHandle]);
 
   const executeCommand = useCallback(async (command: BrowserCommandEntry): Promise<BrowserCommandResult> => {
     try {
@@ -728,10 +733,26 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
 
   const clientIdRef = useRef<string | null>(null);
   if (clientIdRef.current === null) clientIdRef.current = newClientId();
+  const ownedSessionIdsKey = useMemo(() => {
+    const ids = new Set<string>();
+    for (const tab of tabs) {
+      if (tab.sessionId !== "") ids.add(tab.sessionId);
+    }
+    return [...ids].sort().join("\n");
+  }, [tabs]);
+  const selectedSessionId = hostRef.current.getSelectedSessionId();
+  const wakePollRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    wakePollRef.current();
+  }, [ownedSessionIdsKey, selectedSessionId]);
 
   useEffect(() => {
     const controller = new AbortController();
     let stopped = false;
+    let parked: AbortController | null = null;
+    let wakeParked: (() => void) | null = null;
+    const sessionQueue = new BrowserSessionQueue();
+    wakePollRef.current = () => wakeParked?.();
     const postResult = async (id: string, result: BrowserCommandResult): Promise<void> => {
       const body = JSON.stringify({
         id,
@@ -755,45 +776,88 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
         if (attempt < 3) await delayWithSignal(250 * (attempt + 1), controller.signal);
       }
     };
-    const pollOnce = async (): Promise<void> => {
+    const pollOnce = async (request: AbortController): Promise<BrowserCommandEntry[]> => {
       const sessionId = hostRef.current.getSelectedSessionId() ?? "";
+      const ownedSessions = [...new Set(tabsRef.current.map((tab) => tab.sessionId).filter((id) => id !== ""))];
       const params = new URLSearchParams({
         clientId: clientIdRef.current ?? "",
         sessionId,
         carrier: await resolveBrowserCarrier(),
         tabCount: String(tabsRef.current.length),
       });
+      for (const id of ownedSessions) params.append("ownedSessionId", id);
       const response = await fetch(`/api/browser/poll?${params.toString()}`, {
-        signal: controller.signal,
+        signal: request.signal,
         cache: "no-store",
       });
       if (!response.ok) throw new Error(`bridge poll failed with HTTP ${response.status}`);
       const commands = parseBrowserPollResponse(await response.json());
       if (commands === null) throw new Error("bridge poll returned an invalid payload");
-      for (const command of commands) {
+      return commands;
+    };
+    const runCommand = (command: BrowserCommandEntry): void => {
+      void sessionQueue.run(command.sessionId, async () => {
         if (stopped || controller.signal.aborted) return;
         const result = await executeRef.current(command);
         if (stopped || controller.signal.aborted) return;
         await postResult(command.id, result);
-      }
+      });
+    };
+    const launchPoll = (): { request: AbortController; done: Promise<{ kind: "done" } | { kind: "error"; error: unknown }> } => {
+      const request = new AbortController();
+      parked = request;
+      const abortOnStop = () => request.abort();
+      controller.signal.addEventListener("abort", abortOnStop, { once: true });
+      const commands = pollOnce(request).finally(() => {
+        controller.signal.removeEventListener("abort", abortOnStop);
+        if (parked === request) parked = null;
+      });
+      void commands.then((entries) => {
+        if (stopped || controller.signal.aborted) return;
+        for (const command of entries) runCommand(command);
+      }, () => {});
+      return {
+        request,
+        done: commands.then(
+          () => ({ kind: "done" as const }),
+          (error: unknown) => ({ kind: "error" as const, error }),
+        ),
+      };
     };
     const loop = async (): Promise<void> => {
       let failures = 0;
       while (!stopped && !controller.signal.aborted) {
-        try {
-          await pollOnce();
+        const { done } = launchPoll();
+        let wakeNow: () => void = () => {};
+        const wakePromise = new Promise<"wake">((resolve) => {
+          wakeNow = () => resolve("wake");
+        });
+        wakeParked = wakeNow;
+        const outcome = await Promise.race([
+          done,
+          wakePromise.then(() => ({ kind: "wake" as const, error: undefined })),
+        ]);
+        if (wakeParked === wakeNow) wakeParked = null;
+        if (stopped || controller.signal.aborted) return;
+        if (outcome.kind === "wake") {
           failures = 0;
-        } catch {
-          if (stopped || controller.signal.aborted) return;
+          continue;
+        }
+        if (outcome.kind === "error") {
           failures += 1;
           await delayWithSignal(Math.min(5000, 400 * failures), controller.signal);
+          continue;
         }
+        failures = 0;
       }
     };
     void loop();
     return () => {
       stopped = true;
       controller.abort();
+      parked?.abort();
+      wakeParked = null;
+      wakePollRef.current = () => {};
     };
   }, []);
 

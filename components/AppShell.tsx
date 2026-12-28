@@ -605,6 +605,31 @@ export function AppShell() {
   const forgetSessionPanel = useCallback((sessionId: string) => {
     forgetSessionPanelState(sessionPanelStatesRef.current, sessionId);
   }, []);
+  const liveSessionPanel = useCallback((): SessionPanelState => ({
+    open: rightPanelOpenRef.current,
+    activeTabId: activeFileTabIdRef.current,
+  }), []);
+  const setLiveSessionPanel = useCallback((state: SessionPanelState) => {
+    if (activeFileTabIdRef.current !== state.activeTabId) {
+      activeFileTabIdRef.current = state.activeTabId;
+      setActiveFileTabId(state.activeTabId);
+    }
+    if (rightPanelOpenRef.current !== state.open) {
+      rightPanelOpenRef.current = state.open;
+      setRightPanelOpen(state.open);
+    }
+  }, []);
+  const readSessionPanel = useCallback((sessionId: string): SessionPanelState => {
+    if (selectedSessionRef.current?.id === sessionId) return liveSessionPanel();
+    return savedSessionPanelState(sessionPanelStatesRef.current, sessionId) ?? { open: false, activeTabId: null };
+  }, [liveSessionPanel]);
+  const updateSessionPanel = useCallback((sessionId: string, updater: (state: SessionPanelState) => SessionPanelState) => {
+    const current = readSessionPanel(sessionId);
+    const next = updater(current);
+    if (next.open === current.open && next.activeTabId === current.activeTabId) return;
+    if (selectedSessionRef.current?.id === sessionId) setLiveSessionPanel(next);
+    else sessionPanelStatesRef.current.set(sessionId, next);
+  }, [readSessionPanel, setLiveSessionPanel]);
   const closeFileTabRef = useRef<(tabId: string) => void>(() => {});
   const {
     tabs: browserTabs,
@@ -621,15 +646,31 @@ export function AppShell() {
       const cwd = session?.cwd?.trim();
       return cwd ? `cwd:${cwd}` : `session:${sessionId}`;
     },
-    openPanel: (tabId) => {
-      if (tabId) setActiveFileTabId(tabId);
-      setRightPanelOpen(true);
-      if (isMobile) setSidebarOpen(false);
+    openPanel: (sessionId, tabId) => {
+      updateSessionPanel(sessionId, (state) => ({
+        open: true,
+        activeTabId: tabId !== "" ? tabId : state.activeTabId,
+      }));
+      if (selectedSessionRef.current?.id === sessionId && isMobile) setSidebarOpen(false);
     },
-    hidePanel: () => setRightPanelOpen(false),
-    isPanelOpen: () => rightPanelOpen,
-    getActiveTabId: () => activeFileTabId,
-    closeTabFromHost: (tabId) => closeFileTabRef.current(tabId),
+    hidePanel: (sessionId) => {
+      updateSessionPanel(sessionId, (state) => (state.open ? { ...state, open: false } : state));
+    },
+    isPanelOpen: (sessionId) => readSessionPanel(sessionId).open,
+    getActiveTabId: (sessionId) => readSessionPanel(sessionId).activeTabId,
+    closeTabFromHost: (sessionId, tabId) => {
+      if (selectedSessionRef.current?.id === sessionId) {
+        closeFileTabRef.current(tabId);
+        return;
+      }
+      const remaining = browserTabs.filter((tab) => tab.sessionId === sessionId && tab.id !== tabId);
+      const fallback = remaining.at(-1)?.id ?? null;
+      closeBrowserTab(tabId);
+      updateSessionPanel(sessionId, (state) => {
+        if (state.activeTabId !== tabId) return state;
+        return { open: state.open && fallback !== null, activeTabId: fallback };
+      });
+    },
   });
   const [keptFileTabIds, setKeptFileTabIds] = useState<string[]>([]);
   const effectiveKeptFileTabIds = useMemo(
@@ -1599,7 +1640,7 @@ export function AppShell() {
   }, [openBrowserTab]);
 
   const handleBrowserOpenRequested = useCallback((sessionId: string, workspace: string, url: string) => {
-    openBrowserTab({ sessionId, workspace, url, focus: selectedSessionRef.current?.id === sessionId });
+    openBrowserTab({ sessionId, workspace, url, focus: true });
   }, [openBrowserTab]);
 
   // The files' History key: the folder's commits, in the panel.

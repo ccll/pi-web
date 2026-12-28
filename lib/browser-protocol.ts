@@ -191,6 +191,7 @@ export interface BrowserPollQuery {
   sessionId: string;
   carrier: BrowserCarrier;
   tabCount?: number;
+  ownedSessionIds?: string[];
 }
 
 export const BROWSER_PAGE_HELP = [
@@ -203,7 +204,7 @@ export const BROWSER_PAGE_HELP = [
   "",
   "Act from snapshot-proven facts:",
   "4. Act through a ref, a CSS selector, visible text or x/y coordinates. Prefer refs; coordinates are for canvas/custom controls or when the snapshot lacks the target. When a CSS selector, snapshot \"scope\", or \"contains\" text finds no match in the top document, it searches open shadow roots and same-origin iframes recursively.",
-  "5. One state-changing action per observation cycle. Every such action returns \"observed\" (url/title/scroll changes, DOM mutation counts, new tabs, focused element, recorded dialogs) plus \"view\" (sidebar mounted/expanded, tab active).",
+  "5. One state-changing action per observation cycle. Every such action returns \"observed\" (url/title/scroll changes, DOM mutation counts, new tabs, focused element, recorded dialogs) plus \"view\" (sidebar mounted/expanded, tab active). Each conversation owns its browser tabs and panel state, so actions never require the calling conversation to be on screen; when another conversation is shown, the action runs on the calling conversation's own hidden tab.",
   "6. On [stale-ref] take a fresh snapshot. On [ambiguous] pass ref/index. On [no-match] take a fresh snapshot before retrying.",
   "7. \"view\" and the snapshot header tell you what the user can actually see: sidebar mounted/expanded, tab active, viewport size, scroll position. Elements tagged [offscreen] are outside the viewport; call \"scrollIntoView\" or \"scroll\" before clicking them.",
   "",
@@ -266,7 +267,24 @@ export function parseBrowserPollQuery(
     if (!Number.isSafeInteger(count) || count > 10_000) return { ok: false, error: "tabCount is out of range" };
     tabCount = count;
   }
-  return { ok: true, value: { clientId, sessionId, carrier, ...(tabCount === undefined ? {} : { tabCount }) } };
+  const ownedSessionIds: string[] = [];
+  for (const raw of params.getAll("ownedSessionId")) {
+    const owned = raw.trim();
+    if (owned === "") continue;
+    if (owned.length > 200) return { ok: false, error: "ownedSessionId is too long" };
+    if (!ownedSessionIds.includes(owned)) ownedSessionIds.push(owned);
+  }
+  if (ownedSessionIds.length > 64) return { ok: false, error: "too many ownedSessionIds" };
+  return {
+    ok: true,
+    value: {
+      clientId,
+      sessionId,
+      carrier,
+      ...(tabCount === undefined ? {} : { tabCount }),
+      ...(ownedSessionIds.length === 0 ? {} : { ownedSessionIds }),
+    },
+  };
 }
 
 /** Validate one result POST body at the route boundary. */

@@ -1155,9 +1155,6 @@ export async function executePageAction(
   }
 
   if (action === "screenshot") {
-    if (!context.view.mounted || !context.view.expanded || !context.view.active) {
-      throw new Error("[offscreen] screenshots need the calling conversation on screen with its browser tab focused and the right panel open; switch to it and retry");
-    }
     const shot = await captureScreenshot(webview, {
       ...(command.clip !== undefined ? { clip: command.clip } : {}),
       ...(command.fullPage === true ? { fullPage: true } : {}),
