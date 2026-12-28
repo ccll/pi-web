@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern \"sends the chosen scope and first-parent on its log requests\" components/GitGraphPanel.test.mjs",
+  "tree": "691793a170b65866e16dcf9e9d8abb2a3024222c",
+  "mutation": "面板的参数构造丢掉引用范围，请求不再带 ref",
+  "red": "✖ sends the chosen scope and first-parent on its log requests (1.895847ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 819.381641\n\n✖ failing tests:\n\ntest at components/GitGraphPanel.test.mjs:99:1\n✖ sends the chosen scope and first-parent on its log requests (1.895847ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  + actual - expected\n  \n  + null\n  - 'refs/heads/feature/x'\n  \n      at TestContext.<anonymous> (file:///home/cailei/proj/pi-web-fork-worktrees/feat-git-history-controls/components/GitGraphPanel.test.mjs:122:10)\n      at Test.runInAsyncScope (node:async_hooks:227:14)\n      at Test.run (node:internal/test_runner/test:1306:25)\n      at Test.start (node:internal/test_runner/test:1177:17)\n      at startSubtestAfterBootstrap (node:internal/test_runner/harness:385:17) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: null,\n    expected: 'refs/heads/feature/x',\n    operator: 'strictEqual',\n    diff: 'simple'\n  }"
+}

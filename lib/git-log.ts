@@ -10,6 +10,10 @@ import type {
   GitCommitRef,
   GitFileStatusKind,
   GitLogResponse,
+  GitLogScope,
+  GitRefEntry,
+  GitRefListKind,
+  GitRefsResponse,
 } from "./git-types";
 
 const execFileAsync = promisify(execFile);
@@ -26,6 +30,16 @@ const LOG_FORMAT = `${LOG_FIELDS.join("%x00")}%x1e`;
 /** `%H %P %an %ae %at %s %b`: the body is last, so its newlines take no parsing. */
 const DETAIL_FIELDS = ["%H", "%P", "%an", "%ae", "%at", "%s", "%b"];
 const DETAIL_FORMAT = DETAIL_FIELDS.join("%x00");
+/** One `for-each-ref` line per ref, fields NUL-separated like the log's records. */
+const REF_FORMAT = [
+  "%(refname)",
+  "%(objecttype)",
+  "%(objectname)",
+  "%(*objecttype)",
+  "%(*objectname)",
+  "%(HEAD)",
+  "%(upstream:short)",
+].join("%00");
 
 /** What one git child gets: a bigger buffer, and the request whose abort kills it. */
 interface GitRunOptions {
@@ -51,6 +65,10 @@ async function git(
 export interface GitLogOptions {
   limit: number;
   skip: number;
+  /** Defaults to HEAD's own line. */
+  scope?: GitLogScope;
+  /** Follow only each commit's first parent. */
+  firstParent?: boolean;
   signal?: AbortSignal;
 }
 
@@ -59,10 +77,125 @@ export function isCommitHash(value: string): boolean {
   return /^[0-9a-f]{4,40}$/i.test(value);
 }
 
+/** The asked-for ref is not one git reports, so it never reaches a git argument. */
+export class GitRefNotFoundError extends Error {
+  constructor(readonly fullName: string) {
+    super("Ref not found");
+    this.name = "GitRefNotFoundError";
+  }
+}
+
+/** A listed ref and the commit it points at; the commit is what `git log` may receive. */
+export interface ParsedGitRef extends GitRefEntry {
+  commit: string;
+}
+
+function refKindOf(fullName: string): GitRefListKind | null {
+  if (fullName.startsWith("refs/heads/")) return "branch";
+  if (fullName.startsWith("refs/tags/")) return "tag";
+  if (fullName.startsWith("refs/remotes/")) {
+    // A remote's own `origin/HEAD` pointer names no branch to read. Lightweight
+    // tags point at a commit already; an annotated one peels to its commit.
+    return fullName.slice("refs/remotes/".length).endsWith("/HEAD") ? null : "remote";
+  }
+  return null;
+}
+
+function shortRefName(fullName: string, kind: GitRefListKind): string {
+  const prefix = kind === "branch" ? "refs/heads/" : kind === "remote" ? "refs/remotes/" : "refs/tags/";
+  return fullName.slice(prefix.length);
+}
+
+/**
+ * Parse `for-each-ref`'s lines into refs the scope menu can offer. A ref that does
+ * not resolve to a commit (a tag of a tree or blob) cannot name a history and is
+ * skipped, and so is a remote's own HEAD pointer.
+ */
+export function parseGitRefEntries(output: string): ParsedGitRef[] {
+  const entries: ParsedGitRef[] = [];
+  for (const line of output.split(/\r?\n/)) {
+    if (!line) continue;
+    const fields = line.split(NUL);
+    if (fields.length < 6) continue;
+    const [fullName, objectType, objectName, peeledType, peeledName, headMark] = fields;
+    const commit = objectType === "commit"
+      ? objectName
+      : objectType === "tag" && peeledType === "commit"
+        ? peeledName
+        : null;
+    if (!commit) continue;
+    const kind = refKindOf(fullName);
+    if (!kind) continue;
+    entries.push({
+      fullName,
+      name: shortRefName(fullName, kind),
+      kind,
+      current: headMark.trim() === "*",
+      commit,
+    });
+  }
+  return entries;
+}
+
+async function readRefEntries(repositoryRoot: string, signal?: AbortSignal): Promise<ParsedGitRef[]> {
+  const output = await git(repositoryRoot, [
+    "for-each-ref",
+    `--format=${REF_FORMAT}`,
+    "refs/heads",
+    "refs/remotes",
+    "refs/tags",
+  ], { signal });
+  return parseGitRefEntries(output);
+}
+
+/** The repository's branches, remote-tracking branches and commit tags for the scope menu. */
+export async function getGitRefs(cwd: string, signal?: AbortSignal): Promise<GitRefsResponse> {
+  const repositoryRoot = await findRepositoryRoot(cwd, signal);
+  signal?.throwIfAborted();
+  if (!repositoryRoot) {
+    return {
+      isGitRepository: false,
+      repositoryRoot: null,
+      head: { name: null, detached: false },
+      refs: [],
+    };
+  }
+
+  const [head, entries] = await Promise.all([
+    readHead(repositoryRoot, signal),
+    readRefEntries(repositoryRoot, signal),
+  ]);
+  signal?.throwIfAborted();
+  // Same shape as the log: an unborn HEAD names no branch and is not detached.
+  return {
+    isGitRepository: true,
+    repositoryRoot,
+    head: head ?? { name: null, detached: false },
+    refs: entries.map(({ fullName, name, kind, current }) => ({ fullName, name, kind, current })),
+  };
+}
+
+/** The args of one log page. Only fixed flags, bounded counts and a resolved hash reach git. */
+function logArgs(
+  scope: GitLogScope,
+  firstParent: boolean,
+  limit: number,
+  skip: number,
+  refCommit: string | null,
+): string[] {
+  const args = ["log", "--date-order", "--no-color", "--no-show-signature"];
+  if (firstParent) args.push("--first-parent");
+  args.push(`--pretty=format:${LOG_FORMAT}`);
+  if (scope.kind === "all") args.push("--all");
+  args.push("-n", String(limit + 1), `--skip=${skip}`);
+  if (refCommit) args.push(refCommit);
+  return args;
+}
+
 /** The history list: one page of commits, newest first, and the branch HEAD is on. */
 export async function getGitLog(
   cwd: string,
-  { limit, skip, signal }: GitLogOptions,
+  { limit, skip, scope = { kind: "head" }, firstParent = false, signal }: GitLogOptions,
 ): Promise<GitLogResponse> {
   const repositoryRoot = await findRepositoryRoot(cwd, signal);
   signal?.throwIfAborted();
@@ -89,17 +222,20 @@ export async function getGitLog(
     };
   }
 
+  // A named ref is matched against what git itself reports, then resolved to its
+  // commit: the argument git log sees is a hex hash, never the request's string.
+  let refCommit: string | null = null;
+  if (scope.kind === "ref") {
+    const entry = (await readRefEntries(repositoryRoot, signal)).find(
+      (candidate) => candidate.fullName === scope.fullName,
+    );
+    signal?.throwIfAborted();
+    if (!entry) throw new GitRefNotFoundError(scope.fullName);
+    refCommit = entry.commit;
+  }
+
   const [output, remotes] = await Promise.all([
-    git(repositoryRoot, [
-      "log",
-      "--date-order",
-      "--no-color",
-      "--no-show-signature",
-      `--pretty=format:${LOG_FORMAT}`,
-      `-n`,
-      String(limit + 1),
-      `--skip=${skip}`,
-    ], { signal }),
+    git(repositoryRoot, logArgs(scope, firstParent, limit, skip, refCommit), { signal }),
     readRemotes(repositoryRoot, signal),
   ]);
   signal?.throwIfAborted();

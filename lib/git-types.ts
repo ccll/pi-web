@@ -31,6 +31,33 @@ export interface GitFileDiffResponse {
 /** What a ref chip on a history row says it is. */
 export type GitRefKind = "head" | "branch" | "remote" | "tag";
 
+/** A ref the scope menu lists: a branch, a remote-tracking branch, or a commit tag. */
+export type GitRefListKind = Exclude<GitRefKind, "head">;
+
+/** One ref of the repository, as `/api/git/refs` names it. */
+export interface GitRefEntry {
+  /** The canonical name the log scope asks for: `refs/heads/main`, `refs/tags/v1`. */
+  fullName: string;
+  /** The short name the menu shows. */
+  name: string;
+  kind: GitRefListKind;
+  /** True when HEAD points at this branch. */
+  current: boolean;
+}
+
+export interface GitRefsResponse {
+  isGitRepository: boolean;
+  repositoryRoot: string | null;
+  head: { name: string | null; detached: boolean };
+  refs: GitRefEntry[];
+}
+
+/** Which history the log reads: HEAD's own line, every ref, or one named ref. */
+export type GitLogScope =
+  | { kind: "head" }
+  | { kind: "all" }
+  | { kind: "ref"; fullName: string };
+
 export interface GitCommitRef {
   name: string;
   kind: GitRefKind;

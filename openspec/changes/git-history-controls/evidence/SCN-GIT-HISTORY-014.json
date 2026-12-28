@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern \"lists every branch's history when scope is all\" app/api/git/log/route.test.mjs",
+  "tree": "691793a170b65866e16dcf9e9d8abb2a3024222c",
+  "mutation": "scope=all 不追加 --all，仍只读 HEAD 的历史",
+  "red": "✖ lists every branch's history when scope is all (223.113346ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1500.630507\n\n✖ failing tests:\n\ntest at app/api/git/log/route.test.mjs:111:1\n✖ lists every branch's history when scope is all (223.113346ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n  + actual - expected\n  \n    [\n      'base',\n  -   'feature work',\n      'main work'\n    ]\n  \n      at TestContext.<anonymous> (file:///home/cailei/proj/pi-web-fork-worktrees/feat-git-history-controls/app/api/git/log/route.test.mjs:134:10)\n      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n      at async Test.run (node:internal/test_runner/test:1313:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: [ 'base', 'main work' ],\n    expected: [ 'base', 'feature work', 'main work' ],\n    operator: 'deepStrictEqual',\n    diff: 'simple'\n  }"
+}

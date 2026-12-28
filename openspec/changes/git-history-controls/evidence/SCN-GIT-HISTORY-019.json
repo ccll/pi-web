@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern \"refuses a folder outside the allowed roots, and a bad cwd\" app/api/git/refs/route.test.mjs",
+  "tree": "691793a170b65866e16dcf9e9d8abb2a3024222c",
+  "mutation": "/api/git/refs 跳过 requireGitCwd 的目录授权，允许根之外的目录也进入读取",
+  "red": "✖ refuses a folder outside the allowed roots, and a bad cwd (33.64382ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1248.150539\n\n✖ failing tests:\n\ntest at app/api/git/refs/route.test.mjs:87:1\n✖ refuses a folder outside the allowed roots, and a bad cwd (33.64382ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  200 !== 403\n  \n      at TestContext.<anonymous> (file:///home/cailei/proj/pi-web-fork-worktrees/feat-git-history-controls/app/api/git/refs/route.test.mjs:90:10)\n      at async Test.run (node:internal/test_runner/test:1313:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 200,\n    expected: 403,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }"
+}

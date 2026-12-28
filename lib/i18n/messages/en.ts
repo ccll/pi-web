@@ -1934,6 +1934,15 @@ export const enMessages = {
     "gitHistory.diffSplit": "Split",
     "gitHistory.diffInline": "Inline",
     "gitHistory.switchDiff": "Switch to {layout}",
+    "gitHistory.refresh": "Refresh",
+    "gitHistory.firstParent": "First-parent only",
+    "gitHistory.scopeMenu": "History range",
+    "gitHistory.scopeAll": "All branches",
+    "gitHistory.localBranches": "Branches",
+    "gitHistory.remoteBranches": "Remote branches",
+    "gitHistory.tags": "Tags",
+    "gitHistory.filterRefs": "Filter branches and tags",
+    "gitHistory.noRefs": "No matching branch or tag",
 } satisfies Record<string, string>;
 
 /** Pi Web 内置英语语言包。 */

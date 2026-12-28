@@ -3,8 +3,11 @@
 import { memo, useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { DiffView, FileViewer, type DiffLayout } from "./FileViewer";
 import { MarkdownBody } from "./MarkdownBody";
+import { SidebarMenu, type SidebarMenuAnchor, type SidebarMenuItem } from "./SidebarMenu";
+import { BranchIcon, ChevronIcon, RefreshIcon, SpinnerIcon } from "./SidebarIcons";
 import { getFileApiUrl } from "@/hooks/useFileWatch";
 import { useI18n } from "@/hooks/useI18n";
+import { useIsMobile } from "@/hooks/useIsMobile";
 import { usePrismLanguage } from "@/hooks/usePrismLanguages";
 import { useResizablePanel } from "@/hooks/useResizablePanel";
 import { useTheme } from "@/hooks/useTheme";
@@ -20,6 +23,8 @@ import type {
   GitFileDiffResponse,
   GitFileStatusKind,
   GitLogResponse,
+  GitRefEntry,
+  GitRefsResponse,
 } from "@/lib/git-types";
 import { formatRelativeTime } from "@/lib/i18n/format";
 import type { MessageKey } from "@/lib/i18n/types";
@@ -54,6 +59,36 @@ interface Props {
 
 /** The panel is two views, and no booleans: the list, or one commit of it. */
 type GitHistoryView = { view: "list" } | { view: "commit"; hash: string };
+
+/** Which history the list reads: HEAD's line, every ref, or one listed ref. */
+type HistoryScope =
+  | { kind: "head" }
+  | { kind: "all" }
+  | { kind: "ref"; ref: GitRefEntry };
+
+export interface GitLogRequestParams {
+  cwd: string;
+  limit: number;
+  skip: number;
+  scope: HistoryScope;
+  firstParent: boolean;
+}
+
+/**
+ * The `/api/git/log` query for a scope and the first-parent switch: the same fields for
+ * the first page and for the page below it, so paging stays inside the chosen history.
+ */
+export function gitLogParams({ cwd, limit, skip, scope, firstParent }: GitLogRequestParams): URLSearchParams {
+  const params = new URLSearchParams({ cwd, limit: String(limit), skip: String(skip) });
+  if (scope.kind === "all") params.set("scope", "all");
+  else if (scope.kind === "ref") params.set("ref", scope.ref.fullName);
+  if (firstParent) params.set("firstParent", "1");
+  return params;
+}
+
+function scopeKeyOf(scope: HistoryScope): string {
+  return scope.kind === "ref" ? `ref:${scope.ref.fullName}` : scope.kind;
+}
 
 /** The commits loaded so far, their rows, and the lanes the next page starts from. */
 interface HistoryPage {
@@ -108,6 +143,12 @@ function errorText(error: unknown): string {
 export function GitGraphPanel({ cwd, refreshKey = 0, onOpenFile }: Props) {
   const { locale, t } = useI18n();
   const { isDark } = useTheme();
+  const isMobile = useIsMobile();
+  const [scope, setScope] = useState<HistoryScope>({ kind: "head" });
+  const [firstParent, setFirstParent] = useState(false);
+  const [refs, setRefs] = useState<GitRefEntry[]>([]);
+  const [refsKey, setRefsKey] = useState(0);
+  const [scopeMenu, setScopeMenu] = useState<{ anchor: SidebarMenuAnchor; opener: HTMLElement } | null>(null);
   const [log, setLog] = useState<GitLogResponse | null>(null);
   const [page, setPage] = useState<HistoryPage>(EMPTY_PAGE);
   const [loading, setLoading] = useState(true);
@@ -184,8 +225,38 @@ export function GitGraphPanel({ cwd, refreshKey = 0, onOpenFile }: Props) {
     widthRef: patchHeightRef,
   });
 
+  // Clearing the row's message pane: the same steps for Escape, another folder and a
+  // change of scope.
+  const hidePreview = useCallback(() => {
+    previewHashRef.current = null;
+    setPreviewOpen(false);
+    setPreviewCommit(null);
+    setPreviewMessage(null);
+  }, []);
+
+  const changeScope = useCallback((next: HistoryScope) => {
+    setScopeMenu(null);
+    setScope((current) => (scopeKeyOf(current) === scopeKeyOf(next) ? current : next));
+  }, []);
+
+  const openScopeMenu = useCallback((opener: HTMLElement) => {
+    const rect = opener.getBoundingClientRect();
+    setScopeMenu({
+      anchor: {
+        kind: "rect",
+        rect: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom },
+        align: "start",
+      },
+      opener,
+    });
+    // Branches come and go outside this page; opening the menu rereads them.
+    setRefsKey((key) => key + 1);
+  }, []);
+
+  const closeScopeMenu = useCallback(() => setScopeMenu(null), []);
+
   const loadLog = useCallback(async (signal: AbortSignal): Promise<void> => {
-    const params = new URLSearchParams({ cwd, limit: String(PAGE_SIZE), skip: "0" });
+    const params = gitLogParams({ cwd, limit: PAGE_SIZE, skip: 0, scope, firstParent });
     const response = await fetch(`/api/git/log?${params}`, { signal });
     const body = await response.json() as GitLogResponse & { error?: string };
     if (!response.ok) throw new Error(body.error ?? `HTTP ${response.status}`);
@@ -193,7 +264,7 @@ export function GitGraphPanel({ cwd, refreshKey = 0, onOpenFile }: Props) {
     setLog(body);
     setPage({ commits: body.commits, rows: laid.rows, laneState: laid.state, hasMore: body.hasMore });
     setSelectedIndex((index) => Math.min(index, Math.max(body.commits.length - 1, 0)));
-  }, [cwd]);
+  }, [cwd, scope, firstParent]);
 
   // The first page, and again when the folder or the refresh counter moves.
   useEffect(() => {
@@ -212,14 +283,49 @@ export function GitGraphPanel({ cwd, refreshKey = 0, onOpenFile }: Props) {
     return () => controller.abort();
   }, [loadLog, refreshKey, logKey]);
 
+  const scopeKey = scopeKeyOf(scope);
+  const queryKey = `${scopeKey}:${firstParent ? "1" : "0"}`;
+  const queryKeyRef = useRef(queryKey);
+  // Another scope or first-parent setting is another history: its list starts at the top
+  // with no row or message pane carried over from the one that was showing. A refresh
+  // keeps the query key, so it keeps the reader's place instead.
+  useEffect(() => {
+    if (queryKeyRef.current === queryKey) return;
+    queryKeyRef.current = queryKey;
+    setSelectedIndex(0);
+    setLoadingMore(false);
+    hidePreview();
+    listRef.current?.scrollTo({ top: 0 });
+  }, [queryKey, hidePreview]);
+
+  // The scope menu offers HEAD, all branches and the repository's refs. The list is reread
+  // on mount, on refresh, and whenever the menu opens.
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({ cwd });
+    fetch(`/api/git/refs?${params}`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const body = await response.json() as GitRefsResponse;
+        if (!controller.signal.aborted && body.isGitRepository) setRefs(body.refs);
+      })
+      .catch(() => {
+        // Without the list the menu still offers HEAD and all branches; the log's own
+        // error says what went wrong with the repository.
+      });
+    return () => controller.abort();
+  }, [cwd, refreshKey, logKey, refsKey]);
+
   const loadMore = useCallback(async (): Promise<void> => {
     if (loadingMore || !page.hasMore) return;
     setLoadingMore(true);
     try {
-      const params = new URLSearchParams({
+      const params = gitLogParams({
         cwd,
-        limit: String(PAGE_SIZE),
-        skip: String(page.commits.length),
+        limit: PAGE_SIZE,
+        skip: page.commits.length,
+        scope,
+        firstParent,
       });
       const response = await fetch(`/api/git/log?${params}`);
       const body = await response.json() as GitLogResponse & { error?: string };
@@ -240,7 +346,7 @@ export function GitGraphPanel({ cwd, refreshKey = 0, onOpenFile }: Props) {
     } finally {
       setLoadingMore(false);
     }
-  }, [cwd, loadingMore, page.commits.length, page.hasMore]);
+  }, [cwd, scope, firstParent, loadingMore, page.commits.length, page.hasMore]);
 
   // One commit's message and files, whenever the commit view names one.
   useEffect(() => {
@@ -398,13 +504,6 @@ export function GitGraphPanel({ cwd, refreshKey = 0, onOpenFile }: Props) {
       });
   }, [cwd]);
 
-  const hidePreview = useCallback(() => {
-    previewHashRef.current = null;
-    setPreviewOpen(false);
-    setPreviewCommit(null);
-    setPreviewMessage(null);
-  }, []);
-
   // The first click on a row selects it and opens the pane; a click on the row that is
   // already selected opens the commit itself.
   const activateRow = useCallback((index: number, commit: GitCommit) => {
@@ -501,19 +600,88 @@ export function GitGraphPanel({ cwd, refreshKey = 0, onOpenFile }: Props) {
   // One graph column for everything loaded, so no row's text starts further right than
   // its neighbour's: the widest row of a page sets the width of every row.
   const graphLanes = page.rows.reduce((widest, row) => Math.max(widest, row.laneCount), 1);
+  const scopeLabel = scope.kind === "head"
+    ? headLabel
+    : scope.kind === "all" ? t("gitHistory.scopeAll") : scope.ref.name;
+  const scopeTitle = scope.kind === "ref" ? scope.ref.fullName : scopeLabel;
+  // HEAD and all branches first, then the refs grouped by kind. The branch HEAD is
+  // already the HEAD row, so it is not offered again in the branches group.
+  const scopeItems: SidebarMenuItem[] = [
+    {
+      type: "item",
+      id: "scope:head",
+      label: headLabel,
+      note: "HEAD",
+      mono: true,
+      checked: scope.kind === "head",
+      onSelect: () => changeScope({ kind: "head" }),
+    },
+    {
+      type: "item",
+      id: "scope:all",
+      label: t("gitHistory.scopeAll"),
+      checked: scope.kind === "all",
+      onSelect: () => changeScope({ kind: "all" }),
+    },
+  ];
+  const addRefGroup = (kind: GitRefEntry["kind"], labelKey: MessageKey) => {
+    const entries = refs.filter((entry) => entry.kind === kind && !entry.current);
+    if (entries.length === 0) return;
+    scopeItems.push({ type: "separator", id: `sep:${kind}` });
+    scopeItems.push({ type: "header", id: `header:${kind}`, label: t(labelKey) });
+    for (const entry of entries) {
+      scopeItems.push({
+        type: "item",
+        id: `ref:${entry.fullName}`,
+        label: entry.name,
+        title: entry.fullName,
+        mono: true,
+        checked: scope.kind === "ref" && scope.ref.fullName === entry.fullName,
+        onSelect: () => changeScope({ kind: "ref", ref: entry }),
+      });
+    }
+  };
+  addRefGroup("branch", "gitHistory.localBranches");
+  addRefGroup("remote", "gitHistory.remoteBranches");
+  addRefGroup("tag", "gitHistory.tags");
 
   return (
     <div className="git-history">
       <div ref={listViewRef} className="git-history-view" style={{ display: inCommitView ? "none" : "flex" }}>
         <div className="git-history-head">
-          <span className="git-history-branch" title={headLabel}>
-            {headLabel}
-          </span>
-          {logError && (
-            <button type="button" className="git-history-retry" onClick={() => setLogKey((key) => key + 1)}>
-              {t("gitHistory.retry")}
-            </button>
-          )}
+          <button
+            type="button"
+            className="git-history-scope"
+            title={scopeTitle}
+            aria-label={t("gitHistory.scopeMenu")}
+            aria-haspopup="menu"
+            aria-expanded={scopeMenu !== null}
+            onClick={(event) => openScopeMenu(event.currentTarget)}
+          >
+            <BranchIcon size={11} className="git-history-scope-icon" />
+            <span className="git-history-scope-label">{scopeLabel}</span>
+            <ChevronIcon size={9} className="git-history-scope-chevron sidebar-icon-down" />
+          </button>
+          <button
+            type="button"
+            className="git-history-icon-button"
+            title={t("gitHistory.firstParent")}
+            aria-label={t("gitHistory.firstParent")}
+            aria-pressed={firstParent}
+            onClick={() => setFirstParent((on) => !on)}
+          >
+            <FirstParentIcon />
+          </button>
+          <button
+            type="button"
+            className="git-history-icon-button"
+            title={t("gitHistory.refresh")}
+            aria-label={t("gitHistory.refresh")}
+            disabled={loading}
+            onClick={() => setLogKey((key) => key + 1)}
+          >
+            {loading ? <SpinnerIcon size={13} /> : <RefreshIcon size={13} />}
+          </button>
         </div>
         <div ref={listRef} className="git-history-list">
           {page.rows.map((row, index) => {
@@ -758,6 +926,19 @@ export function GitGraphPanel({ cwd, refreshKey = 0, onOpenFile }: Props) {
           )}
         </div>
       )}
+      <SidebarMenu
+        open={scopeMenu !== null}
+        anchor={scopeMenu?.anchor ?? null}
+        sheet={isMobile}
+        ariaLabel={t("gitHistory.scopeMenu")}
+        title={t("gitHistory.scopeMenu")}
+        items={scopeItems}
+        filter={{ placeholder: t("gitHistory.filterRefs"), emptyLabel: t("gitHistory.noRefs") }}
+        cancelLabel={t("sidebar.cancel")}
+        onClose={closeScopeMenu}
+        returnFocusTo={scopeMenu?.opener ?? null}
+        width={280}
+      />
     </div>
   );
 }
@@ -844,6 +1025,28 @@ function DiffLayoutIcon({ layout }: { layout: DiffLayout }) {
           <path d="M4.75 6.5h6.5M4.75 9.5h6.5" />
         </>
       )}
+    </svg>
+  );
+}
+
+/** The first-parent key's icon: one straight line of commits, side branches left out. */
+function FirstParentIcon() {
+  return (
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M8 3v10" />
+      <circle cx="8" cy="4" r="1.6" fill="currentColor" stroke="none" />
+      <circle cx="8" cy="8" r="1.6" fill="currentColor" stroke="none" />
+      <circle cx="8" cy="12" r="1.6" fill="currentColor" stroke="none" />
     </svg>
   );
 }

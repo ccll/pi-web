@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern \"lists one ref's history when a ref is named\" app/api/git/log/route.test.mjs",
+  "tree": "691793a170b65866e16dcf9e9d8abb2a3024222c",
+  "mutation": "ref 范围解析成功后仍把 HEAD 交给 git log，读成当前分支",
+  "red": "✖ lists one ref's history when a ref is named (145.004144ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1449.883226\n\n✖ failing tests:\n\ntest at app/api/git/log/route.test.mjs:140:1\n✖ lists one ref's history when a ref is named (145.004144ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n  + actual - expected\n  \n    [\n  +   'main work',\n  -   'feature work',\n      'base'\n    ]\n  \n      at TestContext.<anonymous> (file:///home/cailei/proj/pi-web-fork-worktrees/feat-git-history-controls/app/api/git/log/route.test.mjs:157:10)\n      at async Test.run (node:internal/test_runner/test:1313:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: [ 'main work', 'base' ],\n    expected: [ 'feature work', 'base' ],\n    operator: 'deepStrictEqual',\n    diff: 'simple'\n  }"
+}

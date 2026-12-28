@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern \"refuses a ref git does not report, before git log runs\" app/api/git/log/route.test.mjs",
+  "tree": "691793a170b65866e16dcf9e9d8abb2a3024222c",
+  "mutation": "ref 跳过白名单校验，把请求里的字符串直接交给 git log",
+  "red": "✖ refuses a ref git does not report, before git log runs (88.408831ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1366.89207\n\n✖ failing tests:\n\ntest at app/api/git/log/route.test.mjs:164:1\n✖ refuses a ref git does not report, before git log runs (88.408831ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  \n  500 !== 400\n  \n      at TestContext.<anonymous> (file:///home/cailei/proj/pi-web-fork-worktrees/feat-git-history-controls/app/api/git/log/route.test.mjs:173:10)\n      at async Test.run (node:internal/test_runner/test:1313:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: 500,\n    expected: 400,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }"
+}

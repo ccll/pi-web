@@ -1,0 +1,6 @@
+{
+  "check": "node --experimental-strip-types --test --test-name-pattern \"follows only first parents when asked\" app/api/git/log/route.test.mjs",
+  "tree": "691793a170b65866e16dcf9e9d8abb2a3024222c",
+  "mutation": "忽略 firstParent，不追加 --first-parent",
+  "red": "✖ follows only first parents when asked (244.194748ms)\nℹ tests 1\nℹ suites 0\nℹ pass 0\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 2126.572559\n\n✖ failing tests:\n\ntest at app/api/git/log/route.test.mjs:181:1\n✖ follows only first parents when asked (244.194748ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n  + actual - expected\n  \n    [\n      'merge feature',\n  +   'feature work',\n      'base'\n    ]\n  \n      at TestContext.<anonymous> (file:///home/cailei/proj/pi-web-fork-worktrees/feat-git-history-controls/app/api/git/log/route.test.mjs:199:10)\n      at async Test.run (node:internal/test_runner/test:1313:7)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {\n    generatedMessage: true,\n    code: 'ERR_ASSERTION',\n    actual: [ 'merge feature', 'feature work', 'base' ],\n    expected: [ 'merge feature', 'base' ],\n    operator: 'deepStrictEqual',\n    diff: 'simple'\n  }"
+}

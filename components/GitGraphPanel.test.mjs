@@ -3,7 +3,7 @@ import test from "node:test";
 import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url, { jsx: { runtime: "automatic" }, tsconfigPaths: true });
-const { GraphCell } = await jiti.import("./GitGraphPanel.tsx");
+const { GraphCell, gitLogParams } = await jiti.import("./GitGraphPanel.tsx");
 const { layoutGraph } = await jiti.import("@/lib/git-graph-lanes");
 const React = await jiti.import("react");
 const { renderToStaticMarkup } = await jiti.import("react-dom/server");
@@ -94,4 +94,32 @@ test("a column keeps one hue on every row, and its dot wears that hue", () => {
     assert.equal(dot.fill, hues.get(dot.cx) ?? dot.fill);
     assert.equal(dot.cy, "20", "the dot sits in the middle of the row");
   }
+});
+
+test("sends the chosen scope and first-parent on its log requests", () => {
+  const base = { cwd: "/repo", limit: 100, skip: 0, scope: { kind: "head" }, firstParent: false };
+  const defaults = gitLogParams(base);
+  assert.equal(defaults.get("cwd"), "/repo");
+  assert.equal(defaults.get("limit"), "100");
+  assert.equal(defaults.get("skip"), "0");
+  assert.equal(defaults.has("scope"), false);
+  assert.equal(defaults.has("ref"), false);
+  assert.equal(defaults.has("firstParent"), false);
+
+  const all = gitLogParams({ ...base, skip: 100, scope: { kind: "all" }, firstParent: true });
+  assert.equal(all.get("scope"), "all");
+  assert.equal(all.get("skip"), "100");
+  assert.equal(all.get("firstParent"), "1");
+  assert.equal(all.has("ref"), false);
+
+  const ref = gitLogParams({
+    ...base,
+    scope: {
+      kind: "ref",
+      ref: { fullName: "refs/heads/feature/x", name: "feature/x", kind: "branch", current: false },
+    },
+  });
+  assert.equal(ref.get("ref"), "refs/heads/feature/x");
+  assert.equal(ref.has("scope"), false);
+  assert.equal(ref.has("firstParent"), false);
 });

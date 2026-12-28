@@ -45,11 +45,79 @@
   font-size: 11px;
 }
 
-.git-history-branch {
+/* The scope selector: the branch icon, the scope's name (cut when the panel is narrow)
+   and a chevron; it takes the free room of the head, the two icon keys keep their size. */
+.git-history-scope {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.git-history-scope:hover,
+.git-history-scope[aria-expanded="true"] {
+  background: var(--bg-hover);
+}
+
+.git-history-scope:focus-visible,
+.git-history-icon-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.git-history-scope-icon {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.git-history-scope-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--font-mono);
+}
+
+.git-history-scope-chevron {
+  flex-shrink: 0;
+  color: var(--text-dim);
+}
+
+.git-history-icon-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.git-history-icon-button:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.git-history-icon-button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.git-history-icon-button[aria-pressed="true"] {
+  background: var(--bg-selected);
   color: var(--text);
 }
 

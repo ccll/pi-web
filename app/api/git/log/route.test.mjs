@@ -108,6 +108,97 @@ test("answers a folder outside git, an unborn HEAD and a plain folder", async ()
   assert.deepEqual(result.commits, []);
 });
 
+test("lists every branch's history when scope is all", async () => {
+  const root = repository();
+  git(root, "checkout", "-q", "-b", "main");
+  fs.writeFileSync(path.join(root, "base.txt"), "base\n");
+  git(root, "add", ".");
+  commit(root, "base");
+  git(root, "checkout", "-q", "-b", "feature");
+  fs.writeFileSync(path.join(root, "feature.txt"), "feature\n");
+  git(root, "add", ".");
+  commit(root, "feature work");
+  git(root, "checkout", "-q", "main");
+  fs.writeFileSync(path.join(root, "main.txt"), "main\n");
+  git(root, "add", ".");
+  commit(root, "main work");
+
+  const head = await (await request(root)).json();
+  assert.deepEqual(head.commits.map((item) => item.subject), ["main work", "base"]);
+  const headScope = await (await request(root, { scope: "head" })).json();
+  assert.deepEqual(headScope.commits.map((item) => item.subject), ["main work", "base"]);
+
+  const all = await request(root, { scope: "all" });
+  assert.equal(all.status, 200);
+  const result = await all.json();
+  assert.deepEqual(
+    result.commits.map((item) => item.subject).sort(),
+    ["base", "feature work", "main work"],
+  );
+});
+
+test("lists one ref's history when a ref is named", async () => {
+  const root = repository();
+  git(root, "checkout", "-q", "-b", "main");
+  fs.writeFileSync(path.join(root, "base.txt"), "base\n");
+  git(root, "add", ".");
+  commit(root, "base");
+  git(root, "checkout", "-q", "-b", "feature");
+  fs.writeFileSync(path.join(root, "feature.txt"), "feature\n");
+  git(root, "add", ".");
+  commit(root, "feature work");
+  git(root, "checkout", "-q", "main");
+  fs.writeFileSync(path.join(root, "main.txt"), "main\n");
+  git(root, "add", ".");
+  commit(root, "main work");
+  git(root, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "tag", "-a", "v-feature", "-m", "feature tag", "feature");
+
+  const feature = await (await request(root, { ref: "refs/heads/feature" })).json();
+  assert.deepEqual(feature.commits.map((item) => item.subject), ["feature work", "base"]);
+  const tag = await (await request(root, { ref: "refs/tags/v-feature" })).json();
+  assert.deepEqual(tag.commits.map((item) => item.subject), ["feature work", "base"]);
+  const main = await (await request(root, { ref: "refs/heads/main" })).json();
+  assert.deepEqual(main.commits.map((item) => item.subject), ["main work", "base"]);
+});
+
+test("refuses a ref git does not report, before git log runs", async () => {
+  const root = repository();
+  fs.writeFileSync(path.join(root, "a.txt"), "one\n");
+  git(root, "add", ".");
+  commit(root, "first");
+  git(root, "branch", "main");
+
+  // An unlisted name, an option-shaped string, an empty value and a scope/ref clash
+  // are all the caller's mistake: 400, not a git log run with that string.
+  assert.equal((await request(root, { ref: "refs/heads/missing" })).status, 400);
+  assert.equal((await request(root, { ref: "--all" })).status, 400);
+  assert.equal((await request(root, { ref: "" })).status, 400);
+  assert.equal((await request(root, { ref: "refs/heads/main", scope: "all" })).status, 400);
+  assert.equal((await request(root, { scope: "bogus" })).status, 400);
+  assert.equal((await request(root, { scope: "head", ref: "refs/heads/main" })).status, 400);
+});
+
+test("follows only first parents when asked", async () => {
+  const root = repository();
+  git(root, "checkout", "-q", "-b", "main");
+  fs.writeFileSync(path.join(root, "base.txt"), "base\n");
+  git(root, "add", ".");
+  commit(root, "base");
+  git(root, "checkout", "-q", "-b", "feature");
+  fs.writeFileSync(path.join(root, "feature.txt"), "feature\n");
+  git(root, "add", ".");
+  commit(root, "feature work");
+  git(root, "checkout", "-q", "main");
+  git(root, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "merge", "--no-ff", "--no-edit", "-m", "merge feature", "feature");
+
+  const full = await (await request(root)).json();
+  assert.deepEqual(full.commits.map((item) => item.subject), ["merge feature", "feature work", "base"]);
+  const firstParent = await request(root, { firstParent: "1" });
+  assert.equal(firstParent.status, 200);
+  const linear = await firstParent.json();
+  assert.deepEqual(linear.commits.map((item) => item.subject), ["merge feature", "base"]);
+});
+
 test("refuses a folder outside the allowed roots, and a bad cwd", async () => {
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), "pi-web-git-log-route-outside-"));
   allowFileRoot(base);
