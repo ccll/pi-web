@@ -284,7 +284,7 @@ test("the main task timeline runs in history order with green history checks and
   assert.match(mainRow, /<span class="progress-task-dot" aria-hidden="true"><\/span><svg class="progress-task-dot-mobile" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle class="progress-task-dot-ring" cx="6" cy="6" r="5"><\/circle><\/svg>/);
   assert.doesNotMatch(mainRow, /progress-task-icon|is-completed|progress-spinner|progress-main-chevron/);
   // Pending subtasks reuse the running spinner's frozen frame: the same 12px
-  // eight-dot SVG geometry with thinner dots (r=1.2 vs 1.6) on a wider orbit
+  // eight-dot SVG geometry with thinner dots (r=1.0 vs 1.6) on a wider orbit
   // that keeps the 11.5px outer diameter, uniform dot brightness (opacity 1,
   // dimmed by color), motionless, while the running spinner keeps its opacity
   // gradient and the main row keeps its solid hollow ring.
@@ -306,7 +306,7 @@ test("the main task timeline runs in history order with green history checks and
   assert.equal(runningCircles.length, 8);
   const staticExtent = Math.max(...staticCircles.map((dot) => Math.hypot(dot.cx - 8, dot.cy - 8) + dot.r));
   assert.ok(Math.abs(staticExtent - 7.6667) < 0.01, `static extent ${staticExtent}`);
-  assert.deepEqual(staticCircles.map(({ r }) => r), Array(8).fill(1.2), "pending static dots are thinner");
+  assert.deepEqual(staticCircles.map(({ r }) => r), Array(8).fill(1.0), "pending static dots are thinner");
   assert.deepEqual(runningCircles.map(({ r }) => r), Array(8).fill(1.6), "running spinner keeps its dot size");
   assert.deepEqual(runningCircles.map(({ opacity }) => opacity), ["0.22", "0.33", "0.44", "0.55", "0.66", "0.77", "0.88", "0.99"], "running spinner keeps its opacity gradient");
   const pendingMainDot = pendingHtml.match(/<span class="progress-task-dot" aria-hidden="true"><\/span><svg class="progress-task-dot-mobile"[^>]*>[\s\S]*?<\/svg>/)?.[0] ?? "";

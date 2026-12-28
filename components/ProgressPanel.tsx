@@ -80,8 +80,8 @@ export function nextProgressPanelModeState(
 // keeps that diameter with thinner dots on a wider orbit.
 const SPINNER_DOT_RADIUS = 1.6;
 const SPINNER_ORBIT_RADIUS = 6.0667;
-const PENDING_DOT_RADIUS = 1.2;
-const PENDING_ORBIT_RADIUS = 6.4667;
+const PENDING_DOT_RADIUS = 1.0;
+const PENDING_ORBIT_RADIUS = 6.6667;
 
 function ProgressSpinnerDots({ pendingFrame = false }: { pendingFrame?: boolean }) {
   const dotRadius = pendingFrame ? PENDING_DOT_RADIUS : SPINNER_DOT_RADIUS;

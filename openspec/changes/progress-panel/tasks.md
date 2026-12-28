@@ -284,3 +284,8 @@
 
 - [x] 48.1 `components/ProgressPanel.tsx`：`ProgressSpinnerDots` 拆出 `pendingFrame` 变体；进行中保持 8 点半径 1.6、轨道 6.0667，待办静帧改为半径 1.2、轨道 6.4667，两者可视外径同为 7.6667（12px 下 11.5px）
 - [x] 48.2 测试与场景：`components/ProgressPanel.test.mjs` 断言待办静帧 8 点等亮度、半径 1.2 小于进行中 1.6、外径仍为 7.6667（11.5px），进行中透明度渐尾不变；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与场景验证后快进合并回 main
+
+## 49. 待办静帧圆点再收细到 1.0
+
+- [x] 49.1 `components/ProgressPanel.tsx`：待办静帧圆点半径 1.2→1.0、轨道半径 6.4667→6.6667，外径仍为 7.6667（12px 下 11.5px），进行中旋转环不变
+- [x] 49.2 测试与场景：`components/ProgressPanel.test.mjs` 断言待办静帧圆点半径 1.0 且外径仍为 7.6667；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与场景验证后快进合并回 main
