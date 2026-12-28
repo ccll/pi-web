@@ -38,21 +38,23 @@ scope, so it lives on the fork's `main` line like the context and git history pa
 - `lib/progress-extension.ts`: hidden inline extension `pi-web-progress` registering
   `update_progress` with TypeBox schema (`mainTask?: { title, status }`, `tasks: [...]`; the title
   field descriptions carry the short one-line title rule (in the user's language, not a sentence),
-  while the 200-character maximum lives only in validation, and the `mainTask` and `tasks`
-  descriptions carry the `{ title, status }` object-shape rule (mainTask is never a bare string,
-  status lives inside it and not at the top level, a non-empty tasks list always goes with
-  mainTask), the rename/archive, whole-list and clear contract) plus a description
+  while the 200-character maximum lives only in validation, and the `mainTask`, `tasks` and `status`
+  descriptions carry the argument shapes (mainTask is a `{ title, status }` object and never a bare
+  string, status lives inside it and not at the top level, tasks is an array of `{ title, status }`
+  objects, a non-empty tasks list always goes with mainTask, and status is one of the strings
+  `completed`, `in_progress` or `pending`), the rename/archive, whole-list and clear contract) plus a description
   and prompt guidelines split by pi's channels. The description is the tool contract: a
   one-line summary as its first line, the argument shape (`mainTask` as a `{ title, status }`
-  object, never a plain string, with a non-empty subtask list sent together with it), the
+  object, never a plain string, `tasks` as an array of `{ title, status }` objects, with a
+  non-empty subtask list sent together with `mainTask`), the
   complete-list/plan-order rule, parallel `in_progress`
   allowance, archive/rename and clear semantics, and the concrete triggers (3+ distinct tool
   actions or more than a few minutes, even for a single goal with only first steps known) and skip
   rules (one-shot questions, a single trivial edit, purely conversational replies). The prompt
   guidelines are behavioral rules that each name `update_progress` (or the `Agent` tool): the
   argument shape (`mainTask` is a `{ title, status }` object, never a bare string, never a
-  top-level status; a non-empty tasks list only together with `mainTask`; omit it only to clear
-  with an empty array), create
+  top-level status; `tasks` is an array of `{ title, status }` objects; a non-empty tasks list
+  only together with `mainTask`; omit it only to clear with an empty array), create
   before the first tool call with the current subtask `in_progress`, revise partial plans, send the
   complete list every call, keep titles short one-line phrases rather than sentences, complete
   immediately without batching, prefer one `in_progress` (several only for genuine parallelism),

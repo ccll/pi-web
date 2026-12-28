@@ -279,3 +279,8 @@
 
 - [x] 47.1 `lib/progress-extension.ts`：schema 的 `mainTask`/`tasks` 字段描述、description 与 guidelines 明确 `mainTask` 为 `{ title, status }` 对象（不得传裸字符串、`status` 不在顶层），非空 `tasks` 必须同时传 `mainTask`，只有空 `tasks` 省略 `mainTask` 才清空；`lib/progress.ts` 无表提醒改为要求 `mainTask` 对象 `{ title, status }`
 - [x] 47.2 测试与场景：`lib/progress-extension.test.mjs` 断言 schema/description/guidelines 的对象形状声明；`lib/progress-extension.integration.test.mjs` 断言无表提醒文案；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；门禁与场景验证后快进合并回 main
+
+## 48. 补齐其它参数字段形状说明
+
+- [x] 48.1 `lib/progress-extension.ts`：`tasks` 描述声明每项为 `{ title, status }` 对象，`status` 描述改为列出 `completed`/`in_progress`/`pending` 三个字符串取值，description 与 guidelines 补上 `tasks` 对象数组形状
+- [x] 48.2 测试与场景：`lib/progress-extension.test.mjs` 断言 `tasks`/`status` 字段描述与 description/guidelines 的数组形状；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；门禁与场景验证后快进合并回 main

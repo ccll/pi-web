@@ -51,7 +51,7 @@ cache。side chat 的 tool policy 仍会拦下对 `update_progress` 的调用，
 工具是 `direct` 暴露、默认激活，不进入 `defaultTools` 设置；`resolveActiveToolNames`
 沿用 `carry` 里的扩展工具，任何工具预设都会保留它。
 
-工具描述与 `promptGuidelines` 明确告诉模型：`mainTask` 是 `{ title, status }` 对象（不得传裸字符串，`status` 不放到顶层），非空子任务表必须同时带 `mainTask`，只有空任务表且不传 `mainTask` 才清空面板；多步任务开始时调用，每次发送当前主任务（标题
+工具描述与 `promptGuidelines` 明确告诉模型：`mainTask` 是 `{ title, status }` 对象（不得传裸字符串，`status` 不放到顶层），`tasks` 是 `{ title, status }` 对象数组且 `status` 只能是 `completed`/`in_progress`/`pending` 三个字符串之一，非空子任务表必须同时带 `mainTask`，只有空任务表且不传 `mainTask` 才清空面板；多步任务开始时调用，每次发送当前主任务（标题
 与状态）及其按计划顺序排列的完整子任务表；允许多个子任务同时 `in_progress`（并行推进）；
 有子任务时全部子任务 `completed`（无子任务时主任务标记 `completed`）后换新标题即归档旧主任务。
 `execute` 从活跃分支读上一次状态并用 `nextProgressState` 折叠历史，模型只提交当前主任务。
