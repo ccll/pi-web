@@ -75,7 +75,17 @@ export function nextProgressPanelModeState(
   }
 }
 
-function ProgressSpinnerDots({ uniform = false }: { uniform?: boolean }) {
+// Both rings share an outer extent of 7.6667 in the 16-unit viewBox (11.5px at
+// the rendered 12px size, matching the completed check). The pending frame
+// keeps that diameter with thinner dots on a wider orbit.
+const SPINNER_DOT_RADIUS = 1.6;
+const SPINNER_ORBIT_RADIUS = 6.0667;
+const PENDING_DOT_RADIUS = 1.2;
+const PENDING_ORBIT_RADIUS = 6.4667;
+
+function ProgressSpinnerDots({ pendingFrame = false }: { pendingFrame?: boolean }) {
+  const dotRadius = pendingFrame ? PENDING_DOT_RADIUS : SPINNER_DOT_RADIUS;
+  const orbitRadius = pendingFrame ? PENDING_ORBIT_RADIUS : SPINNER_ORBIT_RADIUS;
   return (
     <>
       {Array.from({ length: 8 }, (_, index) => {
@@ -83,11 +93,11 @@ function ProgressSpinnerDots({ uniform = false }: { uniform?: boolean }) {
         return (
           <circle
             key={index}
-            cx={8 + Math.sin(angle) * 6.0667}
-            cy={8 - Math.cos(angle) * 6.0667}
-            r="1.6"
+            cx={8 + Math.sin(angle) * orbitRadius}
+            cy={8 - Math.cos(angle) * orbitRadius}
+            r={dotRadius}
             fill="currentColor"
-            opacity={uniform ? 1 : 0.22 + index * 0.11}
+            opacity={pendingFrame ? 1 : 0.22 + index * 0.11}
           />
         );
       })}
@@ -123,7 +133,7 @@ function ProgressStatusIcon({
     return (
       <span className="progress-spinner-static" aria-hidden="true">
         <svg width="12" height="12" viewBox="0 0 16 16">
-          <ProgressSpinnerDots uniform />
+          <ProgressSpinnerDots pendingFrame />
         </svg>
       </span>
     );
