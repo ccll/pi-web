@@ -13,7 +13,12 @@ export async function checkSessionNavigation({ browser, base, artifacts, a, b, a
   const errors = [];
   const watch = (target) => {
     target.on("pageerror", (error) => errors.push(error.message));
-    target.on("console", (event) => { if (event.type() === "error") errors.push(event.text()); });
+    target.on("console", (event) => {
+      if (event.type() !== "error") return;
+      // Reloads and tab navigations abort the fork's long-lived browser poll/stream fetches.
+      if (/Failed to load resource: net::ERR_(ABORTED|NETWORK_CHANGED)/.test(event.text())) return;
+      errors.push(event.text());
+    });
     target.on("response", (response) => {
       if (response.url().startsWith(base) && response.status() >= 500) errors.push(`${response.status()} ${response.url()}`);
     });

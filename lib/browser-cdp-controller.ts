@@ -125,8 +125,10 @@ export class CdpTabController {
     const patch: BrowserTabPatch = {};
     if (next !== undefined) {
       if (next.url !== "" && next.url !== this.facts.url) patch.url = next.url;
-      if (next.title !== this.facts.title) patch.title = next.title;
-      if (next.loading !== this.facts.loading) patch.loading = next.loading;
+      if (next.title !== "" && next.title !== this.facts.title) patch.title = next.title;
+      // Always echo loading: the page sets an optimistic true before a load
+      // starts, while this cache may already hold the same false as the answer.
+      patch.loading = next.loading;
       if (next.canGoBack !== this.facts.canGoBack) patch.canGoBack = next.canGoBack;
       if (next.canGoForward !== this.facts.canGoForward) patch.canGoForward = next.canGoForward;
       this.facts = { ...this.facts, ...next };

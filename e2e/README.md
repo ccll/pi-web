@@ -94,6 +94,13 @@ Coverage:
   folder that exists start at once. No session is created.
 - The production assistant header keeps its height and numeric columns when streaming metrics appear, update and disappear. Static component renders cover digit boundaries with proportional and monospace fonts, without a live model. Run this check alone with `node e2e/streaming-metrics.mjs` (1280, 390 and 320px).
 
+- Fork-only features (`fork-features.mjs`, seeded sessions in a git fixture project):
+  - The native progress panel renders the plan, history, task states and counts on desktop and phone widths; expanded/collapsed/minimized modes persist across a reload; main-task, history and subtask rows page older history and scroll their anchor into view; jump-to-top/bottom still work after paging.
+  - The top-bar Session info popover loads Context insight for an offline session with steps, tokens, timeline bars, selected-step reloads and refresh on both widths.
+  - The Files History button opens the git graph list, previews a commit, shows changed files and patches, switches to all branches, refreshes, and closes its tab.
+  - Opening a file and a browser tab in one session, switching to sessions with separate or no right-panel workspace, and returning restores each session's tabs, active tab and browser page; closing the browser tab keeps the file tab.
+  - The browser panel opens from the sidebar, navigates a local fixture page through the address bar in the CDP-stream or web-iframe carrier, reloads it, and keeps its URL and title across session switches.
+
 Model prompts, live model streaming, and agent execution are outside this suite.
 Failures save a screenshot, Playwright trace, and server log under
 `test-results/e2e/`; CI uploads that directory. Open a trace with

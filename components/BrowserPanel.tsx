@@ -246,6 +246,7 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
   frameProxiedRef.current = frameProxied;
   const [proxyError, setProxyError] = useState<string | null>(null);
   const [proxyResolveEpoch, setProxyResolveEpoch] = useState(0);
+  const freshlyEnsuredRef = useRef<CdpTabController | null>(null);
   const proxyFreshRef = useRef(false);
   const proxyBasesRef = useRef(new Map<string, string>());
 
@@ -331,6 +332,7 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
       getFrame: () => elementFrame(containerRef.current),
     });
     cdpControllerRef.current = controller;
+    freshlyEnsuredRef.current = controller;
     handleRef.current = controller.handle;
     const unregister = callbacksRef.current.registerHandle(tabId, controller.handle);
     const rect = containerRef.current?.getBoundingClientRect();
@@ -343,6 +345,7 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
       unregister();
       if (handleRef.current === controller.handle) handleRef.current = null;
       controller.dispose();
+      if (freshlyEnsuredRef.current === controller) freshlyEnsuredRef.current = null;
       if (cdpControllerRef.current === controller) cdpControllerRef.current = null;
       scheduleCdpRelease(tabId);
     };
@@ -353,8 +356,11 @@ export function BrowserPanel({ tab, active, onUpdate, registerHandle, onOpenRequ
     const controller = cdpControllerRef.current;
     if (controller === null) return;
     const streaming = active && pageVisible;
-    if (streaming) {
+    const freshlyEnsured = freshlyEnsuredRef.current === controller;
+    if (freshlyEnsured) freshlyEnsuredRef.current = null;
+    if (streaming && !freshlyEnsured) {
       // Re-ensure on activation: an idle sweep may have dropped the server page.
+      // The creation effect already ensured the freshly mounted controller.
       const rect = containerRef.current?.getBoundingClientRect();
       const width = rect !== undefined && rect.width >= 120 ? Math.round(rect.width) : undefined;
       const height = rect !== undefined && rect.height >= 120 ? Math.round(rect.height) : undefined;

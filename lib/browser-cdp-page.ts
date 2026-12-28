@@ -1068,6 +1068,10 @@ export class CdpPage {
       throw new Error(result.errorText);
     }
     await waiter.promise;
+    // Let the title/history settle before the response snapshots the facts, so a
+    // stream state that already landed is never overwritten by a stale response.
+    await this.refreshTitle();
+    await this.refreshHistory();
   }
 
   async reloadPage(): Promise<void> {
