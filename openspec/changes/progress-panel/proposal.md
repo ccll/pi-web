@@ -12,7 +12,7 @@ widget：默认折叠、展开区高度很低、任务显示不全，样式也�
 ## What Changes
 
 - 新增隐藏宿主扩展 `pi-web-progress`，注册工具 `update_progress`：agent 每次发送当前主任务
-  `mainTask`（`{ title, status }` 对象，不得传裸字符串，`status` 不放到顶层；有子任务时必须同时传）与其按计划顺序排列的完整子任务表（每项 `{ title, status }` 对象，`status` 取 `completed`/`in_progress`/`pending`）
+  `mainTask`（标题与 `completed` / `in_progress` / `pending` 状态）与其按计划顺序排列的完整子任务表
   （可并行多个 `in_progress`），工具从活跃分支读取上一次状态、由 `nextProgressState` 折叠已完成
   主任务历史后写一条 `pi-web:progress` 自定义会话条目（version 2，历史只保留标题、完成状态与
   子任务完成计数，version 1 旧条目解析时迁移）。完成态以子任务为准：有子任务时全部 `completed`
