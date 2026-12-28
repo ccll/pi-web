@@ -39,10 +39,11 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   `update_progress` with TypeBox schema (`mainTask?: { title, status }`, `tasks: [...]`; the title
   field descriptions carry the short one-line title rule (in the user's language, not a sentence),
   while the 200-character maximum lives only in validation, and the `mainTask` and `tasks`
-  descriptions carry the rename/archive, whole-list, non-empty-requires-mainTask and clear contract) plus a description
+  descriptions carry the rename/archive, whole-list and clear contract) plus a description
   and prompt guidelines split by pi's channels. The description is the tool contract with a
   one-line summary as its first line, the complete-list/plan-order rule, parallel `in_progress`
-  allowance, archive/rename and clear semantics, and the concrete triggers (3+ distinct tool
+  allowance, archive/rename and clear semantics, a one-shot JSON argument example (a `{ title, status }`
+  mainTask, `{ title, status }` task items, and the `{"tasks":[]}` clear call), and the concrete triggers (3+ distinct tool
   actions or more than a few minutes, even for a single goal with only first steps known) and skip
   rules (one-shot questions, a single trivial edit, purely conversational replies). The prompt
   guidelines are behavioral rules that each name `update_progress` (or the `Agent` tool): create

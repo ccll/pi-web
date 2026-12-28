@@ -275,7 +275,7 @@
 - [x] 46.1 `components/ProgressPanel.tsx`：主任务移动端 SVG 圆环恢复 `r="5"`；`app/progress-panel.css` 的 `.progress-task-dot-ring` 描边恢复 `1.5px`，桌面 `.progress-task-dot` 仍保留 2px 向内加粗边框
 - [x] 46.2 测试与场景：`components/ProgressPanel.test.mjs` 断言桌面 2px 边框外径 11.5px/内径 7.5px、移动端 r=5 + stroke-width 1.5 外径 11.5px/内径 8.5px；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与真实页面验证后只部署 4082
 
-## 47. schema 的 tasks 描述声明非空须带 mainTask
+## 47. description 附一份参数 JSON 样例
 
-- [x] 47.1 `lib/progress-extension.ts`：仅改 `tasks` 字段描述，补上非空子任务表必须带 `mainTask`；schema 已给出 `mainTask`/`tasks`/`status` 的对象与取值结构，不再在 description、prompt guidelines、提醒文案里重复声明形状
-- [x] 47.2 测试与场景：`lib/progress-extension.test.mjs` 断言 `tasks` 字段描述；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁与场景验证后快进合并回 main
+- [x] 47.1 `lib/progress-extension.ts`：仅回退此前附加的字段形状描述与提醒/指引文案改动，在 `update_progress` 的 description 末尾加一行完整参数 JSON 样例（含 `mainTask` 对象、按计划顺序的 `tasks` 对象数组）及 `{"tasks":[]}` 清空写法
+- [x] 47.2 测试与场景：`lib/progress-extension.test.mjs` 解析该样例断言其形状与清空写法；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁与场景验证后快进合并回 main

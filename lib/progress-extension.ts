@@ -52,13 +52,14 @@ const PROGRESS_PARAMETERS = Type.Object({
     }),
     status: STATUS_SCHEMA,
   }), {
-    description: `The complete subtask list of the current main task in plan order, at most ${PROGRESS_MAX_TASKS} items. Every call sends the whole list, not only changed subtasks; a non-empty list requires mainTask, while an empty array without mainTask clears the panel.`,
+    description: `The complete subtask list of the current main task in plan order, at most ${PROGRESS_MAX_TASKS} items. Every call sends the whole list, not only changed subtasks; an empty array without mainTask clears the panel.`,
   }),
 });
 
 const PROGRESS_DESCRIPTION = [
   "Track multi-step work in the progress panel beside the conversation: one main task with its in-progress, completed and upcoming subtasks.",
   "Every call sends the current main task (title and status) and the complete subtask list in plan order; several may be in_progress at once. A different main task title after the previous one is completed archives it to the panel history; renaming an open main task edits it. Pass an empty tasks array without mainTask to clear the panel. Use it when the work needs 3+ distinct actions or will take more than a few minutes; skip one-shot questions, a single trivial edit and purely conversational replies.",
+  'Argument example: {"mainTask":{"title":"Fix the bug","status":"in_progress"},"tasks":[{"title":"Reproduce","status":"completed"},{"title":"Fix it","status":"in_progress"},{"title":"Verify","status":"pending"}]}. Clear the panel with {"tasks":[]}.',
 ].join("\n");
 
 const PROGRESS_GUIDELINES = [
