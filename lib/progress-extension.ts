@@ -41,7 +41,7 @@ const MAIN_TASK_SCHEMA = Type.Object({
   }),
   status: STATUS_SCHEMA,
 }, {
-  description: "The current main task. Renaming it while open edits it; a different title after the previous task is completed archives the completed one in the panel history.",
+  description: "The current main task as a { title, status } object, never a bare string; status belongs inside this object, not at the top level. Required whenever tasks is non-empty; omit it only with an empty tasks array to clear the panel. Renaming it while open edits it; a different title after the previous task is completed archives the completed one in the panel history.",
 });
 
 const PROGRESS_PARAMETERS = Type.Object({
@@ -52,18 +52,19 @@ const PROGRESS_PARAMETERS = Type.Object({
     }),
     status: STATUS_SCHEMA,
   }), {
-    description: `The complete subtask list of the current main task in plan order, at most ${PROGRESS_MAX_TASKS} items. Every call sends the whole list, not only changed subtasks; an empty array without mainTask clears the panel.`,
+    description: `The complete subtask list of the current main task in plan order, at most ${PROGRESS_MAX_TASKS} items. Every call sends the whole list, not only changed subtasks; a non-empty list always goes with the mainTask object, while an empty array without mainTask clears the panel.`,
   }),
 });
 
 const PROGRESS_DESCRIPTION = [
   "Track multi-step work in the progress panel beside the conversation: one main task with its in-progress, completed and upcoming subtasks.",
-  "Every call sends the current main task (title and status) and the complete subtask list in plan order; several may be in_progress at once. A different main task title after the previous one is completed archives it to the panel history; renaming an open main task edits it. Pass an empty tasks array without mainTask to clear the panel. Use it when the work needs 3+ distinct actions or will take more than a few minutes; skip one-shot questions, a single trivial edit and purely conversational replies.",
+  "Pass mainTask as an object { title, status }, never as a plain string, with status inside mainTask and no top-level status. Every call sends the current main task and the complete subtask list in plan order; several may be in_progress at once. A different main task title after the previous one is completed archives it to the panel history; renaming an open main task edits it. Pass an empty tasks array without mainTask to clear the panel. Use it when the work needs 3+ distinct actions or will take more than a few minutes; skip one-shot questions, a single trivial edit and purely conversational replies.",
 ].join("\n");
 
 const PROGRESS_GUIDELINES = [
   "Use update_progress when the work needs 3+ distinct actions (file reads, edits, commands) or will take more than a few minutes, even when it is one goal or you only know the first steps. Skip it for one-shot questions, a single trivial edit and purely conversational replies.",
-  "Call update_progress before the first tool call with a short main task title and status plus the subtasks you know, marking the one you are about to start in_progress; create the list when the work turns out to be multi-step mid-way.",
+  "Every update_progress call passes mainTask as a { title, status } object (never a bare string, never a top-level status) and sends a non-empty tasks list only together with mainTask; omit mainTask only for an empty tasks array that clears the panel.",
+  "Call update_progress before the first tool call with a short main task title and status in a mainTask object plus the subtasks you know, marking the one you are about to start in_progress; create the list when the work turns out to be multi-step mid-way.",
   "With update_progress, keep the main task and subtask titles short one-line phrases in the user's language, not sentences.",
   "With update_progress, start with the steps you know and revise the subtask list as you learn; adding, splitting or dropping subtasks is fine.",
   "Every update_progress call sends the current main task and the complete subtask list in plan order; never send only the changed subtask.",

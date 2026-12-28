@@ -39,13 +39,20 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   `update_progress` with TypeBox schema (`mainTask?: { title, status }`, `tasks: [...]`; the title
   field descriptions carry the short one-line title rule (in the user's language, not a sentence),
   while the 200-character maximum lives only in validation, and the `mainTask` and `tasks`
-  descriptions carry the rename/archive, whole-list and clear contract) plus a description
-  and prompt guidelines split by pi's channels. The description is the tool contract with a
-  one-line summary as its first line, the complete-list/plan-order rule, parallel `in_progress`
+  descriptions carry the `{ title, status }` object-shape rule (mainTask is never a bare string,
+  status lives inside it and not at the top level, a non-empty tasks list always goes with
+  mainTask), the rename/archive, whole-list and clear contract) plus a description
+  and prompt guidelines split by pi's channels. The description is the tool contract: a
+  one-line summary as its first line, the argument shape (`mainTask` as a `{ title, status }`
+  object, never a plain string, with a non-empty subtask list sent together with it), the
+  complete-list/plan-order rule, parallel `in_progress`
   allowance, archive/rename and clear semantics, and the concrete triggers (3+ distinct tool
   actions or more than a few minutes, even for a single goal with only first steps known) and skip
   rules (one-shot questions, a single trivial edit, purely conversational replies). The prompt
-  guidelines are behavioral rules that each name `update_progress` (or the `Agent` tool): create
+  guidelines are behavioral rules that each name `update_progress` (or the `Agent` tool): the
+  argument shape (`mainTask` is a `{ title, status }` object, never a bare string, never a
+  top-level status; a non-empty tasks list only together with `mainTask`; omit it only to clear
+  with an empty array), create
   before the first tool call with the current subtask `in_progress`, revise partial plans, send the
   complete list every call, keep titles short one-line phrases rather than sentences, complete
   immediately without batching, prefer one `in_progress` (several only for genuine parallelism),
@@ -66,7 +73,7 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   `reminders: false` (side chats) leave the plan untouched. `tool_result` counts top-level
   non-`update_progress` calls and after 8 appends a
   `<progress-reminder>` block to that result's content (preserving `structuredContent`): a nudge to
-  create the list (with a main task title and status) when the branch has none, or the current
+  create the list (with the `mainTask` object `{ title, status }`) when the branch has none, or the current
   main task line plus complete subtask list when a plan has open subtasks. Successful
   `update_progress` and `agent_start` reset the count; completed plans are not nudged; nested calls
   (`parentToolCallId`) are not counted. On a top-level `tool_result` whose `details.kind ===

@@ -654,7 +654,7 @@ function progressReminderBlock(text: string): string {
 /** Appended to a tool result when work has run on for a while without any progress list. */
 export function progressNoPlanReminderText(): string {
   return progressReminderBlock([
-    "No progress list yet. If this work needs 3+ distinct actions or will take more than a few minutes, call update_progress now with the main task (title and status) and the steps you know, marking the current subtask in_progress and sending the complete subtask list in plan order.",
+    "No progress list yet. If this work needs 3+ distinct actions or will take more than a few minutes, call update_progress now with the mainTask object { title, status } and the steps you know, marking the current subtask in_progress and sending the complete subtask list in plan order.",
     "Ignore this if the task is trivial or nearly done.",
   ].join(" "));
 }

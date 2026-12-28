@@ -8,11 +8,11 @@
 
 ### Requirement: 进度工具
 
-pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `update_progress`：description SHALL 说明工具契约（首行是一句用途摘要；每次发送当前主任务（标题与状态）及当前主任务的完整子任务表（按计划顺序）、允许多个子任务同时处于 `in_progress`、主任务完成后再发送不同标题的新主任务时旧主任务归档到历史及改名编辑规则、传入空任务表且不传 `mainTask` 清空面板）并给出可判定的触发条件（3+ 个不同工具动作或预计数分钟）与跳过条件（一问一答、单次小改、纯聊天）；prompt guidelines SHALL 给出行为规则且每条自带工具名（`update_progress` 或 `Agent` 工具）：第一次工具调用前建表并把当前子任务标为 `in_progress`、允许先列已知步骤后再修订、每次发送完整子任务表、完成即标记且禁止批量补标（允许并行标记多个 `in_progress`，偏好一次一个）、新主任务归档规则、主任务与子任务标题保持为适合单行的短标题短语（非句子）；并且 SHALL 在写入会话条目前校验参数（主任务与子任务标题非空且不超过 200 字符、状态为三态之一、子任务最多 40 项、有子任务时必须带主任务、主任务标 `completed` 时所有子任务必须已 `completed`、历史每项计数满足 0 <= completed <= total <= 40 且最多 100 条）。
+pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `update_progress`：description SHALL 说明工具契约（`mainTask` 是 `{ title, status }` 对象，不得传裸字符串、`status` 不作为顶层字段，非空 `tasks` 必须同时传 `mainTask`，只有空 `tasks` 且不传 `mainTask` 才清空面板；首行是一句用途摘要；每次发送当前主任务（标题与状态）及当前主任务的完整子任务表（按计划顺序）、允许多个子任务同时处于 `in_progress`、主任务完成后再发送不同标题的新主任务时旧主任务归档到历史及改名编辑规则、传入空任务表且不传 `mainTask` 清空面板）并给出可判定的触发条件（3+ 个不同工具动作或预计数分钟）与跳过条件（一问一答、单次小改、纯聊天）；schema 的 `mainTask`/`tasks` 字段描述 SHALL 同样声明上述对象形状与必带规则；prompt guidelines SHALL 给出行为规则且每条自带工具名（`update_progress` 或 `Agent` 工具）：`mainTask` 以 `{ title, status }` 对象传入（不得传裸字符串、`status` 不在顶层）且非空子任务表只与 `mainTask` 一起发送、第一次工具调用前建表并把当前子任务标为 `in_progress`、允许先列已知步骤后再修订、每次发送完整子任务表、完成即标记且禁止批量补标（允许并行标记多个 `in_progress`，偏好一次一个）、新主任务归档规则、主任务与子任务标题保持为适合单行的短标题短语（非句子）；并且 SHALL 在写入会话条目前校验参数（主任务与子任务标题非空且不超过 200 字符、状态为三态之一、子任务最多 40 项、有子任务时必须带主任务、主任务标 `completed` 时所有子任务必须已 `completed`、历史每项计数满足 0 <= completed <= total <= 40 且最多 100 条）。
 
 #### Scenario: SCN-PROGRESS-001 update_progress registers its model guidance
 - **WHEN** 扩展加载并注册工具
-- **THEN** 注册的是 `update_progress`，description 给出当前主任务与按计划顺序的完整子任务表、允许多个 `in_progress`、归档与清空契约，prompt guidelines 要求每次发送当前主任务与完整子任务表、保留并行规则并要求主任务与子任务标题保持为适合单行的短标题短语（非句子），title 字段描述也说明短单行标题且不写字符数上限
+- **THEN** 注册的是 `update_progress`，description 给出当前主任务与按计划顺序的完整子任务表、允许多个 `in_progress`、归档与清空契约，并声明 `mainTask` 是 `{ title, status }` 对象、不得传裸字符串、`status` 不放在顶层、非空 `tasks` 必须同时传 `mainTask`；schema 的 `mainTask`/`tasks` 字段描述与 prompt guidelines 同样声明该对象形状与必带规则；prompt guidelines 要求每次发送当前主任务与完整子任务表、保留并行规则并要求主任务与子任务标题保持为适合单行的短标题短语（非句子），title 字段描述也说明短单行标题且不写字符数上限
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "registers update_progress with plan guidance for the model" lib/progress-extension.test.mjs`
 
 #### Scenario: SCN-PROGRESS-002 the tool persists the complete plan
@@ -36,7 +36,7 @@ pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `
 
 #### Scenario: SCN-PROGRESS-019 a long run without a plan gets a reminder in the next tool result
 - **WHEN** 普通会话一轮内模型连续执行 7 次 ping 工具调用后再执行第 8 次，且还没有进度表
-- **THEN** 前 7 个工具结果不含提醒，第 8 个结果末尾追加一条提醒，要求若工作仍需 3+ 动作或数分钟就立即调用 `update_progress`、带上主任务标题与状态并标当前子任务 `in_progress`，并说明可忽略琐碎收尾工作；下一次模型请求能看到该提醒
+- **THEN** 前 7 个工具结果不含提醒，第 8 个结果末尾追加一条提醒，要求若工作仍需 3+ 动作或数分钟就立即调用 `update_progress`、带上 `mainTask` 对象（标题与状态）并标当前子任务 `in_progress`，并说明可忽略琐碎收尾工作；下一次模型请求能看到该提醒
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "a long run without a plan gets a reminder in the next tool result" lib/progress-extension.integration.test.mjs`
 
 #### Scenario: SCN-PROGRESS-020 a stale plan reminder echoes the complete list and resets after update_progress
