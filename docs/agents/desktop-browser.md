@@ -282,15 +282,16 @@ carrier is resolved once per page load (`resolveBrowserCarrier`):
   tabs stay mounted hidden for their page state, and their strip order is kept),
   mounts every browser tab hidden, handles close/replacement and session
   deletion, opens blank tabs from the sidebar, and opens chat links in a browser
-  tab. The right panel also remembers each session's own open/hidden state and
-  active tab (`components/session-panel-state.ts`, page memory like file tabs):
-  leaving a session snapshots `rightPanelOpen` and `activeFileTabId` before any
-  workspace or session change, and returning restores them, so a hidden panel
-  stays hidden and its browser tab comes back when the panel is shown again.
-  Browser panel actions for a session that is not selected update that
-  session's saved entry instead of the live panel, so the visible panel and the
-  shown session never change. A saved active tab that vanished falls back to
-  the session's last browser tab, restored side tab, file tab or terminal.
+  tab. The right panel belongs to the session: its file tabs, git history tab,
+  terminal tabs, subagent tabs, browser tabs, active tab and open state follow
+  the selected session or fresh composer (`components/session-panel-state.ts`).
+  Switching owners parks the whole workspace in page memory and restores the
+  target's; a promoted fresh composer or an in-place fork rekeys the live
+  workspace. Browser panel actions for a session that is not selected update
+  that session's parked workspace entry instead of the live panel, so the
+  visible panel and the shown session never change. A restored active tab that
+  vanished falls back to the session's restored side tab, last browser tab,
+  last file tab or last terminal, and closes the panel when nothing is left.
  `BrowserPanel` resolves the frame
   URL through `resolveBrowserFrameUrl` for Web and Electron carriers, keeps
   the tab record's opened address (not the proxy URL), and normalizes observed

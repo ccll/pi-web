@@ -5,62 +5,147 @@ import { createJiti } from "jiti";
 const jiti = createJiti(import.meta.url, { tsconfigPaths: true });
 const {
   browserTabsForSession,
-  forgetSessionPanelState,
-  rememberSessionPanelState,
-  resolveSessionPanelState,
-  savedSessionPanelState,
+  emptyPanelWorkspace,
+  forgetPanelOwner,
+  freshPanelOwner,
+  rekeyPanelOwner,
+  saveParkedFileViewerState,
+  savedPanelState,
+  sessionPanelOwner,
+  switchPanelWorkspace,
+  updateParkedPanel,
 } = await jiti.import("./session-panel-state.ts");
 
-test("each session keeps its own panel state, copied at save time", () => {
+const tabA = {
+  id: "file:/repo/a.ts",
+  label: "a.ts",
+  filePath: "/repo/a.ts",
+  viewerRevision: 0,
+  viewerState: {
+    displayMode: "source",
+    wrapLines: true,
+    scrollTop: 240,
+    scrollLeft: 16,
+  },
+};
+
+const tabB = {
+  id: "file:/repo/b.ts",
+  label: "b.ts",
+  filePath: "/repo/b.ts",
+  viewerRevision: 0,
+};
+
+test("owners keep session and fresh composer prefixes distinct", () => {
+  assert.equal(sessionPanelOwner("abc"), "session:abc");
+  assert.equal(freshPanelOwner("initial"), "new:initial");
+  assert.notEqual(sessionPanelOwner("x"), freshPanelOwner("x"));
+  assert.deepEqual(emptyPanelWorkspace(), {
+    fileTabs: [],
+    gitHistoryCwd: null,
+    activeTabId: null,
+    open: false,
+  });
+});
+
+test("two sessions in one project park and restore independent file tabs, history and panel state", () => {
   const states = new Map();
-  const a = { open: true, activeTabId: "browser:a" };
-  rememberSessionPanelState(states, "session-a", a);
-  a.open = false;
-  rememberSessionPanelState(states, "session-b", { open: false, activeTabId: "browser:b" });
-  assert.deepEqual(savedSessionPanelState(states, "session-a"), { open: true, activeTabId: "browser:a" });
-  assert.deepEqual(savedSessionPanelState(states, "session-b"), { open: false, activeTabId: "browser:b" });
-  assert.equal(savedSessionPanelState(states, "session-c"), null);
-  assert.equal(savedSessionPanelState(states, null), null);
-  rememberSessionPanelState(states, "", { open: true, activeTabId: "browser:x" });
-  assert.equal(savedSessionPanelState(states, ""), null);
-  forgetSessionPanelState(states, "session-a");
-  assert.equal(savedSessionPanelState(states, "session-a"), null);
+  const a = {
+    fileTabs: [tabA],
+    gitHistoryCwd: "/repo",
+    activeTabId: tabA.id,
+    open: true,
+  };
+  const b = switchPanelWorkspace(states, sessionPanelOwner("a"), sessionPanelOwner("b"), a, 0);
+  assert.deepEqual(b, emptyPanelWorkspace(), "a new session starts with its own empty panel");
+
+  const bWorkspace = {
+    fileTabs: [tabB],
+    gitHistoryCwd: null,
+    activeTabId: tabB.id,
+    open: false,
+  };
+  const backToA = switchPanelWorkspace(states, sessionPanelOwner("b"), sessionPanelOwner("a"), bWorkspace, 1);
+  assert.deepEqual(backToA, a);
+  assert.equal(states.has(sessionPanelOwner("a")), false, "restored workspace is live, not parked");
+  assert.deepEqual(states.get(sessionPanelOwner("b")), { ...bWorkspace, generation: 1 });
+
+  const backToB = switchPanelWorkspace(states, sessionPanelOwner("a"), sessionPanelOwner("b"), backToA, 2);
+  assert.deepEqual(backToB, bWorkspace);
 });
 
-test("a saved active tab comes back when it still exists", () => {
-  for (const open of [true, false]) {
-    assert.deepEqual(
-      resolveSessionPanelState(
-        { open, activeTabId: "browser:a" },
-        { tabAvailable: (tabId) => tabId === "browser:a", fallbackActiveTabId: "file:x" },
-      ),
-      { open, activeTabId: "browser:a" },
-    );
-  }
-  assert.deepEqual(
-    resolveSessionPanelState(
-      { open: false, activeTabId: null },
-      { tabAvailable: () => true, fallbackActiveTabId: "file:x" },
-    ),
-    { open: false, activeTabId: null },
-  );
+test("fresh composer promotion rekeys its live owner through parked state", () => {
+  const states = new Map();
+  const fresh = freshPanelOwner("draft-1");
+  const draft = { fileTabs: [tabA], gitHistoryCwd: null, activeTabId: tabA.id, open: true };
+  const session = sessionPanelOwner("real");
+  switchPanelWorkspace(states, fresh, session, draft, 0);
+  assert.deepEqual(states.get(fresh), { ...draft, generation: 0 });
+
+  const fresh2 = freshPanelOwner("draft-2");
+  const other = { fileTabs: [tabB], gitHistoryCwd: null, activeTabId: tabB.id, open: false };
+  switchPanelWorkspace(states, session, fresh2, other, 1);
+  assert.ok(states.has(session));
+  rekeyPanelOwner(states, session, sessionPanelOwner("forked"));
+  assert.equal(states.has(session), false);
+  assert.deepEqual(states.get(sessionPanelOwner("forked")), { ...other, generation: 1 });
+  assert.equal(rekeyPanelOwner(states, "missing", "elsewhere"), undefined);
+  assert.equal(states.has("elsewhere"), false);
 });
 
-test("a saved active tab that vanished falls back to the session's remaining tab", () => {
-  assert.deepEqual(
-    resolveSessionPanelState(
-      { open: true, activeTabId: "browser:gone" },
-      { tabAvailable: (tabId) => tabId === "file:x", fallbackActiveTabId: "file:x" },
-    ),
-    { open: true, activeTabId: "file:x" },
-  );
-  assert.deepEqual(
-    resolveSessionPanelState(
-      { open: true, activeTabId: "browser:gone" },
-      { tabAvailable: () => false, fallbackActiveTabId: null },
-    ),
-    { open: false, activeTabId: null },
-  );
+test("viewer reports reach only the workspace they rendered in", () => {
+  const states = new Map();
+  const sourceA = { ...tabA, viewerState: { ...tabA.viewerState, displayMode: "preview" } };
+  switchPanelWorkspace(states, "session:a", "session:b", {
+    fileTabs: [sourceA],
+    gitHistoryCwd: null,
+    activeTabId: sourceA.id,
+    open: true,
+  }, 0);
+  const sourceB = { ...tabA, viewerState: { ...tabA.viewerState, scrollTop: 0 } };
+  switchPanelWorkspace(states, "session:b", "session:c", {
+    fileTabs: [sourceB],
+    gitHistoryCwd: null,
+    activeTabId: sourceB.id,
+    open: true,
+  }, 1);
+
+  const previewState = { ...sourceA.viewerState, displayMode: "preview" };
+  saveParkedFileViewerState(states, 0, tabA.id, 0, previewState);
+  const scrolledB = { ...sourceB.viewerState, scrollTop: 900 };
+  saveParkedFileViewerState(states, 1, tabA.id, 0, scrolledB);
+  assert.deepEqual(states.get("session:a").fileTabs[0].viewerState, previewState);
+  assert.deepEqual(states.get("session:b").fileTabs[0].viewerState, scrolledB);
+
+  // A report from a generation that is no longer parked is dropped.
+  saveParkedFileViewerState(states, 7, tabA.id, 0, tabA.viewerState);
+  assert.deepEqual(states.get("session:b").fileTabs[0].viewerState, scrolledB);
+});
+
+test("forgetting an owner removes only its parked workspace", () => {
+  const states = new Map();
+  states.set("session:a", { fileTabs: [tabA], gitHistoryCwd: null, activeTabId: tabA.id, open: true, generation: 0 });
+  states.set("session:b", { fileTabs: [tabB], gitHistoryCwd: null, activeTabId: tabB.id, open: false, generation: 0 });
+  forgetPanelOwner(states, "session:a");
+  assert.equal(states.has("session:a"), false);
+  assert.ok(states.has("session:b"));
+});
+
+test("updating a parked owner creates an empty workspace and saves open and active tab", () => {
+  const states = new Map();
+  updateParkedPanel(states, "session:a", () => ({ open: true, activeTabId: "browser:a" }));
+  assert.deepEqual(savedPanelState(states, "session:a"), { open: true, activeTabId: "browser:a" });
+  assert.deepEqual(states.get("session:a"), {
+    fileTabs: [],
+    gitHistoryCwd: null,
+    activeTabId: "browser:a",
+    open: true,
+    generation: -1,
+  });
+  assert.equal(savedPanelState(states, "session:missing"), null);
+
+  updateParkedPanel(states, "session:a", (state) => ({ ...state, open: false }));
+  assert.deepEqual(savedPanelState(states, "session:a"), { open: false, activeTabId: "browser:a" });
 });
 
 test("the strip shows only the selected session's browser tabs", () => {

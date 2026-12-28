@@ -52,6 +52,7 @@ export interface BrowserSidebarApi {
   openTab(options: BrowserSidebarOpenOptions): BrowserTabRecord;
   closeTab(tabId: string): void;
   closeTabsForSession(sessionId: string): void;
+  rekeyTabsForSession(fromSessionId: string, toSessionId: string): void;
   updateTab(tabId: string, patch: BrowserTabPatch): void;
   registerHandle(tabId: string, handle: BrowserTabHandle | null): () => void;
 }
@@ -231,6 +232,28 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
       }
       return next;
     });
+  }, [updateTabs]);
+
+  const rekeyTabsForSession = useCallback((fromSessionId: string, toSessionId: string) => {
+    if (fromSessionId === "" || toSessionId === "" || fromSessionId === toSessionId) return;
+    updateTabs((previous) => {
+      let changed = false;
+      const next = previous.map((tab) => {
+        if (tab.sessionId !== fromSessionId) return tab;
+        changed = true;
+        return {
+          ...tab,
+          sessionId: toSessionId,
+          workspace: tab.workspace === `session:${fromSessionId}` ? `session:${toSessionId}` : tab.workspace,
+        };
+      });
+      return changed ? next : previous;
+    });
+    const active = browserActiveRef.current.get(fromSessionId);
+    if (active !== undefined) {
+      browserActiveRef.current.delete(fromSessionId);
+      browserActiveRef.current.set(toSessionId, active);
+    }
   }, [updateTabs]);
 
   const registerHandle = useCallback((tabId: string, handle: BrowserTabHandle | null): () => void => {
@@ -866,6 +889,7 @@ export function useBrowserSidebar(host: BrowserSidebarHost): BrowserSidebarApi {
     openTab,
     closeTab,
     closeTabsForSession,
+    rekeyTabsForSession,
     updateTab,
     registerHandle,
   };

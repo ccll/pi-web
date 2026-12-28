@@ -8,6 +8,12 @@ import { createJiti } from "jiti";
 const source = await readFile(new URL("./AppShell.tsx", import.meta.url), "utf8");
 const jiti = createJiti(import.meta.url, { tsconfigPaths: true });
 const draftStore = await jiti.import("@/lib/draft-store");
+const {
+  freshPanelOwner,
+  rekeyPanelOwner: rekeyParkedPanelOwner,
+  sessionPanelOwner,
+  switchPanelWorkspace,
+} = await jiti.import("./session-panel-state.ts");
 
 function callbackBody(name, nextName) {
   const start = source.indexOf(`const ${name} = useCallback`);
@@ -17,8 +23,84 @@ function callbackBody(name, nextName) {
   return source.slice(start, end);
 }
 
+const panelCallbacks = [
+  callbackBody("rekeyPanelOwner", "switchPanelOwner"),
+  callbackBody("switchPanelOwner", "handleAtMention"),
+].join("\n");
+
+/** Wire the real panel-owner callbacks to a context's state and refs. */
+function addPanelHarness(context) {
+  context.fileTabs = context.fileTabs ?? [];
+  context.gitHistoryCwd = context.gitHistoryCwd ?? null;
+  context.activeFileTabId = context.activeFileTabId ?? null;
+  context.rightPanelOpen = context.rightPanelOpen ?? false;
+  context.terminalTabs = context.terminalTabs ?? [];
+  context.agentTabs = context.agentTabs ?? [];
+  const panelWorkspacesRef = { current: new Map() };
+  const livePanelRef = {
+    current: {
+      fileTabs: context.fileTabs,
+      gitHistoryCwd: context.gitHistoryCwd,
+      activeTabId: context.activeFileTabId,
+      open: context.rightPanelOpen,
+    },
+  };
+  const panelOwnerRef = {
+    current: context.selectedSession
+      ? sessionPanelOwner(context.selectedSession.id)
+      : freshPanelOwner(context.newSessionDraftId ?? "initial"),
+  };
+  const activeFileTabIdRef = { current: context.activeFileTabId };
+  const rightPanelOpenRef = { current: context.rightPanelOpen };
+  context.panelWorkspacesRef = panelWorkspacesRef;
+  context.livePanelRef = livePanelRef;
+  context.panelOwnerRef = panelOwnerRef;
+  context.activeFileTabIdRef = activeFileTabIdRef;
+  context.rightPanelOpenRef = rightPanelOpenRef;
+  context.panelGenerationRef = { current: 0 };
+  context.sideTabsReadyRef = { current: false };
+  context.sideTabOwnerRef = { current: null };
+  context.sideTabsSavedOnWorkspaceSwitchRef = { current: false };
+  context.rememberSideTabs = () => {};
+  context.rekeyBrowserTabsForSession = () => {};
+  context.switchPanelWorkspace = switchPanelWorkspace;
+  context.rekeyParkedPanelOwner = rekeyParkedPanelOwner;
+  context.freshPanelOwner = freshPanelOwner;
+  context.sessionPanelOwner = sessionPanelOwner;
+  context.setPanelGeneration = (value) => { context.panelGeneration = value; };
+  context.setFileTabs = (value) => {
+    context.fileTabs = typeof value === "function" ? value(context.fileTabs) : value;
+    livePanelRef.current.fileTabs = context.fileTabs;
+  };
+  context.setKeptFileTabIds = (value) => {
+    context.keptFileTabIds = typeof value === "function" ? value(context.keptFileTabIds ?? []) : value;
+  };
+  context.setGitHistoryCwd = (value) => {
+    context.gitHistoryCwd = typeof value === "function" ? value(context.gitHistoryCwd) : value;
+    livePanelRef.current.gitHistoryCwd = context.gitHistoryCwd;
+  };
+  context.setActiveFileTabId = (value) => {
+    context.activeFileTabId = typeof value === "function" ? value(context.activeFileTabId) : value;
+    activeFileTabIdRef.current = context.activeFileTabId;
+    livePanelRef.current.activeTabId = context.activeFileTabId;
+  };
+  context.setRightPanelOpen = (value) => {
+    context.rightPanelOpen = typeof value === "function" ? value(context.rightPanelOpen) : value;
+    rightPanelOpenRef.current = context.rightPanelOpen;
+    livePanelRef.current.open = context.rightPanelOpen;
+  };
+  context.setTerminalTabs = (value) => {
+    context.terminalTabs = typeof value === "function" ? value(context.terminalTabs) : value;
+  };
+  context.setAgentTabs = (value) => {
+    context.agentTabs = typeof value === "function" ? value(context.agentTabs) : value;
+  };
+  return context;
+}
+
 test("a linked session that is gone gets no other session in its place (#1168)", async (t) => {
   const callbacks = [
+    panelCallbacks,
     callbackBody("restoreWorkspaceContext", "handleCwdChange"),
     callbackBody("handleCwdChange", "handleSelectSession"),
     callbackBody("handleInitialRestoreDone", "handleSessionDeleted"),
@@ -32,8 +114,6 @@ test("a linked session that is gone gets no other session in its place (#1168)",
       const context = vm.createContext({
         noteSessionNavigation() {},
         ...draftStore,
-        rememberSessionPanel() {},
-        forgetSessionPanel() {},
         crypto: globalThis.crypto,
         URLSearchParams,
         window: { location: { pathname: "/", search: linkedId ? `?session=${linkedId}` : "" } },
@@ -42,7 +122,6 @@ test("a linked session that is gone gets no other session in its place (#1168)",
         clearLastOpen() {},
         workspaceKeyOf: (value) => value.projectKey ?? value.cwd,
         useCallback: (callback) => callback,
-        changeFileWorkspace() {},
         activeNewSessionDraftKeyRef: { current: null },
         activeProjectKeyRef: { current: null },
         workspaceRestoreTokenRef: { current: 0 },
@@ -63,6 +142,7 @@ test("a linked session that is gone gets no other session in its place (#1168)",
           context[state] = typeof value === "function" ? value(context[state]) : value;
         };
       }
+      addPanelHarness(context);
       vm.runInContext(stripTypeScriptTypes(`${callbacks}
         globalThis.navigate = { handleCwdChange, handleInitialRestoreDone };
       `), context);
@@ -92,6 +172,7 @@ test("a linked session that is gone gets no other session in its place (#1168)",
 
 test("New restores the draft after session navigation and workspace auto-restore", async (t) => {
   const callbacks = [
+    panelCallbacks,
     callbackBody("restoreWorkspaceContext", "handleCwdChange"),
     callbackBody("handleCwdChange", "handleSelectSession"),
     callbackBody("handleSelectSession", "handleNewSession"),
@@ -109,8 +190,6 @@ test("New restores the draft after session navigation and workspace auto-restore
       const context = vm.createContext({
         noteSessionNavigation() {},
         ...draftStore,
-        rememberSessionPanel() {},
-        forgetSessionPanel() {},
         crypto: globalThis.crypto,
         queueMicrotask,
         requestAnimationFrame: () => {},
@@ -133,7 +212,6 @@ test("New restores the draft after session navigation and workspace auto-restore
         newSessionBarFocusRef: { current: null },
         cancelEventStreamGrace() {},
         closeEvents() {},
-        changeFileWorkspace() {},
         isMobile: false,
         activeCwd: cwd,
         activeFileTabId: null,
@@ -150,6 +228,7 @@ test("New restores the draft after session navigation and workspace auto-restore
           context[state] = typeof value === "function" ? value(context[state]) : value;
         };
       }
+      addPanelHarness(context);
       vm.runInContext(stripTypeScriptTypes(`${callbacks}
         globalThis.navigate = { handleCwdChange, handleSelectSession, handleNewSession };
       `), context);
@@ -212,6 +291,7 @@ test("New restores the draft after session navigation and workspace auto-restore
 
 test("New in another project adopts it up front and parks the composer's draft", () => {
   const callbacks = [
+    panelCallbacks,
     callbackBody("restoreWorkspaceContext", "handleCwdChange"),
     callbackBody("handleCwdChange", "handleSelectSession"),
     callbackBody("handleSelectSession", "handleNewSession"),
@@ -221,8 +301,6 @@ test("New in another project adopts it up front and parks the composer's draft",
   const context = vm.createContext({
     noteSessionNavigation() {},
     ...draftStore,
-    rememberSessionPanel() {},
-    forgetSessionPanel() {},
     crypto: globalThis.crypto,
     URLSearchParams,
     window: { location: { pathname: "/", search: "" } },
@@ -259,22 +337,27 @@ test("New in another project adopts it up front and parks the composer's draft",
       context[state] = typeof value === "function" ? value(context[state]) : value;
     };
   }
-  context.changeFileWorkspace = () => {
-    context.fileTabs = [];
-    context.activeFileTabId = null;
-    context.rightPanelOpen = false;
-  };
+  addPanelHarness(context);
   vm.runInContext(stripTypeScriptTypes(`${callbacks}
     globalThis.navigate = { handleCwdChange, handleSelectSession, handleNewSession };
   `), context);
   const draft = { value: "half-written in p1", images: [] };
   draftStore.setDraft("new:first:/p1", draft);
 
-  // Ctrl+Alt+N (no key) in the same cwd keeps the project and its file tabs.
+  // Ctrl+Alt+N (no key) in the same cwd starts a fresh composer with its own
+  // empty panel; the previous fresh composer's workspace is parked.
   context.navigate.handleNewSession("kb-1", "/p1");
   assert.equal(context.activeProjectKeyRef.current, "/p1");
-  assert.deepEqual(context.fileTabs, [fileTab]);
-  assert.equal(context.rightPanelOpen, true);
+  assert.deepEqual(context.fileTabs, []);
+  assert.equal(context.activeFileTabId, null);
+  assert.equal(context.rightPanelOpen, false);
+  assert.deepEqual(context.panelWorkspacesRef.current.get(freshPanelOwner("first")), {
+    fileTabs: [fileTab],
+    gitHistoryCwd: null,
+    activeTabId: fileTab.id,
+    open: true,
+    generation: 0,
+  });
   draftStore.setDraft(context.activeNewSessionDraftKeyRef.current, draft);
 
   // A group's "+" in another project: adopted before the sidebar reports the cwd.
@@ -297,8 +380,78 @@ test("New in another project adopts it up front and parks the composer's draft",
   draftStore.clearDraft("parked-new:/p1");
 });
 
+test("switching sessions within one project does not reuse the previous session's file tabs", () => {
+  const callbacks = [
+    panelCallbacks,
+    callbackBody("handleSelectSession", "handleNewSession"),
+  ].join("\n");
+  const tabA = { id: "file:/p/a.ts", filePath: "/p/a.ts" };
+  const sessionA = { id: "session-a", cwd: "/p", projectKey: "/p" };
+  const sessionB = { id: "session-b", cwd: "/p", projectKey: "/p" };
+  const context = vm.createContext({
+    noteSessionNavigation() {},
+    ...draftStore,
+    crypto: globalThis.crypto,
+    URLSearchParams,
+    window: { location: { pathname: "/", search: "" } },
+    router: { replace() {} },
+    workspaceKeyOf: (value) => value.projectKey ?? value.cwd,
+    useCallback: (callback) => callback,
+    activeNewSessionDraftKeyRef: { current: null },
+    activeProjectKeyRef: { current: "/p" },
+    workspaceRestoreTokenRef: { current: 0 },
+    isMobile: false,
+    activeCwd: "/p",
+    newSessionCwd: null,
+    newSessionDraftId: "initial",
+    selectedSession: sessionA,
+    fileTabs: [tabA],
+    activeFileTabId: tabA.id,
+    rightPanelOpen: true,
+    sessionCatalog: [sessionA, sessionB],
+    sessionKey: 0,
+    initialSessionRestored: true,
+  });
+  context.invalidateWorkspaceRestore = () => context.workspaceRestoreTokenRef.current++;
+  for (const [setter] of callbacks.matchAll(/\bset[A-Z]\w*(?=\()/g)) {
+    const state = setter[3].toLowerCase() + setter.slice(4);
+    context[setter] = (value) => {
+      context[state] = typeof value === "function" ? value(context[state]) : value;
+    };
+  }
+  addPanelHarness(context);
+  vm.runInContext(stripTypeScriptTypes(`${callbacks}
+    globalThis.navigate = { handleSelectSession };
+  `), context);
+
+  context.navigate.handleSelectSession(sessionB);
+  assert.deepEqual(context.fileTabs, [], "session B starts with no file tabs from session A");
+  assert.equal(context.activeFileTabId, null);
+  assert.equal(context.rightPanelOpen, false);
+  assert.deepEqual(context.panelWorkspacesRef.current.get(sessionPanelOwner("session-a")), {
+    fileTabs: [tabA],
+    gitHistoryCwd: null,
+    activeTabId: tabA.id,
+    open: true,
+    generation: 0,
+  });
+
+  context.navigate.handleSelectSession(sessionA);
+  assert.deepEqual(context.fileTabs, [tabA], "returning to session A restores its own tab");
+  assert.equal(context.activeFileTabId, tabA.id);
+  assert.equal(context.rightPanelOpen, true);
+  assert.deepEqual(context.panelWorkspacesRef.current.get(sessionPanelOwner("session-b")), {
+    fileTabs: [],
+    gitHistoryCwd: null,
+    activeTabId: null,
+    open: false,
+    generation: 1,
+  });
+});
+
 test("the composer's bar moves the fresh composer's draft and model picks instead of parking them", () => {
   const callbacks = [
+    panelCallbacks,
     callbackBody("restoreWorkspaceContext", "handleCwdChange"),
     callbackBody("handleCwdChange", "handleSelectSession"),
     callbackBody("handleSelectSession", "handleNewSession"),
@@ -309,8 +462,6 @@ test("the composer's bar moves the fresh composer's draft and model picks instea
   const context = vm.createContext({
     noteSessionNavigation() {},
     ...draftStore,
-    rememberSessionPanel() {},
-    forgetSessionPanel() {},
     crypto: globalThis.crypto,
     URLSearchParams,
     window: { location: { pathname: "/", search: "" } },
@@ -349,11 +500,7 @@ test("the composer's bar moves the fresh composer's draft and model picks instea
       context[state] = typeof value === "function" ? value(context[state]) : value;
     };
   }
-  context.changeFileWorkspace = () => {
-    context.fileTabs = [];
-    context.activeFileTabId = null;
-    context.rightPanelOpen = false;
-  };
+  addPanelHarness(context);
   vm.runInContext(stripTypeScriptTypes(`${callbacks}
     globalThis.navigate = { handleCwdChange, handleNewSession };
   `), context);
@@ -372,7 +519,10 @@ test("the composer's bar moves the fresh composer's draft and model picks instea
   assert.equal(context.carriedNewSessionChoices, choices);
   assert.equal(context.activeNewSessionDraftKeyRef.current, "new:p2-new:/p2");
   assert.equal(context.activeProjectKeyRef.current, "/p2-key");
-  assert.equal(context.fileTabs.length, 0);
+  assert.deepEqual(context.fileTabs, [fileTab], "moving the same fresh composer keeps its panel workspace");
+  assert.equal(context.activeFileTabId, fileTab.id);
+  assert.equal(context.rightPanelOpen, true);
+  assert.equal(context.panelOwnerRef.current, freshPanelOwner("p2-new"));
   assert.equal(context.newSessionCwd, "/p2");
   assert.equal(context.sessionKey, sessionKey + 1);
   // The sidebar's report of that cwd is neither a switch nor a second remount.
@@ -402,6 +552,8 @@ test("the composer's bar moves the fresh composer's draft and model picks instea
   assert.deepEqual(draftStore.getDraft("parked-new:/p4"), draft);
   assert.equal(draftStore.getDraft("new:p5-new:/p5"), null);
   assert.equal(context.carriedNewSessionChoices, null);
+  assert.deepEqual(context.fileTabs, [], "a new fresh composer starts with its own empty panel");
+  assert.equal(context.rightPanelOpen, false);
   for (const key of ["parked-new:/p2", "parked-new:/p4", "new:p3-new:/p3"]) draftStore.clearDraft(key);
 });
 
@@ -474,6 +626,7 @@ test("the bar of the new composer shows the bar's own move until the sidebar rep
 
 test("a new session puts the caret in the fresh composer on desktop only (#1313)", () => {
   const callbacks = [
+    panelCallbacks,
     callbackBody("restoreWorkspaceContext", "handleCwdChange"),
     callbackBody("handleCwdChange", "handleSelectSession"),
     callbackBody("handleSelectSession", "handleNewSession"),
@@ -484,8 +637,6 @@ test("a new session puts the caret in the fresh composer on desktop only (#1313)
   const context = vm.createContext({
     noteSessionNavigation() {},
     ...draftStore,
-    rememberSessionPanel() {},
-    forgetSessionPanel() {},
     crypto: globalThis.crypto,
     URLSearchParams,
     window: { location: { pathname: "/", search: "" } },
@@ -522,7 +673,7 @@ test("a new session puts the caret in the fresh composer on desktop only (#1313)
       context[state] = typeof value === "function" ? value(context[state]) : value;
     };
   }
-  context.changeFileWorkspace = () => {};
+  addPanelHarness(context);
   vm.runInContext(stripTypeScriptTypes(`${callbacks}
     globalThis.navigate = { handleNewSession };
   `), context);

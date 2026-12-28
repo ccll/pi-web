@@ -1,56 +1,119 @@
 /**
- * Per-session memory of the right panel's open state and active tab. Client
- * only, kept in page memory: file tabs still park per project, while browser
- * tabs belong to the session that opened them. Returning to a session puts the
- * panel back as the person left it, including a hidden panel and the browser
- * tab it will show once the panel is opened again.
+ * Per-owner memory of the right panel workspace. Client only, kept in page
+ * memory: each session (or fresh composer draft) has its own file tabs, git
+ * history tab, active tab and open state. Switching owners parks the live
+ * workspace and restores the target's, so two sessions in one project never
+ * share file tabs. Browser tabs are stored per session in useBrowserSidebar;
+ * terminals and subagent tabs carry their owner in AppShell.
  */
 
-export interface SessionPanelState {
+import type { FileViewerState } from "@/lib/file-viewer-state";
+import { saveFileViewerState } from "./file-tab-state";
+import type { Tab } from "./TabBar";
+
+export function sessionPanelOwner(sessionId: string): string {
+  return `session:${sessionId}`;
+}
+
+export function freshPanelOwner(draftId: string): string {
+  return `new:${draftId}`;
+}
+
+export interface PanelWorkspaceState {
+  fileTabs: Tab[];
+  gitHistoryCwd: string | null;
+  activeTabId: string | null;
+  open: boolean;
+}
+
+// A parked workspace keeps the generation its tabs were live in: the viewer
+// that unmounts after the switch reports under it, so its state lands in these
+// tabs even when the workspace switched to has the same file open.
+export interface ParkedPanelWorkspace extends PanelWorkspaceState {
+  generation: number;
+}
+
+export function emptyPanelWorkspace(): PanelWorkspaceState {
+  return { fileTabs: [], gitHistoryCwd: null, activeTabId: null, open: false };
+}
+
+export function switchPanelWorkspace(
+  states: Map<string, ParkedPanelWorkspace>,
+  currentOwner: string | null,
+  nextOwner: string,
+  current: PanelWorkspaceState,
+  generation: number,
+): PanelWorkspaceState {
+  if (currentOwner === nextOwner) return current;
+  if (currentOwner) states.set(currentOwner, { ...current, generation });
+  const parked = states.get(nextOwner);
+  if (!parked) return emptyPanelWorkspace();
+  // Live tabs are never parked: the map holds only the workspaces left.
+  states.delete(nextOwner);
+  return {
+    fileTabs: parked.fileTabs,
+    gitHistoryCwd: parked.gitHistoryCwd,
+    activeTabId: parked.activeTabId,
+    open: parked.open,
+  };
+}
+
+export function saveParkedFileViewerState(
+  states: Map<string, ParkedPanelWorkspace>,
+  generation: number,
+  tabId: string,
+  viewerRevision: number,
+  viewerState: FileViewerState,
+): void {
+  for (const [owner, workspace] of states) {
+    if (workspace.generation !== generation) continue;
+    states.set(owner, {
+      ...workspace,
+      fileTabs: saveFileViewerState(workspace.fileTabs, tabId, viewerRevision, viewerState),
+    });
+    return;
+  }
+}
+
+export function forgetPanelOwner(states: Map<string, ParkedPanelWorkspace>, owner: string): void {
+  states.delete(owner);
+}
+
+/** Move a parked workspace to another owner, as when a fresh composer becomes a real session. */
+export function rekeyPanelOwner(
+  states: Map<string, ParkedPanelWorkspace>,
+  from: string,
+  to: string,
+): void {
+  if (from === to) return;
+  const parked = states.get(from);
+  if (parked === undefined) return;
+  states.delete(from);
+  states.set(to, parked);
+}
+
+export interface SavedPanelState {
   open: boolean;
   activeTabId: string | null;
 }
 
-export function rememberSessionPanelState(
-  states: Map<string, SessionPanelState>,
-  sessionId: string | null | undefined,
-  state: SessionPanelState,
-): void {
-  if (typeof sessionId !== "string" || sessionId === "") return;
-  states.set(sessionId, { open: state.open, activeTabId: state.activeTabId });
-}
-
-export function forgetSessionPanelState(states: Map<string, SessionPanelState>, sessionId: string): void {
-  states.delete(sessionId);
-}
-
-export function savedSessionPanelState(
-  states: Map<string, SessionPanelState>,
-  sessionId: string | null | undefined,
-): SessionPanelState | null {
-  if (typeof sessionId !== "string" || sessionId === "") return null;
-  const saved = states.get(sessionId);
+export function savedPanelState(
+  states: Map<string, ParkedPanelWorkspace>,
+  owner: string,
+): SavedPanelState | null {
+  const saved = states.get(owner);
   return saved === undefined ? null : { open: saved.open, activeTabId: saved.activeTabId };
 }
 
-export interface SessionPanelRestoreOptions {
-  tabAvailable: (tabId: string) => boolean;
-  fallbackActiveTabId: string | null;
-}
-
-/** Restore the saved panel, replacing an active tab that no longer exists. */
-export function resolveSessionPanelState(
-  saved: SessionPanelState,
-  options: SessionPanelRestoreOptions,
-): SessionPanelState {
-  if (saved.activeTabId === null) return { open: saved.open, activeTabId: null };
-  if (options.tabAvailable(saved.activeTabId)) {
-    return { open: saved.open, activeTabId: saved.activeTabId };
-  }
-  return {
-    open: saved.open && options.fallbackActiveTabId !== null,
-    activeTabId: options.fallbackActiveTabId,
-  };
+/** Update a parked owner's open state and active tab, creating an empty workspace when absent. */
+export function updateParkedPanel(
+  states: Map<string, ParkedPanelWorkspace>,
+  owner: string,
+  updater: (state: SavedPanelState) => SavedPanelState,
+): void {
+  const existing = states.get(owner) ?? { ...emptyPanelWorkspace(), generation: -1 };
+  const next = updater({ open: existing.open, activeTabId: existing.activeTabId });
+  states.set(owner, { ...existing, open: next.open, activeTabId: next.activeTabId });
 }
 
 /** The browser tabs the strip shows for the selected session; other sessions keep theirs mounted. */

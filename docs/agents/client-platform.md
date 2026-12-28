@@ -21,7 +21,7 @@
 
 ## Several terminals per folder (`components/terminal-tab-state.ts`)
 - The server never limited terminals per folder: it keys shells by the tab's id. The terminal header's + (`terminal.new`) adds a tab with a new id and the same cwd. The Files pane's terminal button still shows the folder's first terminal and starts one only when there is none.
-- A tab's `n` is its number within its folder, shown as "name (2)" from the second on. It is fixed for the tab's life and a restart keeps it, so closing one terminal never renames another; a new terminal takes the lowest free number. It is saved with the tabs in `sessionStorage`; a tab saved without one is its folder's first.
+- A tab's `n` is its number within its folder, shown as "name (2)" from the second on. It is fixed for the tab's life and a restart keeps it, so closing one terminal never renames another; a new terminal takes the lowest free number. It is saved with the tabs and their panel owner in `sessionStorage`; a tab saved without a number is its folder's first, and legacy entries without an owner are dropped.
 - Every open terminal holds its event stream while hidden. Over HTTP/1.1 a browser allows six connections per host, shared with the session's and file watches' streams, so many open terminals can hold up other requests.
 
 ## Terminal extra keys (`components/TerminalExtraKeys.tsx`, `lib/terminal-extra-keys.ts`)
