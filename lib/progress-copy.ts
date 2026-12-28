@@ -62,6 +62,7 @@ const COPY: Record<Locale, ProgressCopy> = {
   "zh-TW": zhTW,
   ko,
   ru,
+  ar: en,
 };
 
 export type ProgressText = (key: keyof ProgressCopy, params?: TranslationParams) => string;

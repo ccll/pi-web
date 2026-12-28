@@ -2,7 +2,7 @@
 
 import { useContext, useMemo, type MouseEvent } from "react";
 import { AnsiUp } from "ansi_up";
-import { resolveTuiCursorMarkers, splitReverseVideo } from "@/lib/ansi";
+import { resolveTuiCursorMarkers, splitReverseVideo, wrapTerminalCells } from "@/lib/ansi";
 import { isHttpExternalHref, shouldOpenExternalLinkInSidebar } from "@/lib/external-links";
 import { OpenExternalLinkContext } from "./OpenExternalLinkContext";
 
@@ -30,9 +30,12 @@ import { OpenExternalLinkContext } from "./OpenExternalLinkContext";
  * cursor: pi-tui's fake cursor and inputs that write `\x1b[7m` themselves. A
  * reversed run comes out of `splitReverseVideo()` with its colours already on
  * the other plane, and `.ansi-reverse` swaps the default ones.
+ *
+ * `cells` is for text laid out in pi's terminal columns (panels, widgets, a
+ * header or footer): each non-ASCII character then takes exactly its columns.
  */
 
-export function AnsiText({ text }: { text: string }) {
+export function AnsiText({ text, cells = false }: { text: string; cells?: boolean }) {
   const openExternalLink = useContext(OpenExternalLinkContext);
   const html = useMemo(() => {
     const ansiUp = new AnsiUp();
@@ -43,8 +46,9 @@ export function AnsiText({ text }: { text: string }) {
       const part = ansiUp.ansi_to_html(run.text);
       html += run.reverse && part ? `<span class="ansi-reverse">${part}</span>` : part;
     }
-    return html.replaceAll('<a href="', '<a target="_blank" rel="noopener noreferrer" href="');
-  }, [text]);
+    html = html.replaceAll('<a href="', '<a target="_blank" rel="noopener noreferrer" href="');
+    return cells ? wrapTerminalCells(html) : html;
+  }, [text, cells]);
   const handleClick = (event: MouseEvent<HTMLSpanElement>) => {
     const anchor = (event.target as Element | null)?.closest?.("a[href]");
     const href = anchor?.getAttribute("href") ?? null;

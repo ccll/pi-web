@@ -729,6 +729,7 @@ const COPY: Record<Locale, ContextCopy> = {
   "zh-TW": zhTW,
   ko,
   ru,
+  ar: en,
 };
 
 /** The panel's copy table for one pi-web locale. */

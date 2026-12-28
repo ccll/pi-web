@@ -57,6 +57,7 @@ const defaults = {
   onDeleteCancel: noop,
   onGroupNew: noop,
   onGroupMenu: noop,
+  onGroupContextMenu: noop,
   onPinEmptyGroup: noop,
   onOpenOtherProject: noop,
   onOpenArchive: noop,
@@ -410,7 +411,7 @@ test("the status mark follows the actions at the row's far right", () => {
   assert.match(status, /width: 12px;/);
   assert.match(status, /height: 12px;/);
   assert.match(status, /margin-left: 5px;/);
-  assert.match(css, /\.session-tree-session:hover \.session-tree-action,\s*\.session-tree-session\.is-selected \.session-tree-more-action,\s*\.session-tree-session\.is-menu-open \.session-tree-more-action \{\s*display: flex;/);
+  assert.match(css, /\.session-tree-session:hover \.session-tree-action,[\s\S]*?position: static;\s*clip-path: none;/);
   // Selected running row: project in the link, then ⋯, then the spinner last.
   const recent = rowMarkup(render({ rows: [sessionRow(session("s"), { context: "recent", status: { running: true, selected: true } })] }), "session:recent:s");
   const closeMain = recent.indexOf("</a>");
@@ -446,7 +447,7 @@ test("hover and focus hide the context while the status stays at the far right",
   assert.doesNotMatch(css, /\.session-tree-session:hover \.session-tree-status/);
   assert.match(css, /\.session-tree\.is-mobile \.session-tree-session:hover \.session-tree-meta \{\s*display: flex;/);
   assert.match(css, /\.session-tree\.is-mobile \.session-tree-session:has\(:focus-visible\) \.session-tree-meta \{\s*display: flex;/);
-  assert.match(css, /\.session-tree-session:focus-within \.session-tree-meta,\s*\.session-tree-group:focus-within \.session-tree-summary \{\s*display: none;/);
+  assert.match(css, /\.session-tree-session:focus-within \.session-tree-meta,\s*\.session-tree-group:focus-within \.session-tree-summary,[\s\S]*?\{\s*display: none;/);
   assert.match(css, /\.session-tree\.is-mobile \.session-tree-session:focus-within \.session-tree-meta \{\s*display: flex;/);
 });
 
@@ -711,6 +712,10 @@ test("two row sizes, each a row height and its button, the same numbers in CSS a
   assert.match(shared[1], /width: calc\(var\(--row-action-size\) \+ 4px\);\s*height: calc\(var\(--row-action-size\) \+ 4px\);\s*padding: 2px;/);
   assert.match(shared[1], /background-clip: content-box;/);
   assert.match(css, /\.file-tree-action,\s*\.file-tree-view-toggle \{\s*--row-action-size: var\(--row-button-compact\);/);
+  // Hidden, a row's buttons still take focus: Tab could not reach a
+  // display: none one (e2e/sidebar.mjs, checkRowButtonFocus).
+  assert.match(css, /\.session-tree-action,\s*\.session-tree-group-actions,\s*\.file-tree-action \{\s*position: absolute;\s*right: 2px;\s*clip-path: inset\(50%\);\s*\}/);
+  assert.doesNotMatch(css, /(?:session-tree-action|session-tree-group-actions?|file-tree-action)\b[^{}]*\{[^}]*(?:display: none|visibility: hidden)/);
   // A hover's fill keeps the clip: never the background shorthand there.
   assert.doesNotMatch(css, /(?:session-tree-action|session-tree-group-action|file-tree-action|file-tree-view-toggle)(?:\.is-active|:hover)[^{]*\{[^}]*\sbackground:/);
   // The fields and a delete confirmation's buttons: the size's button tall.
@@ -762,6 +767,15 @@ test("headers lead with their chevron, and every row's text starts in one column
   }
 });
 
+test("a project header's buttons take clicks over the spacer above it", () => {
+  assert.match(cssRule(".session-tree-scroll"), new RegExp(`--session-tree-spacer: ${SIDEBAR_ROW_HEIGHTS.desktop.spacer}px;`));
+  assert.equal(SIDEBAR_ROW_HEIGHTS.mobile.spacer, SIDEBAR_ROW_HEIGHTS.desktop.spacer);
+  // Over the toggle, "+" and ⋯, never in the archive view, whose headers follow a row directly.
+  assert.match(css, /\.session-tree-group:not\(\.session-tree-archive-group\) \.session-tree-group-toggle::before,\s*\.session-tree-group:not\(\.session-tree-archive-group\) \.session-tree-group-action::before \{[^}]*inset: calc\(var\(--hit-inset\) - var\(--session-tree-spacer\)\) 0 var\(--hit-inset\);/);
+  // The row itself fills the gaps between them, or its hover flickers there.
+  assert.match(css, /\.session-tree-group:not\(\.session-tree-archive-group\)::before \{[^}]*inset: calc\(0px - var\(--session-tree-spacer\)\) 0 100%;/);
+});
+
 test("group headers draw nothing for a drag while idle", () => {
   // Three groups (the spacers between them render nothing), then the footer.
   const rows = [
@@ -808,4 +822,9 @@ test("an unnamed session's title from its first message never ends in half an em
   const title = sessionRowTitle(session("e", { firstMessage: `${"a".repeat(49)}\u{1F680} and the rest` }));
   assert.equal(title, `${"a".repeat(49)}\u{1F680}`);
   assert.equal(title.isWellFormed(), true);
+});
+
+test("the unread dot rests after three breaths, the awaiting-input dot breathes until answered", () => {
+  assert.match(cssRule(".session-tree-unread::after"), /animation: session-tree-status-pulse 1\.6s ease-in-out 3;/);
+  assert.match(cssRule(".session-tree-awaiting::after"), /animation: session-tree-status-pulse 1\.6s ease-in-out infinite;/);
 });

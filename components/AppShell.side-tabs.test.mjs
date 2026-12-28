@@ -113,6 +113,44 @@ test("a workspace-restored active tab is not overridden by a restored side tab",
   assert.deepEqual(Array.from(harness.context.agentTabs, (tab) => tab.sessionId), ["side-b"]);
 });
 
+test("an empty panel stays open while the page gets its first session, not across a switch", () => {
+  const saved = JSON.stringify({ tabs: [{ sessionId: "side-a", label: "A", side: true }], activeId: "agent:side-a", open: false });
+  const panel = (session) => {
+    const context = vm.createContext({
+      activeSessionFamily: null, selectedSession: null,
+      sideTabOwnerRef: { current: null },
+      sideTabsReadyRef: { current: false },
+      sideTabsSavedOnWorkspaceSwitchRef: { current: false },
+      restoredSideActiveRef: { current: null },
+      restoredSideTabsRef: { current: { owner: null, ids: new Set() } },
+      activeFileTabId: null, rightPanelOpen: true,
+      catalogLoaded: false, initialSessionRestored: true,
+      fileTabs: [], terminalTabs: [], sessionCatalog: sessions,
+      restoreSideTabs, sideTabsKey,
+      window: { sessionStorage: { getItem: (key) => key === sideTabsKey("main-a") ? saved : null } },
+      rememberSideTabs() {}, setAgentTabs() {},
+      setActiveFileTabId(value) { context.activeFileTabId = value; },
+      setRightPanelOpen(value) { context.rightPanelOpen = value; },
+      useEffect(callback) { callback(); },
+    });
+    const show = (id) => {
+      Object.assign(context, { activeSessionFamily: id && { root: { id } }, selectedSession: id && { id } });
+      vm.runInContext(`{ ${effect} }`, context);
+      return [context.rightPanelOpen, context.activeFileTabId];
+    };
+    show(session);
+    context.catalogLoaded = true;
+    return show;
+  };
+  // A link to a session: its own saved panel was closed, and its side tab fills the open one.
+  assert.deepEqual(panel("main-a")("main-a"), [true, "agent:side-a"]);
+  // A new chat, then the session of its first prompt.
+  const show = panel(null);
+  assert.deepEqual(show(null), [true, null]);
+  assert.deepEqual(show("main-c"), [true, null]);
+  assert.deepEqual(show("main-b"), [false, null]);
+});
+
 test("two unnamed side tabs match the Agents list regardless of open order", () => {
   const start = source.indexOf("  const handleOpenSubagentTab = useCallback(");
   const end = source.indexOf("  // The agent switcher's side-panel button", start);
@@ -154,7 +192,7 @@ test("visible agent tabs keep side tabs and only the current owner's subagent ta
 
 test("switchPanelOwner saves the current side tabs before active/open change and keeps subagent tabs", () => {
   const start = source.indexOf("  const switchPanelOwner = useCallback(");
-  const end = source.indexOf("\n  // Same @mention format", start);
+  const end = source.indexOf("\n  // Same path format", start);
   assert.ok(start !== -1 && end > start);
   const state = {
     agentTabs: [

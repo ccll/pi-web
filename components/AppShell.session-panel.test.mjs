@@ -152,7 +152,7 @@ test("repair treats other owners' terminals and subagent tabs as hidden", () => 
 });
 
 const switchStart = source.indexOf("  const switchPanelOwner = useCallback(");
-const switchEnd = source.indexOf("\n  // Same @mention format", switchStart);
+const switchEnd = source.indexOf("\n  // Same path format", switchStart);
 assert.ok(switchStart !== -1 && switchEnd > switchStart);
 const switchCallback = stripTypeScriptTypes(source.slice(switchStart, switchEnd));
 
@@ -334,7 +334,10 @@ test("navigation handlers switch or rekey the session panel owner", () => {
   assert.match(body("restoreWorkspaceContext", "handleCwdChange"), /switchPanelOwner\(sessionPanelOwner\(s\.id\)\)/);
   assert.match(body("handleCwdChange", "handleSelectSession"), /switchPanelOwner\(freshPanelOwner\(draftId\)\)/);
   assert.match(body("handleSelectSession", "handleNewSession"), /switchPanelOwner\(sessionPanelOwner\(session\.id\)\)/);
-  const newSession = body("handleNewSession", "hydrateSelectedSession");
+  const newSession = source.slice(
+    source.indexOf("  const handleNewSession = useCallback"),
+    source.indexOf("\n  // Global keyboard shortcuts"),
+  );
   assert.match(newSession, /rekeyPanelOwner\(panelOwnerRef\.current, freshPanelOwner\(sessionId\)\)/);
   assert.match(newSession, /switchPanelOwner\(freshPanelOwner\(sessionId\)\)/);
   assert.match(body("handleSessionCreated", "deliverSessionNotification"), /rekeyPanelOwner\(fromOwner, sessionPanelOwner\(session\.id\)/);

@@ -417,7 +417,7 @@ async function checkContextPanel(page, { base, contextId, viewport }) {
 
 async function checkGitHistoryPanel(page, { base, gitId, gitHead }) {
   await page.goto(`${base}/?session=${gitId}`, { waitUntil: "domcontentloaded" });
-  await page.getByText("Git history request", { exact: true }).waitFor();
+  await page.locator(".chat-transcript-scroll").getByText("Git history request", { exact: true }).waitFor();
   await ensureSidebar(page);
   await showSidebarFiles(page);
   const historyButton = page.getByRole("button", { name: "History", exact: true });
