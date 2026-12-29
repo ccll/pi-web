@@ -163,7 +163,7 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   1.3), and rows sit tight (2px 5px padding, zero list gap). The in-progress subtask is neither
   bold nor boxed: no background tint, no highlighted border, only the blue `--progress-active`
   spinner (`#245bce` light, `#60a5fa` dark, independent of the theme accent) and body text color. Pending subtasks render a pixel-aligned eight-dot static frame
-  (`progress-spinner-static` span wrapping the SVG), dimmed with `--text-dim` 65% mix, equal dot
+  (`progress-spinner-static` span wrapping the SVG), dimmed with `--text-dim` 50% mix, equal dot
   opacity and no animation. Subtasks are indented under the current main task (18px) with no vertical guide line;
   the indent lines each subtask icon's left edge up with the parent main task title's left edge.
   Desktop main-task hollow circles are `span.progress-task-dot` (11.5px border-box, 2px solid CSS
