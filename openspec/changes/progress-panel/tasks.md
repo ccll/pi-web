@@ -329,3 +329,8 @@
 
 - [x] 57.1 `app/progress-panel.css`：`.progress-task-dot` 由 11.5px × 11.5px（`margin-top: 1.25px`、`margin-left: 0.25px`）改为 12px × 12px（`margin-top: 1px`，无侧边距），移除 `.progress-main-row .progress-task-dot` 的 0.25px 右外边距；仍为 2px 实线边框向内加粗（外径 12px、内径 8px），让边框在非整数 DPR 下对称落在设备像素上、不再显示为不圆的圈
 - [x] 57.2 测试与场景：`components/ProgressPanel.test.mjs` 断言 12px 整数框、2px 边框、外径 12px/内径 8px、中心 x=6/y=7px 且无侧边距；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁验证后快进合并回 main
+
+## 58. 桌面未完成主任务空心圆线宽改回 1.5px
+
+- [x] 58.1 `app/progress-panel.css`：桌面 `.progress-task-dot` 边框由 2px 改为 1.5px（12px 整数框不变，外径 12px、内径 9px），与移动端 SVG 圆环 1.5px 线宽一致
+- [x] 58.2 测试与场景：`components/ProgressPanel.test.mjs` 断言桌面边框 1.5px、外径 12px/内径 9px 且与移动端描边同为 1.5px；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁验证后快进合并回 main
