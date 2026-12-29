@@ -340,13 +340,12 @@ test("the main task timeline runs in history order with green history checks and
   assert.match(mainRow, /<span class="progress-task-dot" aria-hidden="true"><\/span><svg class="progress-task-dot-mobile" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle class="progress-task-dot-ring" cx="6" cy="6" r="5"><\/circle><\/svg>/);
   assert.doesNotMatch(mainRow, /stroke-dasharray/);
   const dotRule = css.match(/\.progress-task-dot \{[^}]*\}/)?.[0] ?? "";
-  assert.match(dotRule, /width: 11\.5px;[\s\S]*height: 11\.5px;[\s\S]*margin-top: 1\.25px;[\s\S]*margin-left: 0\.25px;/);
+  assert.match(dotRule, /width: 12px;[\s\S]*height: 12px;[\s\S]*margin-top: 1px;/);
+  assert.doesNotMatch(dotRule, /margin-(left|right):/);
   assert.match(dotRule, /border: 2px solid color-mix\(in srgb, var\(--text-dim\) 65%, transparent\);/);
   assert.match(dotRule, /border-radius: 50%;/);
   assert.doesNotMatch(dotRule, /dashed/);
-  const mainDotRule = css.match(/\.progress-main-row \.progress-task-dot \{[^}]*\}/)?.[0] ?? "";
-  assert.match(mainDotRule, /margin-right: 0\.25px;/);
-  assert.doesNotMatch(mainDotRule, /border-style:/);
+  assert.doesNotMatch(css, /\.progress-main-row \.progress-task-dot \{/);
   const mobileDotRule = css.match(/\.progress-task-dot-mobile \{[^}]*\}/)?.[0] ?? "";
   assert.match(mobileDotRule, /display: none;[\s\S]*width: 12px;[\s\S]*height: 12px;[\s\S]*margin-top: 1px;/);
   assert.match(mobileDotRule, /color: color-mix\(in srgb, var\(--text-dim\) 65%, transparent\);/);
@@ -389,9 +388,10 @@ test("the main task timeline runs in history order with green history checks and
   assert.match(css, /@media \(max-width: 640px\) \{\s*\.progress-panel \{[^}]*\}\s*\.progress-task-dot \{\s*display: none;\s*\}\s*\.progress-task-dot-mobile \{\s*display: block;\s*\}\s*\}/);
   assert.doesNotMatch(css, /\.progress-main-chevron/);
   assert.doesNotMatch(panelSource, /ProgressMainChevron/);
-  // Main-row hollow circle: desktop's 2px border grows inward from the 11.5px
-  // outer diameter (border-box, 7.5px inner hole); mobile keeps the original
-  // 1.5px SVG stroke with r=5 (same 11.5px outer diameter, 8.5px inner hole).
+  // Main-row hollow circle: desktop's 12px integer box keeps its 2px border
+  // (border-box, 12px outer diameter, 8px inner hole) so device-pixel snapping
+  // stays symmetric; mobile keeps the 1.5px SVG stroke with r=5 (11.5px outer
+  // diameter, 8.5px inner hole).
   const dotCircleRadius = Number(mainRow.match(/<circle class="progress-task-dot-ring" cx="6" cy="6" r="([^"]+)"/)?.[1] ?? "0");
   const dotRingStroke = Number(dotRingRule.match(/stroke-width: ([\d.]+);/)?.[1] ?? "0");
   const mainDotBorder = Number(dotRule.match(/border: ([\d.]+)px solid/)?.[1] ?? "0");
@@ -399,22 +399,19 @@ test("the main task timeline runs in history order with green history checks and
   assert.equal(dotCircleRadius, 5);
   assert.equal(dotRingStroke, 1.5);
   assert.equal(mainDotBorder, 2);
-  assert.equal(desktopOuterDiameter, 11.5);
+  assert.equal(desktopOuterDiameter, 12);
   const mobileOuterDiameter = 2 * (dotCircleRadius + dotRingStroke / 2);
   const mobileInnerDiameter = 2 * dotCircleRadius - dotRingStroke;
   assert.ok(Math.abs(mobileOuterDiameter - 11.5) < 0.01, `main dot outer ${mobileOuterDiameter}`);
   assert.ok(Math.abs(mobileInnerDiameter - 8.5) < 0.01, `main dot inner ${mobileInnerDiameter}`);
   const desktopInnerDiameter = desktopOuterDiameter - 2 * mainDotBorder;
-  assert.ok(Math.abs(desktopOuterDiameter - mobileOuterDiameter) < 0.01);
-  assert.ok(Math.abs(desktopInnerDiameter - 7.5) < 0.01, `desktop inner ${desktopInnerDiameter}`);
+  assert.ok(Math.abs(desktopInnerDiameter - 8) < 0.01, `desktop inner ${desktopInnerDiameter}`);
   assert.ok(desktopInnerDiameter < mobileInnerDiameter, "desktop thickens inward while mobile keeps 1.5px");
   // Centres: completed icon svg (1 + 12/2 = 7), spinner/static (1 + 12/2 = 7),
-  // mobile main dot (1 + 12/2 = 7), desktop dot span (1.25 + 11.5/2 = 7).
-  // Horizontally 12px icons centre at 6 and the desktop dot's 0.25px left margin
-  // matches them (0.25 + 11.5/2 = 6).
+  // mobile main dot (1 + 12/2 = 7), desktop dot span (1 + 12/2 = 7).
+  // Horizontally every 12px icon, desktop dot included, centres at 6.
   assert.equal(1 + 12 / 2, 7);
-  assert.equal(1.25 + 11.5 / 2, 7);
-  assert.equal(12 / 2, 0.25 + 11.5 / 2);
+  assert.equal(12 / 2, 6);
   // Main task rows (history and current) share one spacing rule: equal 2px 5px
   // row padding, zero gaps, and no extra margin/padding or divider between the
   // last history row and the current main task row.

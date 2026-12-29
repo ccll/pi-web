@@ -324,3 +324,8 @@
 
 - [x] 56.1 `app/progress-panel.css`：仅 `.progress-spinner-static` 颜色由 `--text-dim` 50% 降低到 40%；主任务空心圆保持 65% 不变
 - [x] 56.2 测试与场景：`components/ProgressPanel.test.mjs` 断言待办静帧为 40% 静帧颜色、主任务两版圆环仍为 65%；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁验证后快进合并回 main 并只部署 4082
+
+## 57. 桌面未完成主任务空心圆改为 12px 整数框
+
+- [x] 57.1 `app/progress-panel.css`：`.progress-task-dot` 由 11.5px × 11.5px（`margin-top: 1.25px`、`margin-left: 0.25px`）改为 12px × 12px（`margin-top: 1px`，无侧边距），移除 `.progress-main-row .progress-task-dot` 的 0.25px 右外边距；仍为 2px 实线边框向内加粗（外径 12px、内径 8px），让边框在非整数 DPR 下对称落在设备像素上、不再显示为不圆的圈
+- [x] 57.2 测试与场景：`components/ProgressPanel.test.mjs` 断言 12px 整数框、2px 边框、外径 12px/内径 8px、中心 x=6/y=7px 且无侧边距；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁验证后快进合并回 main

@@ -543,24 +543,19 @@
   }
 }
 
-/* Desktop main-task hollow circle: a 2px stroke that grows inward from the
-   same 11.5px outer diameter (border-box). Mobile hides it in favor of the
-   12px SVG ring below at the mobile breakpoint. */
+/* Desktop main-task hollow circle: a 12px integer box so its edges land on
+   integer device pixels at common fractional DPRs; an 11.5px fractional box
+   rasterizes asymmetrically and reads as a lopsided circle. Its 2px border
+   thickens inward (12px outer diameter, 8px inner hole) and fills the same
+   12px icon column as the other status icons, keeping the x=6, y=7 centres
+   aligned. Mobile hides it in favor of the 12px SVG ring below. */
 .progress-task-dot {
   flex: 0 0 auto;
-  width: 11.5px;
-  height: 11.5px;
-  margin-top: 1.25px;
-  margin-left: 0.25px;
+  width: 12px;
+  height: 12px;
+  margin-top: 1px;
   border: 2px solid color-mix(in srgb, var(--text-dim) 65%, transparent);
   border-radius: 50%;
-}
-
-/* The main row's hollow circle fills the same 12px icon column the other
-   status icons use so the main title and the 18px-indented subtask icons keep
-   their alignment. */
-.progress-main-row .progress-task-dot {
-  margin-right: 0.25px;
 }
 
 /* Mobile-only solid SVG ring for the main row: 12px at 1:1 CSS pixel
