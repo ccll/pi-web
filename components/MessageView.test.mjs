@@ -310,7 +310,7 @@ test("an update_progress card shows its plan in plan order instead of raw JSON",
     toolCallId: "call-progress-card",
     toolName: "update_progress",
     input: {
-      mainTask: { title: "Ship the panel", status: "in_progress" },
+      mainTask: "Ship the panel",
       tasks: [
         { title: "Read the chat", status: "completed" },
         { title: "Draw the panel", status: "in_progress" },

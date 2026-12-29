@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import {
   progressCounts,
   progressIsComplete,
+  progressMainTaskStatus,
   type ProgressAnchors,
   type ProgressHistoryItem,
   type ProgressState,
@@ -258,7 +259,7 @@ export function ProgressTaskList({
       <div
         className="progress-main-task"
         data-progress-main-task
-        data-progress-main-status={progress.mainTask.status}
+        data-progress-main-status={progressMainTaskStatus(progress)}
         data-progress-main-expanded="true"
         data-progress-main-complete={mainComplete ? "true" : undefined}
       >
@@ -368,7 +369,7 @@ export function ProgressPanelView({ progress, mode, onToggle, onMinimize, onRest
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const scrollKey = progress?.mainTask
     ? [
-        progress.mainTask.status,
+        progressMainTaskStatus(progress),
         progress.mainTask.title,
         ...progress.tasks.map((task) => `${task.status}:${task.title}`),
         ...(progress.history ?? []).map((item) => `${item.title}:${item.completed}/${item.total}`),

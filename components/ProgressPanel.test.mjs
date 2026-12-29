@@ -861,6 +861,28 @@ test("an empty plan renders nothing", () => {
   assert.equal(renderView({ version: 1, tasks: [] }), "");
 });
 
+test("main task status is derived from its subtasks, not a stored status field", () => {
+  const staleComplete = renderView({
+    version: 2,
+    mainTask: { title: "Ship the panel", status: "completed" },
+    tasks: [{ title: "Still running", status: "in_progress" }],
+    history: [],
+  });
+  assert.match(staleComplete, /data-progress-main-status="in_progress"/);
+  assert.doesNotMatch(staleComplete, /data-progress-main-complete="true"/);
+  assert.doesNotMatch(staleComplete, /data-progress-complete="true"/);
+
+  const staleOpen = renderView({
+    version: 2,
+    mainTask: { title: "Ship the panel", status: "in_progress" },
+    tasks: [{ title: "Finished", status: "completed" }],
+    history: [],
+  });
+  assert.match(staleOpen, /data-progress-main-status="completed"/);
+  assert.match(staleOpen, /data-progress-main-complete="true"/);
+  assert.match(staleOpen, /data-progress-complete="true"/);
+});
+
 test("the card list draws the same plan-ordered rows for an update_progress call", () => {
   const html = renderToStaticMarkup(
     React.createElement(

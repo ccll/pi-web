@@ -2,41 +2,41 @@
 
 ## Purpose
 
-给会话一个原生进度面板：agent 通过 `update_progress` 写下当前主任务（标题与状态）及其完整子任务表（已完成、正在做、将要做的，可并行多个进行中）；已完成的主任务归档在面板历史里。pi-web 在会话右上角按计划顺序悬浮展示，标题始终显示当前主任务，随分支与重载恢复，可收起展开。
+给会话一个原生进度面板：agent 通过 `update_progress` 写下当前主任务标题及其完整子任务表（已完成、正在做、将要做的，可并行多个进行中）；已完成的主任务归档在面板历史里。pi-web 在会话右上角按计划顺序悬浮展示，标题始终显示当前主任务，随分支与重载恢复，可收起展开。
 
 ## ADDED Requirements
 
 ### Requirement: 进度工具
 
-pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `update_progress`：description SHALL 说明工具契约（首行是一句用途摘要；每次发送当前主任务（标题与状态）及当前主任务的完整子任务表（按计划顺序）、允许多个子任务同时处于 `in_progress`、主任务完成后再发送不同标题的新主任务时旧主任务归档到历史及改名编辑规则、传入空任务表且不传 `mainTask` 清空面板、并附一份完整参数 JSON 样例（`{ title, status }` 的 `mainTask` 与 `tasks` 对象数组，以及 `{"tasks":[]}` 清空写法））并给出可判定的触发条件（3+ 个不同工具动作或预计数分钟）与跳过条件（一问一答、单次小改、纯聊天）；prompt guidelines SHALL 给出行为规则且每条自带工具名（`update_progress` 或 `Agent` 工具）：第一次工具调用前建表并把当前子任务标为 `in_progress`、允许先列已知步骤后再修订、每次发送完整子任务表、完成即标记且禁止批量补标（允许并行标记多个 `in_progress`，偏好一次一个）、新主任务归档规则、主任务与子任务标题保持为适合单行的短标题短语（非句子）；并且 SHALL 在写入会话条目前校验参数（主任务与子任务标题非空且不超过 200 字符、状态为三态之一、子任务最多 40 项、有子任务时必须带主任务、主任务标 `completed` 时所有子任务必须已 `completed`、历史每项计数满足 0 <= completed <= total <= 40 且最多 100 条）。
+pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `update_progress`：description SHALL 说明工具契约（首行是一句用途摘要；每次发送当前主任务标题（字符串）及当前主任务的完整子任务表（按计划顺序）、允许多个子任务同时处于 `in_progress`、主任务是否完成由其子任务推导（全部子任务 `completed` 即主任务完成）、主任务完成后再发送不同标题的新主任务时旧主任务归档到历史及改名编辑规则、传入空任务表且不传 `mainTask` 清空面板、并附一份完整参数 JSON 样例（字符串 `mainTask` 与 `tasks` 对象数组，以及 `{"tasks":[]}` 清空写法））并给出可判定的触发条件（3+ 个不同工具动作或预计数分钟）与跳过条件（一问一答、单次小改、纯聊天）；prompt guidelines SHALL 给出行为规则且每条自带工具名（`update_progress` 或 `Agent` 工具）：第一次工具调用前带上主任务标题建表并把当前子任务标为 `in_progress`、允许先列已知步骤后再修订、每次发送主任务标题与完整子任务表、完成即标记且禁止批量补标（完成全部子任务即完成主任务；允许并行标记多个 `in_progress`，偏好一次一个）、新主任务归档规则、主任务与子任务标题保持为适合单行的短标题短语（非句子）；agent 不得提交主任务状态字段；并且 SHALL 在写入会话条目前校验参数（主任务为字符串标题、主任务与子任务标题非空且不超过 200 字符、子任务状态为三态之一、子任务最多 40 项、有子任务时必须带主任务、历史每项计数满足 0 <= completed <= total <= 40 且最多 100 条）。
 
 #### Scenario: SCN-PROGRESS-001 update_progress registers its model guidance
 - **WHEN** 扩展加载并注册工具
-- **THEN** 注册的是 `update_progress`，description 给出当前主任务与按计划顺序的完整子任务表、允许多个 `in_progress`、归档与清空契约并附一份完整参数 JSON 样例（`mainTask` 与子任务对象数组、空数组清空写法），prompt guidelines 要求每次发送当前主任务与完整子任务表、保留并行规则并要求主任务与子任务标题保持为适合单行的短标题短语（非句子），title 字段描述也说明短单行标题且不写字符数上限
+- **THEN** 注册的是 `update_progress`，description 给出当前主任务标题与按计划顺序的完整子任务表、允许多个 `in_progress`、归档与清空契约并附一份完整参数 JSON 样例（字符串 `mainTask` 与子任务对象数组、空数组清空写法），`mainTask` schema 类型为 string（无 status 字段），prompt guidelines 要求每次发送当前主任务标题与完整子任务表、保留并行规则并要求主任务与子任务标题保持为适合单行的短标题短语（非句子），title 字段描述也说明短单行标题且不写字符数上限
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "registers update_progress with plan guidance for the model" lib/progress-extension.test.mjs`
 
 #### Scenario: SCN-PROGRESS-002 the tool persists the complete plan
-- **WHEN** agent 以 mainTask（标题与状态）与四个子任务（一个已完成、两个并行进行中、一个待办）调用 `update_progress`
-- **THEN** 工具按提交顺序追加一条 `pi-web:progress` 自定义条目（version 2、mainTask、完整子任务表、空 history、updatedAt）并返回主任务状态、完成计数与全部进行中子任务
+- **WHEN** agent 以 mainTask 标题字符串与四个子任务（一个已完成、两个并行进行中、一个待办）调用 `update_progress`
+- **THEN** 工具按提交顺序追加一条 `pi-web:progress` 自定义条目（version 2、mainTask 为标题与由子任务推导的状态、完整子任务表、空 history、updatedAt）并返回推导出的主任务状态、完成计数与全部进行中子任务
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "execute persists the complete plan and returns its summary" lib/progress-extension.test.mjs`
 
 #### Scenario: SCN-PROGRESS-003 invalid progress arguments are rejected before persisting
-- **WHEN** 调用 `update_progress` 时任务标题为空、状态非法、有子任务却缺少 mainTask、mainTask 状态非法，或 mainTask 标 `completed` 但仍有未完成子任务
+- **WHEN** 调用 `update_progress` 时任务标题为空、mainTask 不是字符串（如传入对象）、子任务状态非法、有子任务却缺少 mainTask，或 mainTask 标题超过长度上限
 - **THEN** 工具抛出错误且不追加任何会话条目
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "invalid arguments fail before anything is persisted" lib/progress-extension.test.mjs`
 
 #### Scenario: SCN-PROGRESS-018 guidance states concrete triggers, skip rules and immediate completion
 - **WHEN** 扩展加载并注册工具
-- **THEN** guidelines 要求 3+ 个不同工具动作或预计数分钟的任务在第一次工具调用前带上主任务标题与状态建表并将当前子任务标为 `in_progress`，跳过一问一答/单次小改/纯聊天，允许先列已知步骤再修订，完成即标记并禁止批量补标，说明新主任务在面板历史中归档已完成的主任务，并保留完整子任务列表与并行规则
+- **THEN** guidelines 要求 3+ 个不同工具动作或预计数分钟的任务在第一次工具调用前带上主任务标题建表并将当前子任务标为 `in_progress`，跳过一问一答/单次小改/纯聊天，允许先列已知步骤再修订，完成即标记并禁止批量补标，说明完成全部子任务即完成主任务，新主任务在面板历史中归档已完成的主任务，并保留完整子任务列表与并行规则
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "guidance states concrete triggers, skip rules and immediate completion" lib/progress-extension.test.mjs`
 
 ### Requirement: 进度提醒与压缩恢复
 
-普通会话的进度扩展 SHALL 在工作进行中提醒模型建立或更新进度表：一轮内连续 8 次非 `update_progress` 的顶层工具调用后，SHALL 在下一次工具结果末尾追加一条 `<progress-reminder>`；没有进度表时提示若工作仍需 3+ 动作或数分钟就先建表（带上主任务标题与状态）并标当前子任务 `in_progress`，有未完成进度表时 SHALL 回显当前主任务行与完整子任务表并要求发送当前主任务与完整子任务表；成功的 `update_progress` 调用与新一轮 run 开始 SHALL 重置计数；当前主任务已完成时不提醒；嵌套工具调用不计数；追加提醒 SHALL 保留原工具结果的 `structuredContent`。会话压缩成功后，扩展 SHALL 在压缩后的下一次模型请求里注入一次当前主任务与完整子任务表（用户角色消息，不写入持久 transcript），压缩失败 SHALL 清除该标记；以 `reminders: false` 加载时 SHALL 不追加或注入任何提醒。
+普通会话的进度扩展 SHALL 在工作进行中提醒模型建立或更新进度表：一轮内连续 8 次非 `update_progress` 的顶层工具调用后，SHALL 在下一次工具结果末尾追加一条 `<progress-reminder>`；没有进度表时提示若工作仍需 3+ 动作或数分钟就先建表（带上主任务标题）并标当前子任务 `in_progress`，有未完成进度表时 SHALL 回显当前主任务行与完整子任务表并要求发送当前主任务标题与完整子任务表；成功的 `update_progress` 调用与新一轮 run 开始 SHALL 重置计数；当前主任务已完成时不提醒；嵌套工具调用不计数；追加提醒 SHALL 保留原工具结果的 `structuredContent`。会话压缩成功后，扩展 SHALL 在压缩后的下一次模型请求里注入一次当前主任务与完整子任务表（用户角色消息，不写入持久 transcript），压缩失败 SHALL 清除该标记；以 `reminders: false` 加载时 SHALL 不追加或注入任何提醒。
 
 #### Scenario: SCN-PROGRESS-019 a long run without a plan gets a reminder in the next tool result
 - **WHEN** 普通会话一轮内模型连续执行 7 次 ping 工具调用后再执行第 8 次，且还没有进度表
-- **THEN** 前 7 个工具结果不含提醒，第 8 个结果末尾追加一条提醒，要求若工作仍需 3+ 动作或数分钟就立即调用 `update_progress`、带上主任务标题与状态并标当前子任务 `in_progress`，并说明可忽略琐碎收尾工作；下一次模型请求能看到该提醒
+- **THEN** 前 7 个工具结果不含提醒，第 8 个结果末尾追加一条提醒，要求若工作仍需 3+ 动作或数分钟就立即调用 `update_progress`、带上主任务标题并标当前子任务 `in_progress`，并说明可忽略琐碎收尾工作；下一次模型请求能看到该提醒
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "a long run without a plan gets a reminder in the next tool result" lib/progress-extension.integration.test.mjs`
 
 #### Scenario: SCN-PROGRESS-020 a stale plan reminder echoes the complete list and resets after update_progress
@@ -84,7 +84,7 @@ pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `
 
 ### Requirement: 任务模型
 
-进度数据模型（version 2）SHALL 由当前主任务（标题与 `completed` / `in_progress` / `pending` 状态）、当前主任务的子任务表与历史列表组成；历史每项 SHALL 只保留已完成主任务的标题、完成状态与子任务完成计数（不保留子任务），最多 100 条。进度完成判定 SHALL 以子任务为准：有子任务时仅当全部子任务 `completed` 才算完成，无子任务时仅当主任务标 `completed` 才算完成；主任务标 `completed` 但仍有未完成子任务的状态 SHALL 视为未完成（旧条目仍可解析与显示，新的工具调用被校验拒绝）。完成后再发送不同标题的新主任务 SHALL 把旧主任务归档到历史；上一个主任务未完成时改标题 SHALL 视为编辑当前主任务而不产生历史行；标题相同 SHALL 不归档。子任务校验并归一化为 `completed` / `in_progress` / `pending`，SHALL 支持多个子任务同时处于 `in_progress`，计数 SHALL 只统计当前主任务的子任务并保留提交时的计划顺序，工具卡预览 SHALL 显示当前主任务标题，工具结果文本 SHALL 带上主任务状态并列出全部进行中子任务；分支读取 SHALL 跳过损坏条目并让清空条目遮蔽更早计划；version 1 的扁平任务表（可选 summary）SHALL 迁移为单个当前主任务（标题取 summary，否则进行中或首个子任务标题）。
+进度数据模型（version 2）SHALL 由当前主任务（标题；持久条目里的状态由确定性程序从子任务推导写入，agent 不再提交主任务状态）、当前主任务的子任务表与历史列表组成；历史每项 SHALL 只保留已完成主任务的标题、完成状态与子任务完成计数（不保留子任务），最多 100 条。进度完成判定 SHALL 以子任务为准：有子任务时仅当全部子任务 `completed` 才算完成（全部完成即推导主任务状态为 `completed`，否则保持开放）；无子任务时主任务保持开放直到 settle 收尾写入 `completed`；旧条目里主任务标 `completed` 但仍有未完成子任务时 SHALL 推导并显示为未完成。完成后再发送不同标题的新主任务 SHALL 把旧主任务归档到历史；上一个主任务未完成时改标题 SHALL 视为编辑当前主任务而不产生历史行；标题相同 SHALL 不归档。子任务校验并归一化为 `completed` / `in_progress` / `pending`，SHALL 支持多个子任务同时处于 `in_progress`，计数 SHALL 只统计当前主任务的子任务并保留提交时的计划顺序，工具卡预览 SHALL 显示当前主任务标题，工具结果文本 SHALL 带上主任务状态并列出全部进行中子任务；分支读取 SHALL 跳过损坏条目并让清空条目遮蔽更早计划；version 1 的扁平任务表（可选 summary）SHALL 迁移为单个当前主任务（标题取 summary，否则进行中或首个子任务标题）。
 
 #### Scenario: SCN-PROGRESS-007 counts tasks, keeps plan order and previews parallel in-progress tasks
 - **WHEN** 一份计划包含已完成、两个并行进行中与待办任务
@@ -118,7 +118,7 @@ pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `
 
 ### Requirement: 进度面板显示
 
-`ProgressPanel` SHALL 提供展开完整面板、单行标题栏（收起）、仅显示环形进度的圆球（最小化）三种状态，默认展开。标题栏最右侧 SHALL 是不带展开箭头的 21px 环形进度按钮，其可点击区域 SHALL 扩大为面板右上角 38px×38px 的方形角落区域（与面板上边和右边齐平、圆心距上边和右边各 19px，向左和向下对称覆盖到圆环周围及与面板角落之间的全部空隙；视觉上的 21px 进度环和 26px 悬停/聚焦底座保持原位）；点击该区域任意位置一键进入圆球：圆球外围为 38px 圆形按钮，其外缘与面板上边和右边相切、圆心与标题栏进度环按钮中心重合（距上边和右边 19px），内部 21px 进度环与标题栏进度环尺寸位置完全一致；点击圆球 SHALL 恢复最小化前的可见状态；点击标题栏其它区域 SHALL 在展开与标题栏之间切换；状态与恢复目标 SHALL 记住在浏览器偏好中。桌面端 SHALL 置于转录区滚动消息区右侧同层停靠列顶部（不覆盖消息、不移动滚动条、四周留空、完全不透明，最大 280px，空间不足时先缩小面板宽度并让任务标题换行，最小化时停靠列收成 58px）；移动端 SHALL 保持右上角悬浮且宽度不超过屏幕的 75%（`min(280px, 75vw)`）；展开态与标题栏态 SHALL 完全不透明（不透明底色，悬停/聚焦也不变），仅最小化圆球允许半透明（静止 `opacity: 0.7`，悬停或聚焦时为 1）；桌面端面板在停靠列里始终不透明。展开与收起态的标题栏 SHALL 始终显示当前主任务标题（常规字重 400，不显示粗体），不得改显子任务标题或全部完成文案；计数 SHALL 只统计当前主任务的子任务，全部完成时计数区显示全部完成文案而标题保持主任务标题。展开态显示环形进度、计数、进度条与层次化任务列表：主任务按历史顺序排列，已完成的历史主任务在前（从最早到最新依次排列为单行，左侧显示绿色圆形勾，只有标题，不渲染子任务），当前主任务排在最后并展开（进行中时左侧显示实线空心圆：桌面为 2px 实线 CSS 边框向内加粗，移动端为 12px 1:1 像素实线 SVG 环并保持 r=5、stroke-width=1.5），其子任务按计划顺序缩进展开在其下；当前主任务完成（有子任务时全部子任务 `completed`，无子任务时主任务 `completed`；主任务状态 `completed` 但仍有未完成子任务时不算完成）后，其标题与完成子任务、历史主任务一样变淡为 80% `--text-dim`，左侧实线空心圆改为绿色圆形勾（行带 `data-progress-main-complete="true"`），其子任务仍继续显示在其下；历史主任务与当前主任务之间和其他主任务行使用一致的间距（行内边距 2px 5px、gap 0，不额外加间距或分隔线）；子任务只用缩进体现父子层级（18px 缩进让子任务图标左缘与父任务标题文字左缘对齐），不画竖向引导线；主任务标题（含历史主任务）用常规字重（`font-weight: 400`），子任务字号比主任务小一号（10.5px 对 11px），行高与行间距更紧凑；当前进行的子任务不加粗、不加高亮外框或背景色，仅以蓝色 `--progress-active` 八点旋转环和正文色标识；子任务完成为原来的绿色圆形勾（`--success` 实心圆加细勾）、待办为 1:1 像素网格的 8 点静帧（12px SVG `viewBox="0 0 12 12"`，圆点中心均为整数像素坐标、半径 0.8 更细，各点共享同一栅格相位以保证 DPR 1 下大小一致，可视外径约 10.1px，各点等亮度、无动画且弱化中性色）；进行中旋转环保持原始 12px 尺寸（可视外径约 11.5px，与完成绿勾一致），待办静帧同为 12px 尺寸，占满 12px 图标列并以 `margin-top: 1px` 保持 x=6 与行内 y=7px 中心，转圈旋转施加在包裹 SVG 的外层 span 并以 50% 50% 为原点以保证移动端中心不偏心；面板高度上限 SHALL 不超过会话可滚动区域高度的一半（由 `--chat-scroll-height` 测得的滚动容器高度计算：`min(420px, calc(var(--chat-scroll-height, 100dvh) / 2))`，移动端 `min(340px, calc(var(--chat-scroll-height, 100dvh) / 2))`），列表或历史总高度超过上限时 SHALL 在面板主体内纵向滚动；任务状态变化或切换到展开态时 SHALL 自动将面板主体纵向滚动到最新的任务区域（底部）；环形进度 SHALL 用实心弧显示已完成比例、从实心弧末端用呼吸切片显示全部进行中任务的合计比例：已完成弧与已完成进度条填充 SHALL 使用与绿勾相同的 `--success` 绿色，进行中切片与进行中段 SHALL 使用蓝色 `--progress-active`（浅色主题 `#245bce`、深色主题 `#60a5fa`），已完成或进行中比例为 0 时 SHALL 不绘制对应圆弧；进行中合计比例低于 0.1（`PROGRESS_RING_MIN_ACTIVE_SHARE`）时 SHALL 改为整个进度环呼吸；进度条 SHALL 用绿色实心填充显示已完成比例、用蓝色呼吸段显示进行中比例；标题栏态保留单行标题与计数；圆球态只渲染进度环；全部完成有完成态，空计划不渲染，工具卡复用任务列表，五种语言文案键集合一致；`prefers-reduced-motion` 下 SHALL 关闭两种呼吸动画、进度条进行中段呼吸与旋转，进行中切片与进度条进行中段保持静态 0.55 透明度。
+`ProgressPanel` SHALL 提供展开完整面板、单行标题栏（收起）、仅显示环形进度的圆球（最小化）三种状态，默认展开。标题栏最右侧 SHALL 是不带展开箭头的 21px 环形进度按钮，其可点击区域 SHALL 扩大为面板右上角 38px×38px 的方形角落区域（与面板上边和右边齐平、圆心距上边和右边各 19px，向左和向下对称覆盖到圆环周围及与面板角落之间的全部空隙；视觉上的 21px 进度环和 26px 悬停/聚焦底座保持原位）；点击该区域任意位置一键进入圆球：圆球外围为 38px 圆形按钮，其外缘与面板上边和右边相切、圆心与标题栏进度环按钮中心重合（距上边和右边 19px），内部 21px 进度环与标题栏进度环尺寸位置完全一致；点击圆球 SHALL 恢复最小化前的可见状态；点击标题栏其它区域 SHALL 在展开与标题栏之间切换；状态与恢复目标 SHALL 记住在浏览器偏好中。桌面端 SHALL 置于转录区滚动消息区右侧同层停靠列顶部（不覆盖消息、不移动滚动条、四周留空、完全不透明，最大 280px，空间不足时先缩小面板宽度并让任务标题换行，最小化时停靠列收成 58px）；移动端 SHALL 保持右上角悬浮且宽度不超过屏幕的 75%（`min(280px, 75vw)`）；展开态与标题栏态 SHALL 完全不透明（不透明底色，悬停/聚焦也不变），仅最小化圆球允许半透明（静止 `opacity: 0.7`，悬停或聚焦时为 1）；桌面端面板在停靠列里始终不透明。展开与收起态的标题栏 SHALL 始终显示当前主任务标题（常规字重 400，不显示粗体），不得改显子任务标题或全部完成文案；计数 SHALL 只统计当前主任务的子任务，全部完成时计数区显示全部完成文案而标题保持主任务标题。展开态显示环形进度、计数、进度条与层次化任务列表：主任务按历史顺序排列，已完成的历史主任务在前（从最早到最新依次排列为单行，左侧显示绿色圆形勾，只有标题，不渲染子任务），当前主任务排在最后并展开（进行中时左侧显示实线空心圆：桌面为 2px 实线 CSS 边框向内加粗，移动端为 12px 1:1 像素实线 SVG 环并保持 r=5、stroke-width=1.5），其子任务按计划顺序缩进展开在其下；当前主任务按其子任务推导为完成（有子任务时全部子任务 `completed`，无子任务时 settle 收尾写入 `completed`；旧条目主任务状态 `completed` 但仍有未完成子任务时不算完成）后，其标题与完成子任务、历史主任务一样变淡为 80% `--text-dim`，左侧实线空心圆改为绿色圆形勾（行带 `data-progress-main-complete="true"`），其子任务仍继续显示在其下；历史主任务与当前主任务之间和其他主任务行使用一致的间距（行内边距 2px 5px、gap 0，不额外加间距或分隔线）；子任务只用缩进体现父子层级（18px 缩进让子任务图标左缘与父任务标题文字左缘对齐），不画竖向引导线；主任务标题（含历史主任务）用常规字重（`font-weight: 400`），子任务字号比主任务小一号（10.5px 对 11px），行高与行间距更紧凑；当前进行的子任务不加粗、不加高亮外框或背景色，仅以蓝色 `--progress-active` 八点旋转环和正文色标识；子任务完成为原来的绿色圆形勾（`--success` 实心圆加细勾）、待办为 1:1 像素网格的 8 点静帧（12px SVG `viewBox="0 0 12 12"`，圆点中心均为整数像素坐标、半径 0.8 更细，各点共享同一栅格相位以保证 DPR 1 下大小一致，可视外径约 10.1px，各点等亮度、无动画且弱化中性色）；进行中旋转环保持原始 12px 尺寸（可视外径约 11.5px，与完成绿勾一致），待办静帧同为 12px 尺寸，占满 12px 图标列并以 `margin-top: 1px` 保持 x=6 与行内 y=7px 中心，转圈旋转施加在包裹 SVG 的外层 span 并以 50% 50% 为原点以保证移动端中心不偏心；面板高度上限 SHALL 不超过会话可滚动区域高度的一半（由 `--chat-scroll-height` 测得的滚动容器高度计算：`min(420px, calc(var(--chat-scroll-height, 100dvh) / 2))`，移动端 `min(340px, calc(var(--chat-scroll-height, 100dvh) / 2))`），列表或历史总高度超过上限时 SHALL 在面板主体内纵向滚动；任务状态变化或切换到展开态时 SHALL 自动将面板主体纵向滚动到最新的任务区域（底部）；环形进度 SHALL 用实心弧显示已完成比例、从实心弧末端用呼吸切片显示全部进行中任务的合计比例：已完成弧与已完成进度条填充 SHALL 使用与绿勾相同的 `--success` 绿色，进行中切片与进行中段 SHALL 使用蓝色 `--progress-active`（浅色主题 `#245bce`、深色主题 `#60a5fa`），已完成或进行中比例为 0 时 SHALL 不绘制对应圆弧；进行中合计比例低于 0.1（`PROGRESS_RING_MIN_ACTIVE_SHARE`）时 SHALL 改为整个进度环呼吸；进度条 SHALL 用绿色实心填充显示已完成比例、用蓝色呼吸段显示进行中比例；标题栏态保留单行标题与计数；圆球态只渲染进度环；全部完成有完成态，空计划不渲染，工具卡复用任务列表，五种语言文案键集合一致；`prefers-reduced-motion` 下 SHALL 关闭两种呼吸动画、进度条进行中段呼吸与旋转，进行中切片与进度条进行中段保持静态 0.55 透明度。
 
 #### Scenario: SCN-PROGRESS-009 renders the expanded panel in plan order with every task status
 - **WHEN** 面板以一份包含三种状态且有两个 `in_progress` 的任务表渲染
@@ -136,7 +136,7 @@ pi-web SHALL 在普通会话与 side chat 的扩展列表里注册隐藏工具 `
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "an all-completed plan shows the complete state and all-done label" components/ProgressPanel.test.mjs`
 
 #### Scenario: SCN-PROGRESS-034 a completed main task with unfinished subtasks does not show all done
-- **WHEN** 面板渲染一个主任务状态为 `completed` 但子任务含 `completed`、`in_progress` 与 `pending` 的状态（旧条目），或 `progressIsComplete` 读取该状态
+- **WHEN** 面板渲染一个旧条目里主任务状态为 `completed` 但子任务含 `completed`、`in_progress` 与 `pending` 的状态，或 `progressIsComplete` / `progressMainTaskStatus` 读取该状态
 - **THEN** 计划不算完成：面板不带 `data-progress-complete`，标题栏计数显示已完成/总数而非全部完成，进度环与进度条显示已完成与进行中比例而不是完成勾，当前主任务行保留实线空心圆、无 `data-progress-main-complete`，进行中子任务继续显示旋转环、待办子任务继续显示旋转环的静态帧；`progressIsComplete` 返回 false
 - **VERIFY** `node --experimental-strip-types --test --test-name-pattern "a completed main task with unfinished subtasks keeps the plan incomplete|a completed main task does not mark unfinished subtasks complete" components/ProgressPanel.test.mjs lib/progress.test.mjs`
 

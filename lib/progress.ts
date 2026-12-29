@@ -59,8 +59,8 @@ export interface ProgressState {
 }
 
 export interface ProgressInput {
-  /** Absent only when the call clears the panel with an empty task list. */
-  mainTask?: ProgressMainTask;
+  /** Main task title; absent only when the call clears the panel with an empty task list. */
+  mainTask?: string;
   tasks: ProgressTask[];
 }
 
@@ -191,6 +191,21 @@ function checkLegacySummary(raw: unknown): Checked<string | undefined> {
   return { ok: true, value: summary };
 }
 
+function statusFromSubtasks(tasks: readonly ProgressTask[], whenEmpty: ProgressTaskStatus): ProgressTaskStatus {
+  if (tasks.length === 0) return whenEmpty;
+  return tasks.every((task) => task.status === "completed") ? "completed" : "in_progress";
+}
+
+/**
+ * The main task's effective status, derived from its subtasks: all subtasks
+ * completed completes it, any unfinished subtask keeps it open. A plan without
+ * subtasks keeps the status it was persisted with (open until it settles).
+ */
+export function progressMainTaskStatus(state: Pick<ProgressState, "mainTask" | "tasks">): ProgressTaskStatus {
+  if (state.tasks.length > 0) return statusFromSubtasks(state.tasks, "in_progress");
+  return state.mainTask.status;
+}
+
 /** Validate and normalize the tool's arguments. Throws with a model-readable reason. */
 export function validateProgressInput(input: unknown): ProgressInput {
   if (!isRecord(input)) throw new Error("update_progress requires an object of arguments");
@@ -200,15 +215,8 @@ export function validateProgressInput(input: unknown): ProgressInput {
     if (tasks.value.length > 0) throw new Error("mainTask is required when tasks are present");
     return { tasks: [] };
   }
-  const mainTask = checkMainTask(input.mainTask);
+  const mainTask = checkTitle(input.mainTask, "mainTask");
   if (!mainTask.ok) throw new Error(mainTask.error);
-  if (
-    mainTask.value.status === "completed"
-    && tasks.value.length > 0
-    && !tasks.value.every((task) => task.status === "completed")
-  ) {
-    throw new Error("mainTask.status completed requires all subtasks completed");
-  }
   return { mainTask: mainTask.value, tasks: tasks.value };
 }
 
@@ -234,7 +242,16 @@ export function nextProgressState(
   updatedAt = new Date().toISOString(),
 ): ProgressState | null {
   if (!input.mainTask) return null;
-  const mainTask = input.mainTask;
+  const title = input.mainTask;
+  const previousComplete = previous ? progressIsComplete(previous) : false;
+  const keepCompleted = previous !== null
+    && previousComplete
+    && previous.mainTask.title === title
+    && input.tasks.length === 0;
+  const mainTask: ProgressMainTask = {
+    title,
+    status: statusFromSubtasks(input.tasks, keepCompleted ? "completed" : "in_progress"),
+  };
   const base: ProgressState = {
     version: PROGRESS_DATA_VERSION,
     mainTask,
@@ -242,8 +259,7 @@ export function nextProgressState(
     history: previous?.history ?? [],
     updatedAt,
   };
-  if (!previous || previous.mainTask.title === mainTask.title) return base;
-  const previousComplete = progressIsComplete(previous);
+  if (!previous || previous.mainTask.title === title) return base;
   if (!previousComplete) return base;
   const counts = progressCounts(previous);
   const archived: ProgressHistoryItem = {
@@ -324,7 +340,10 @@ export function progressStateFromInput(input: unknown): ProgressState | undefine
   if (!parsed.mainTask) return undefined;
   return {
     version: PROGRESS_DATA_VERSION,
-    mainTask: parsed.mainTask,
+    mainTask: {
+      title: parsed.mainTask,
+      status: statusFromSubtasks(parsed.tasks, "in_progress"),
+    },
     tasks: parsed.tasks,
     history: [],
   };
@@ -532,8 +551,9 @@ export function readSessionProgressWithAnchors(
   }
 
   if (!finalState) return null;
+  const mainTaskStatus = progressMainTaskStatus(finalState);
   const mainTaskAnchor = (
-    finalState.mainTask.status === "in_progress" || finalState.mainTask.status === "completed"
+    mainTaskStatus === "in_progress" || mainTaskStatus === "completed"
   ) ? currentMainAnchor : undefined;
   const taskKeys = taskAnchorKeys(finalState.tasks);
   const taskAnchors = taskKeys.map((key) => currentTaskAnchors.get(key)?.start ?? null);
@@ -577,10 +597,9 @@ export function progressCounts(state: Pick<ProgressState, "tasks">): ProgressCou
   };
 }
 
-/** A plan with subtasks is complete only when every subtask is completed; without subtasks the main task's status decides. */
+/** A plan with subtasks is complete only when every subtask is completed; without subtasks the derived main task status decides. */
 export function progressIsComplete(state: Pick<ProgressState, "mainTask" | "tasks">): boolean {
-  if (state.tasks.length > 0) return state.tasks.every((task) => task.status === "completed");
-  return state.mainTask.status === "completed";
+  return progressMainTaskStatus(state) === "completed";
 }
 
 /**
@@ -629,17 +648,18 @@ export function progressPreviewText(state: Pick<ProgressState, "mainTask" | "tas
 
 /** The text the tool returns to the model after persisting the state. */
 export function progressResultText(state: ProgressState): string {
+  const status = progressMainTaskStatus(state);
   if (state.tasks.length === 0) {
-    return `Progress updated: main task "${state.mainTask.title}" (${state.mainTask.status}), no subtasks.`;
+    return `Progress updated: main task "${state.mainTask.title}" (${status}), no subtasks.`;
   }
   const counts = progressCounts(state);
   const inProgress = inProgressTitles(state);
-  return `Progress updated for "${state.mainTask.title}" (${state.mainTask.status}): ${counts.completed}/${counts.total} done${inProgress ? `, in progress: ${inProgress}` : ""}.`;
+  return `Progress updated for "${state.mainTask.title}" (${status}): ${counts.completed}/${counts.total} done${inProgress ? `, in progress: ${inProgress}` : ""}.`;
 }
 
 /** Main task line and numbered subtasks in plan order, so reminders echo the complete plan. */
 export function progressTaskListText(state: Pick<ProgressState, "mainTask" | "tasks">): string {
-  const main = `Main task: [${state.mainTask.status}] ${state.mainTask.title}`;
+  const main = `Main task: [${progressMainTaskStatus(state)}] ${state.mainTask.title}`;
   if (state.tasks.length === 0) return main;
   return [
     main,
@@ -654,7 +674,7 @@ function progressReminderBlock(text: string): string {
 /** Appended to a tool result when work has run on for a while without any progress list. */
 export function progressNoPlanReminderText(): string {
   return progressReminderBlock([
-    "No progress list yet. If this work needs 3+ distinct actions or will take more than a few minutes, call update_progress now with the main task (title and status) and the steps you know, marking the current subtask in_progress and sending the complete subtask list in plan order.",
+    "No progress list yet. If this work needs 3+ distinct actions or will take more than a few minutes, call update_progress now with the main task title and the steps you know, marking the current subtask in_progress and sending the complete subtask list in plan order.",
     "Ignore this if the task is trivial or nearly done.",
   ].join(" "));
 }
@@ -662,16 +682,16 @@ export function progressNoPlanReminderText(): string {
 /** Appended to a tool result when a plan exists but has not moved for several tool calls. */
 export function progressStaleReminderText(state: ProgressState, toolCalls: number): string {
   return progressReminderBlock([
-    `update_progress has not been updated for ${toolCalls} tool calls. Current list (send the current main task and the complete subtask list in plan order when you call it):`,
+    `update_progress has not been updated for ${toolCalls} tool calls. Current list (send the current main task title and the complete subtask list in plan order when you call it):`,
     progressTaskListText(state),
-    "Mark finished subtasks completed and the subtask being worked on in_progress; never batch completions. Mark the main task completed once its block of work is done.",
+    "Mark finished subtasks completed and the subtask being worked on in_progress; never batch completions. Completing every subtask completes the main task.",
   ].join("\n"));
 }
 
 /** Appended to a subagent start result when a plan is still open. */
 export function progressSubagentStartedReminderText(state: ProgressState): string {
   return progressReminderBlock([
-    "A subagent is working on delegated work. Mark the delegated subtask(s) in_progress now before continuing, and update_progress as soon as its result arrives. Current list (send the current main task and the complete subtask list in plan order when you call it):",
+    "A subagent is working on delegated work. Mark the delegated subtask(s) in_progress now before continuing, and update_progress as soon as its result arrives. Current list (send the current main task title and the complete subtask list in plan order when you call it):",
     progressTaskListText(state),
   ].join("\n"));
 }
@@ -679,7 +699,7 @@ export function progressSubagentStartedReminderText(state: ProgressState): strin
 /** Appended to a subagent completion result when a plan is still open. */
 export function progressSubagentFinishedReminderText(state: ProgressState): string {
   return progressReminderBlock([
-    "A subagent run just finished. If it completes subtasks, call update_progress now before any other tool call: mark them completed and the next subtask in_progress (send the current main task and the complete list in plan order). Do not leave completed work pending for a later batch. Current list:",
+    "A subagent run just finished. If it completes subtasks, call update_progress now before any other tool call: mark them completed and the next subtask in_progress (send the current main task title and the complete list in plan order). Do not leave completed work pending for a later batch. Current list:",
     progressTaskListText(state),
   ].join("\n"));
 }
@@ -687,7 +707,7 @@ export function progressSubagentFinishedReminderText(state: ProgressState): stri
 /** Injected once into the first model request after a compaction that hid the plan from context. */
 export function progressCompactionResyncText(state: ProgressState): string {
   return progressReminderBlock([
-    "Your progress list survived compaction. Current list (send the current main task and the complete subtask list in plan order when you call it):",
+    "Your progress list survived compaction. Current list (send the current main task title and the complete subtask list in plan order when you call it):",
     progressTaskListText(state),
     "Continue from the current subtask and call update_progress as work advances.",
   ].join("\n"));

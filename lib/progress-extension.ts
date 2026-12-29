@@ -35,17 +35,10 @@ const STATUS_SCHEMA = Type.Union(PROGRESS_TASK_STATUSES.map((status) => Type.Lit
   description: "completed: finished; in_progress: being worked on now (several subtasks may be in_progress at once); pending: still to do.",
 });
 
-const MAIN_TASK_SCHEMA = Type.Object({
-  title: Type.String({
-    description: "Short one-line title for the current block of work in the user's language, not a sentence.",
-  }),
-  status: STATUS_SCHEMA,
-}, {
-  description: "The current main task. Renaming it while open edits it; a different title after the previous task is completed archives the completed one in the panel history.",
-});
-
 const PROGRESS_PARAMETERS = Type.Object({
-  mainTask: Type.Optional(MAIN_TASK_SCHEMA),
+  mainTask: Type.Optional(Type.String({
+    description: "Short one-line title for the current block of work in the user's language, not a sentence. Renaming it while open edits it; a different title after the previous task is completed archives the completed one in the panel history. The main task is completed automatically once every subtask is completed.",
+  })),
   tasks: Type.Array(Type.Object({
     title: Type.String({
       description: "Short, concrete one-line subtask title in the user's language, not a sentence.",
@@ -57,18 +50,18 @@ const PROGRESS_PARAMETERS = Type.Object({
 });
 
 const PROGRESS_DESCRIPTION = [
-  "Track multi-step work in the progress panel beside the conversation: one main task with its in-progress, completed and upcoming subtasks.",
-  "Every call sends the current main task (title and status) and the complete subtask list in plan order; several may be in_progress at once. A different main task title after the previous one is completed archives it to the panel history; renaming an open main task edits it. Pass an empty tasks array without mainTask to clear the panel. Use it when the work needs 3+ distinct actions or will take more than a few minutes; skip one-shot questions, a single trivial edit and purely conversational replies.",
-  'Argument example: {"mainTask":{"title":"Fix the bug","status":"in_progress"},"tasks":[{"title":"Reproduce","status":"completed"},{"title":"Fix it","status":"in_progress"},{"title":"Verify","status":"pending"}]}. Clear the panel with {"tasks":[]}.',
+  "Track multi-step work in the progress panel beside the conversation: one main task title with its in-progress, completed and upcoming subtasks.",
+  "Every call sends the current main task title (a string) and the complete subtask list in plan order; several subtasks may be in_progress at once. The main task is complete when every subtask is completed; a different main task title after the previous one is completed archives it to the panel history; renaming an open main task edits it. Pass an empty tasks array without mainTask to clear the panel. Use it when the work needs 3+ distinct actions or will take more than a few minutes; skip one-shot questions, a single trivial edit and purely conversational replies.",
+  'Argument example: {"mainTask":"Fix the bug","tasks":[{"title":"Reproduce","status":"completed"},{"title":"Fix it","status":"in_progress"},{"title":"Verify","status":"pending"}]}. Clear the panel with {"tasks":[]}.',
 ].join("\n");
 
 const PROGRESS_GUIDELINES = [
   "Use update_progress when the work needs 3+ distinct actions (file reads, edits, commands) or will take more than a few minutes, even when it is one goal or you only know the first steps. Skip it for one-shot questions, a single trivial edit and purely conversational replies.",
-  "Call update_progress before the first tool call with a short main task title and status plus the subtasks you know, marking the one you are about to start in_progress; create the list when the work turns out to be multi-step mid-way.",
+  "Call update_progress before the first tool call with a short main task title and the subtasks you know, marking the one you are about to start in_progress; create the list when the work turns out to be multi-step mid-way.",
   "With update_progress, keep the main task and subtask titles short one-line phrases in the user's language, not sentences.",
   "With update_progress, start with the steps you know and revise the subtask list as you learn; adding, splitting or dropping subtasks is fine.",
-  "Every update_progress call sends the current main task and the complete subtask list in plan order; never send only the changed subtask.",
-  "With update_progress, mark a subtask completed as soon as it is done and the next one in_progress before starting it; never batch completions or leave finished work in_progress. Mark the main task completed once its block of work is done.",
+  "Every update_progress call sends the current main task title and the complete subtask list in plan order; never send only the changed subtask.",
+  "With update_progress, mark a subtask completed as soon as it is done and the next one in_progress before starting it; never batch completions or leave finished work in_progress. Completing every subtask completes the main task.",
   "With update_progress, prefer one subtask in_progress at a time; several subtasks may be in_progress at once only when they genuinely run in parallel.",
   "Keep one main task per block of work in update_progress; a different title while the previous main task is still open edits the current main task, while a different title after it is completed archives the completed one in the panel history.",
   "When delegating a subtask to a subagent with the Agent tool, use update_progress to mark that subtask in_progress before the call and call update_progress immediately when the subagent finishes or reports (a foreground result or a background notification), marking the completed delegated subtasks completed and the next subtask in_progress; never leave delegated subtasks pending through many tool calls and close them together in one final update.",

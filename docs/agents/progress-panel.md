@@ -13,8 +13,9 @@ scope, so it lives on the fork's `main` line like the context and git history pa
 ## Files
 
 - `lib/progress.ts`: shared browser-safe data model (version 2). `PROGRESS_TOOL_NAME` /
-  `PROGRESS_ENTRY_TYPE`, `validateProgressInput` (`mainTask` required whenever subtasks are
-  present, empty `tasks` without `mainTask` clears), `nextProgressState` (folds a completed
+  `PROGRESS_ENTRY_TYPE`, `validateProgressInput` (`mainTask` is the task title string and is required whenever subtasks are
+  present, empty `tasks` without `mainTask` clears), `progressMainTaskStatus` (derives the main task's
+  open/completed status from its subtasks; a plan without subtasks keeps its stored status), `nextProgressState` (derives the stored main task status from the subtasks and folds a completed
   previous main task into `history` when the new title differs, treats a renamed open main task
   as an edit, keeps history to `PROGRESS_MAX_HISTORY = 100` rows of
   `{ title, status: "completed", completed, total }` with no subtasks), `createClearedProgressState`,
@@ -26,9 +27,10 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   start entry id for each task, derived by replaying the branch's progress snapshots and their
   assistant `update_progress` markers; `parseProgressState` preserves valid wire `anchors` and
   ignores malformed ones),
-  `progressCounts` (current subtasks only), `progressIsComplete` (all subtasks completed when
-  there are subtasks, otherwise the main task marked completed; a main task marked completed with
-  unfinished subtasks is not complete), `completeProgressOnSettle` (settle-time completion: closes
+  `progressCounts` (current subtasks only), `progressIsComplete` (the derived main task status is
+  completed: all subtasks completed when there are subtasks, otherwise the persisted status for a
+  subtask-less plan; a stored `completed` main task with unfinished subtasks renders incomplete),
+  `completeProgressOnSettle` (settle-time completion: closes
   `in_progress` subtasks and the main task when no subtask is `pending`, or closes stale subtasks
   under a main task already marked completed), `progressInProgressTasks`, `progressPreviewText`
   (count and the current main task title), `progressResultText`, `progressTaskListText` (main task
@@ -36,29 +38,31 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   `progressSubagentStartedReminderText` and `progressSubagentFinishedReminderText` for targeted
   subagent reminders. Subtasks keep the submitted plan order.
 - `lib/progress-extension.ts`: hidden inline extension `pi-web-progress` registering
-  `update_progress` with TypeBox schema (`mainTask?: { title, status }`, `tasks: [...]`; the title
+  `update_progress` with TypeBox schema (`mainTask?: string`, `tasks: [...]`; the title
   field descriptions carry the short one-line title rule (in the user's language, not a sentence),
   while the 200-character maximum lives only in validation, and the `mainTask` and `tasks`
   descriptions carry the rename/archive, whole-list and clear contract) plus a description
   and prompt guidelines split by pi's channels. The description is the tool contract with a
   one-line summary as its first line, the complete-list/plan-order rule, parallel `in_progress`
-  allowance, archive/rename and clear semantics, a one-shot JSON argument example (a `{ title, status }`
-  mainTask, `{ title, status }` task items, and the `{"tasks":[]}` clear call), and the concrete triggers (3+ distinct tool
+  allowance, archive/rename and clear semantics, a one-shot JSON argument example (a string `mainTask`
+  title, `{ title, status }` task items, and the `{"tasks":[]}` clear call), and the concrete triggers (3+ distinct tool
   actions or more than a few minutes, even for a single goal with only first steps known) and skip
   rules (one-shot questions, a single trivial edit, purely conversational replies). The prompt
   guidelines are behavioral rules that each name `update_progress` (or the `Agent` tool): create
   before the first tool call with the current subtask `in_progress`, revise partial plans, send the
-  complete list every call, keep titles short one-line phrases rather than sentences, complete
-  immediately without batching, prefer one `in_progress` (several only for genuine parallelism),
+  complete list every call (the main task is its title string, never a status object), keep titles
+  short one-line phrases rather than sentences, complete immediately without batching, prefer one
+  `in_progress` (several only for genuine parallelism),
   the new-main-task archive rule, and the Agent-subagent delegation rule (mark the delegated
   subtask `in_progress` before the call, update immediately when the subagent finishes/reports,
   never leave delegated subtasks pending for one final batch).
   `execute` validates, reads the previous active-branch state through
   `ctx.sessionManager.getBranch()`, builds the next state with `nextProgressState`, and appends a
   `pi-web:progress` custom entry (`version: 2`, `mainTask`, `tasks`, `history`, `updatedAt`) or a
-  cleared entry (no `mainTask`, empty `tasks`/`history`). `validateProgressInput` rejects a
-  `completed` mainTask while any subtask is not completed. An empty task array without `mainTask`
-  clears the panel.
+  cleared entry (no `mainTask`, empty `tasks`/`history`). `validateProgressInput` rejects a non-string,
+  empty or too-long `mainTask` title, invalid subtask statuses, and missing `mainTask` with subtasks;
+  the agent never supplies the main task status. An empty task array without `mainTask` clears the
+  panel.
   With `reminders` on (default; off for side chats) the same factory installs runtime hooks:
   `agent_before_settle` with outcome `completed` reads the active branch's progress and, through
   boundary entries, appends a completed progress entry when a plan is open without `pending`
@@ -67,7 +71,7 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   `reminders: false` (side chats) leave the plan untouched. `tool_result` counts top-level
   non-`update_progress` calls and after 8 appends a
   `<progress-reminder>` block to that result's content (preserving `structuredContent`): a nudge to
-  create the list (with a main task title and status) when the branch has none, or the current
+  create the list (with a main task title) when the branch has none, or the current
   main task line plus complete subtask list when a plan has open subtasks. Successful
   `update_progress` and `agent_start` reset the count; completed plans are not nudged; nested calls
   (`parentToolCallId`) are not counted. On a top-level `tool_result` whose `details.kind ===
@@ -144,7 +148,7 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   the arc on its new share at once instead of snapping back to the old completed edge. Completed
   subtask titles fade to 80% with no strike-through and keep the original green circular check
   (success-filled circle with a check); history main task rows are faded rows with the same green circular check above the current main row,
-  spaced exactly like the other main task rows (2px 5px row padding, gap 0, no extra gap or divider line), and the current main row keeps its text color while work is open with a solid hollow circle in the 12px icon column (pending subtasks use the spinner's frozen eight-dot frame with thinner dots, dimmed and motionless); once its subtasks are all completed (or, with no subtasks, its status is completed) it carries `data-progress-main-complete="true"`, swaps the solid hollow circle for the green circular check, and its title fades to 80% like the completed subtasks and history rows. Main task titles (history
+  spaced exactly like the other main task rows (2px 5px row padding, gap 0, no extra gap or divider line), and the current main row keeps its text color while work is open with a solid hollow circle in the 12px icon column (pending subtasks use the spinner's frozen eight-dot frame with thinner dots, dimmed and motionless); once the derived main task status is completed (all subtasks completed, or a subtask-less plan settled completed) it carries `data-progress-main-complete="true"`, swaps the solid hollow circle for the green circular check, and its title fades to 80% like the completed subtasks and history rows. Main task titles (history
   included) use regular weight (`font-weight: 400`), subtask titles are one size smaller (10.5px, line-height
   1.3), and rows sit tight (2px 5px padding, zero list gap). The in-progress subtask is neither
   bold nor boxed: no background tint, no highlighted border, only the blue `--progress-active`
@@ -262,10 +266,11 @@ scope, so it lives on the fork's `main` line like the context and git history pa
 - The state is the current main task plus its subtasks and history. `history` keeps only
   `{ title, status, completed, total }` of completed main tasks (never their subtasks); older
   session entries on the branch still preserve every full snapshot. `progressIsComplete` owns the
-  completion rule: a plan with subtasks is complete only when every subtask is completed; a plan
-  without subtasks is complete when the main task is marked completed. A main task marked
-  `completed` while subtasks are unfinished is therefore not complete (legacy entries still parse
-  and render incomplete; `validateProgressInput` rejects new calls with that combination).
+  completion rule via `progressMainTaskStatus`: a plan with subtasks is complete only when every
+  subtask is completed; a plan without subtasks is complete when its persisted status is
+  completed (a zero-subtask plan stays open until settle completion writes that status). A stored
+  main task marked `completed` while subtasks are unfinished still parses but renders incomplete,
+  and new calls cannot submit a main task status at all because `mainTask` is a title string.
   `nextProgressState` owns the rollover rule: a different title after the previous plan was
   complete archives it; a different title while the previous main task is open (including a
   legacy completed main task with unfinished subtasks) edits the current main task and adds no

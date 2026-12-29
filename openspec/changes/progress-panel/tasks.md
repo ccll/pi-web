@@ -299,3 +299,8 @@
 
 - [x] 51.1 `components/ProgressPanel.tsx`：待办静帧改为独立 `ProgressPendingDots`，12px SVG 使用 `viewBox="0 0 12 12"`（1:1 CSS 像素）与整数圆点坐标 `[6,2],[9,3],[10,6],[9,9],[6,10],[3,9],[2,6],[3,3]`、半径 0.8，所有圆点共享同一栅格相位，DPR 1 下不再因亚像素坐标出现大小不均；进行中旋转环保持原几何
 - [x] 51.2 测试与场景：`components/ProgressPanel.test.mjs` 断言待办静帧为 12px 1:1 viewBox、8 点整数坐标、半径 0.8、外径约 10.1px；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与场景验证后快进合并回 main
+
+## 52. mainTask 改为标题字符串，主任务状态由子任务推导
+
+- [x] 52.1 `lib/progress.ts` / `lib/progress-extension.ts`：工具 schema 的 `mainTask` 改为 string（去掉对象包装与 status 字段），`validateProgressInput` 只接受非空且不超过 200 字符的字符串；新增 `progressMainTaskStatus` 从子任务推导主任务开放/完成，`nextProgressState`、结果与提醒文本、锚点判定和 `ProgressPanel.tsx` 的 `data-progress-main-status`/滚动 key 都改用推导状态；工具描述、guidelines 与提醒文案去掉主任务状态，样例改为字符串 `mainTask`。
+- [x] 52.2 测试与场景：`lib/progress.test.mjs`、`lib/progress-extension.test.mjs`、`lib/progress-extension.integration.test.mjs`、`components/ProgressPanel.test.mjs`、`components/MessageView.test.mjs` 更新断言（schema 为 string、旧对象输入拒绝、子任务推导主任务状态、旧条目 stale 状态仍显示未完成）；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；门禁与场景验证后快进合并回 main

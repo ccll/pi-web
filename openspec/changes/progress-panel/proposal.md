@@ -11,13 +11,13 @@ widget：默认折叠、展开区高度很低、任务显示不全，样式也�
 
 ## What Changes
 
-- 新增隐藏宿主扩展 `pi-web-progress`，注册工具 `update_progress`：agent 每次发送当前主任务
-  `mainTask`（标题与 `completed` / `in_progress` / `pending` 状态）与其按计划顺序排列的完整子任务表
-  （可并行多个 `in_progress`），工具从活跃分支读取上一次状态、由 `nextProgressState` 折叠已完成
-  主任务历史后写一条 `pi-web:progress` 自定义会话条目（version 2，历史只保留标题、完成状态与
-  子任务完成计数，version 1 旧条目解析时迁移）。完成态以子任务为准：有子任务时全部 `completed`
-  才算完成，无子任务时主任务 `completed`；主任务标 `completed` 但仍有未完成子任务的状态不算完成，
-  新工具调用在校验阶段被拒绝。空任务表且不传 `mainTask` 清空面板。指引给出可判定
+- 新增隐藏宿主扩展 `pi-web-progress`，注册工具 `update_progress`：agent 每次发送当前主任务标题
+  `mainTask`（字符串）与其按计划顺序排列的完整子任务表（可并行多个 `in_progress`），工具从活跃
+  分支读取上一次状态、由 `nextProgressState` 折叠已完成主任务历史后写一条 `pi-web:progress` 自定义
+  会话条目（version 2，历史只保留标题、完成状态与子任务完成计数，version 1 旧条目解析时迁移）。
+  主任务状态由确定性程序从子任务推导：有子任务时全部 `completed` 即完成，否则保持开放；无子任务时
+  保持开放直到 settle 收尾写入 `completed`；旧条目里主任务标 `completed` 但仍有未完成子任务时推导为
+  未完成，agent 不能再提交主任务状态字段。空任务表且不传 `mainTask` 清空面板。指引给出可判定
   的触发/跳过规则并要求动手前先建、完成即标；普通会话还在连续 8 次工具调用未更新后往工具结果
   追加提醒（无表催建、有表回显主任务与完整子任务表），并在压缩后的下一次模型请求里注入一次当前
   主任务与完整子任务表（侧聊关闭提醒）。普通会话在 `agent_before_settle` outcome 为 `completed`
