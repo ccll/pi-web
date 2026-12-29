@@ -480,7 +480,7 @@
 }
 
 .bg-tasks-running-dot.is-1 {
-  opacity: 1;
+  animation: bg-tasks-dot-one 1.4s steps(1, end) infinite;
 }
 
 .bg-tasks-running-dot.is-2 {
@@ -495,14 +495,20 @@
   to { transform: rotate(360deg); }
 }
 
+/* Four equal phases: no dot, then one, two and three dots. */
+@keyframes bg-tasks-dot-one {
+  0%, 24.99% { opacity: 0; }
+  25%, 100% { opacity: 1; }
+}
+
 @keyframes bg-tasks-dot-two {
-  0%, 33.32% { opacity: 0; }
-  33.33%, 100% { opacity: 1; }
+  0%, 49.99% { opacity: 0; }
+  50%, 100% { opacity: 1; }
 }
 
 @keyframes bg-tasks-dot-three {
-  0%, 66.65% { opacity: 0; }
-  66.66%, 100% { opacity: 1; }
+  0%, 74.99% { opacity: 0; }
+  75%, 100% { opacity: 1; }
 }
 
 .bg-tasks-output-empty {
@@ -669,11 +675,13 @@
 
 @media (prefers-reduced-motion: reduce) {
   .bg-tasks-spin,
+  .bg-tasks-running-dot.is-1,
   .bg-tasks-running-dot.is-2,
   .bg-tasks-running-dot.is-3 {
     animation: none;
   }
 
+  .bg-tasks-running-dot.is-1,
   .bg-tasks-running-dot.is-2,
   .bg-tasks-running-dot.is-3 {
     opacity: 1;

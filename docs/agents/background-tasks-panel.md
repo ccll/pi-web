@@ -47,7 +47,7 @@ extension API is added.
   facts spanning the row; the detail is a non-scrolling flex column whose output section fills
   the panel and only its `<pre>` scrolls, following the tail at the bottom, pausing when scrolled
   up, and resuming at the bottom or with Follow. While the task runs, the output's last line
-  cycles a 1–3 dot ellipsis; `LOG_UNAVAILABLE` is a calm no-output/not-found message. An
+  cycles a 0–3 dot ellipsis; `LOG_UNAVAILABLE` is a calm no-output/not-found message. An
   unavailable list stops polling and offers Retry. While the panel is open it reports its running
   and total counts through `onCountsChange` so the top-bar badge follows the same list without a
   second poller.

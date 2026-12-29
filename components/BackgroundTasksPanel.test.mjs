@@ -296,6 +296,8 @@ test("running detail shows Stop, calm no-output and Follow when paused", () => {
   assert.doesNotMatch(html, /aria-label="Rerun"/);
   assert.match(html, /data-bgtasks-running-dots/);
   assert.match(html, /<span class="bg-tasks-running-dot is-1">\.<\/span>/);
+  assert.match(html, /<span class="bg-tasks-running-dot is-2">\.<\/span>/);
+  assert.match(html, /<span class="bg-tasks-running-dot is-3">\.<\/span>/);
 });
 
 test("terminal detail without an output file shows the calm not-found message", () => {
@@ -430,8 +432,10 @@ test("the panel stylesheet uses theme tokens and is imported by the layout", () 
   assert.match(css, /\.bg-tasks-facts\s*\{[^}]*display:\s*grid/s);
   assert.match(css, /\.bg-tasks-output\s*\{[^}]*min-height:\s*0/s);
   assert.match(css, /\.bg-tasks-output-pre\s*\{[^}]*flex:\s*1 1 0%/s);
-  assert.match(css, /@keyframes bg-tasks-dot-two/);
-  assert.match(css, /@keyframes bg-tasks-dot-three/);
+  assert.match(css, /@keyframes bg-tasks-dot-one\s*\{\s*0%, 24\.99% \{ opacity: 0; \}\s*25%, 100% \{ opacity: 1; \}\s*\}/s);
+  assert.match(css, /@keyframes bg-tasks-dot-two\s*\{\s*0%, 49\.99% \{ opacity: 0; \}\s*50%, 100% \{ opacity: 1; \}\s*\}/s);
+  assert.match(css, /@keyframes bg-tasks-dot-three\s*\{\s*0%, 74\.99% \{ opacity: 0; \}\s*75%, 100% \{ opacity: 1; \}\s*\}/s);
+  assert.match(css, /\.bg-tasks-running-dot\.is-1\s*\{\s*animation: bg-tasks-dot-one 1\.4s steps\(1, end\) infinite;\s*\}/s);
   assert.match(css, /\.bg-tasks-btn\.is-danger/);
   assert.match(css, /\.bg-tasks-confirm-layer/);
   assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i);
