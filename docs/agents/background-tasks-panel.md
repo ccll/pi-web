@@ -63,8 +63,9 @@ extension API is added.
 - `components/AppShell.tsx` and `lib/top-panel-dismiss.ts`: the top-bar Tasks button
   (`data-top-panel-button="tasks"`, localized `backgroundTasksCopy(locale).title` for its title
   and aria-label, `toolbarLabel` for the desktop label), disabled without a selected session, in
-  the desktop toolbar group directly after Agents (before Branches and System), and in the phone
-  More menu. It toggles the `tasks` top panel. Its badge follows the Agents badge's rule
+  the desktop toolbar group directly after Agents (before Branches and System). On a narrow phone
+  it stays in the bar beside Agents, left of the More button, like Agents; wider phones render it
+  directly in the bar and the More menu excludes both. It toggles the `tasks` top panel. Its badge follows the Agents badge's rule
   (`getBackgroundTasksBadge` in `lib/background-tasks-types.ts`): while any task runs it shows the
   running count with the accent tint and spinner ring; otherwise it shows the session's task total
   on the selected background; when there are no tasks it is absent. `useBackgroundTasksCounts`

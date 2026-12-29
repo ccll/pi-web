@@ -2504,53 +2504,55 @@ export function AppShell() {
     </button>
   );
 
+  // A narrow phone keeps the Tasks button beside Agents, outside the More menu, like the badge.
+  const renderBackgroundTasksButton = (mobileButton: boolean) => {
+    const label = backgroundTasksCopy(locale).toolbarLabel;
+    const title = backgroundTasksCopy(locale).title;
+    return (
+      <button
+        type="button"
+        data-top-panel-button="tasks"
+        onClick={() => toggleTopPanel("tasks", mobileButton && !isNarrowMobile)}
+        disabled={!selectedSession}
+        title={title}
+        aria-label={title}
+        aria-pressed={activeTopPanel === "tasks"}
+        style={{
+          position: "relative",
+          display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+          width: mobileButton ? TOP_BAR_ICON_BUTTON_SIZE : undefined,
+          height: "100%", padding: mobileButton ? 0 : "0 12px",
+          background: activeTopPanel === "tasks" ? "var(--bg-selected)" : "none",
+          border: "none",
+          borderTop: activeTopPanel === "tasks" ? "2px solid var(--accent)" : "2px solid transparent",
+          borderRight: "1px solid var(--border)",
+          color: activeTopPanel === "tasks" ? "var(--text)" : selectedSession ? "var(--text-muted)" : "var(--text-dim)",
+          cursor: selectedSession ? "pointer" : "not-allowed",
+          opacity: selectedSession ? 1 : 0.45,
+          flexShrink: 0, fontSize: 11, whiteSpace: "nowrap",
+        }}
+        onMouseEnter={(event) => {
+          if (!selectedSession) return;
+          event.currentTarget.style.color = "var(--text)";
+        }}
+        onMouseLeave={(event) => {
+          event.currentTarget.style.color = activeTopPanel === "tasks"
+            ? "var(--text)"
+            : selectedSession ? "var(--text-muted)" : "var(--text-dim)";
+        }}
+        data-mobile-toolbar-action={mobileButton ? "tasks" : undefined}
+      >
+        <svg width={mobileButton ? 16 : 12} height={mobileButton ? 16 : 12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: activeTopPanel === "tasks" ? "var(--accent)" : "var(--text-dim)", flexShrink: 0 }} aria-hidden="true">
+          <path d="M4 6h16M4 12h16M4 18h10" /><circle cx="19" cy="18" r="2" />
+        </svg>
+        {!mobileButton && <span className="top-bar-label">{label}</span>}
+        {backgroundTasksBadge && renderToolbarBadge(backgroundTasksBadge, mobileButton)}
+      </button>
+    );
+  };
+
   const renderChatToolbarActions = (mobile: boolean) => {
     if (!mobile && !showChat) return null;
-    const renderBackgroundTasksButton = (mobileButton: boolean) => {
-      const label = backgroundTasksCopy(locale).toolbarLabel;
-      const title = backgroundTasksCopy(locale).title;
-      return (
-        <button
-          type="button"
-          data-top-panel-button="tasks"
-          onClick={() => toggleTopPanel("tasks", mobileButton)}
-          disabled={!selectedSession}
-          title={title}
-          aria-label={title}
-          aria-pressed={activeTopPanel === "tasks"}
-          style={{
-            position: "relative",
-            display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
-            width: mobileButton ? TOP_BAR_ICON_BUTTON_SIZE : undefined,
-            height: "100%", padding: mobileButton ? 0 : "0 12px",
-            background: activeTopPanel === "tasks" ? "var(--bg-selected)" : "none",
-            border: "none",
-            borderTop: activeTopPanel === "tasks" ? "2px solid var(--accent)" : "2px solid transparent",
-            borderRight: "1px solid var(--border)",
-            color: activeTopPanel === "tasks" ? "var(--text)" : selectedSession ? "var(--text-muted)" : "var(--text-dim)",
-            cursor: selectedSession ? "pointer" : "not-allowed",
-            opacity: selectedSession ? 1 : 0.45,
-            flexShrink: 0, fontSize: 11, whiteSpace: "nowrap",
-          }}
-          onMouseEnter={(event) => {
-            if (!selectedSession) return;
-            event.currentTarget.style.color = "var(--text)";
-          }}
-          onMouseLeave={(event) => {
-            event.currentTarget.style.color = activeTopPanel === "tasks"
-              ? "var(--text)"
-              : selectedSession ? "var(--text-muted)" : "var(--text-dim)";
-          }}
-          data-mobile-toolbar-action={mobileButton ? "tasks" : undefined}
-        >
-          <svg width={mobileButton ? 16 : 12} height={mobileButton ? 16 : 12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: activeTopPanel === "tasks" ? "var(--accent)" : "var(--text-dim)", flexShrink: 0 }} aria-hidden="true">
-            <path d="M4 6h16M4 12h16M4 18h10" /><circle cx="19" cy="18" r="2" />
-          </svg>
-          {!mobileButton && <span className="top-bar-label">{label}</span>}
-          {backgroundTasksBadge && renderToolbarBadge(backgroundTasksBadge, mobileButton)}
-        </button>
-      );
-    };
     return (
       <div style={{ display: "flex", alignItems: "stretch", height: "100%" }}>
         <button
@@ -2691,7 +2693,7 @@ export function AppShell() {
           );
         })()}
         {!(mobile && isNarrowMobile) && renderAgentsButton(mobile)}
-        {renderBackgroundTasksButton(mobile)}
+        {!(mobile && isNarrowMobile) && renderBackgroundTasksButton(mobile)}
         {sessionHasBranches && (
           // Its panel is the BranchNavigator after the bar's buttons: inside the desktop
           // group it would sit in a size container, which holds `position: fixed`.
@@ -3249,6 +3251,7 @@ export function AppShell() {
               }}
             >
               {isNarrowMobile && renderAgentsButton(true)}
+              {isNarrowMobile && renderBackgroundTasksButton(true)}
               {isNarrowMobile && (
                 <button
                   type="button"
@@ -3296,8 +3299,8 @@ export function AppShell() {
                     top: 0,
                     right: 0,
                     bottom: 0,
-                    // Right of the Agents and More buttons, which stay in place.
-                    left: `calc(2 * ${TOP_BAR_ICON_BUTTON_SIZE})`,
+                    // Right of the Agents, Tasks and More buttons, which stay in place.
+                    left: `calc(3 * ${TOP_BAR_ICON_BUTTON_SIZE})`,
                     zIndex: 20,
                     display: "flex",
                     alignItems: "stretch",

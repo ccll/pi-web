@@ -449,7 +449,7 @@ test("the tasks panel lives in the top-bar dropdown, not a right-panel tab", () 
   const shell = readFileSync(new URL("./AppShell.tsx", import.meta.url), "utf8");
   // The bar's Tasks button toggles the top panel with its localized toolbar label.
   assert.match(shell, /data-top-panel-button="tasks"/);
-  assert.match(shell, /onClick=\{\(\) => toggleTopPanel\("tasks", mobileButton\)\}/);
+  assert.match(shell, /onClick=\{\(\) => toggleTopPanel\("tasks", mobileButton && !isNarrowMobile\)\}/);
   assert.match(shell, /aria-pressed=\{activeTopPanel === "tasks"\}/);
   assert.match(shell, /backgroundTasksCopy\(locale\)\.toolbarLabel/);
   assert.match(shell, /<span className="top-bar-label">\{label\}<\/span>/);
@@ -460,7 +460,7 @@ test("the tasks panel lives in the top-bar dropdown, not a right-panel tab", () 
   assert.ok(actionsStart !== -1 && actionsEnd > actionsStart);
   const actions = shell.slice(actionsStart, actionsEnd);
   const agentsAt = actions.indexOf("{!(mobile && isNarrowMobile) && renderAgentsButton(mobile)}");
-  const tasksAt = actions.indexOf("{renderBackgroundTasksButton(mobile)}");
+  const tasksAt = actions.indexOf("{!(mobile && isNarrowMobile) && renderBackgroundTasksButton(mobile)}");
   const systemAt = actions.indexOf('data-top-panel-button="system"');
   assert.ok(agentsAt !== -1 && tasksAt > agentsAt && systemAt > tasksAt, "tasks button fits between Agents and System");
 
@@ -491,6 +491,19 @@ test("the tasks panel lives in the top-bar dropdown, not a right-panel tab", () 
   assert.match(open, /if \(!selectedSessionRef\.current\) return;/);
   assert.match(open, /setActiveTopPanel\("tasks"\)/);
   assert.doesNotMatch(open, /setRightPanelOpen|setBackgroundTasksOpen|setActiveFileTabId|activeFileTabIdRef|rightPanelOpenRef/);
+});
+
+test("a narrow phone keeps the Tasks button in the top bar beside Agents, not in the More menu", () => {
+  const shell = readFileSync(new URL("./AppShell.tsx", import.meta.url), "utf8");
+  const mobileStart = shell.indexOf('data-mobile-toolbar="true"');
+  const moreStart = shell.indexOf('data-mobile-toolbar-more="true"', mobileStart);
+  assert.ok(mobileStart !== -1 && moreStart > mobileStart);
+  const mobileBar = shell.slice(mobileStart, moreStart);
+  assert.match(
+    mobileBar,
+    /\{isNarrowMobile && renderAgentsButton\(true\)\}\s*\{isNarrowMobile && renderBackgroundTasksButton\(true\)\}\s*\{isNarrowMobile && \(/,
+  );
+  assert.match(shell, /left: `calc\(3 \* \$\{TOP_BAR_ICON_BUTTON_SIZE\}\)`/);
 });
 
 test("the top-bar Tasks button shows running while any run, else total, with the Agents badge shape and accent", () => {
