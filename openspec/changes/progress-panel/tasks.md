@@ -334,3 +334,9 @@
 
 - [x] 58.1 `app/progress-panel.css`：桌面 `.progress-task-dot` 边框由 2px 改为 1.5px（12px 整数框不变，外径 12px、内径 9px），与移动端 SVG 圆环 1.5px 线宽一致
 - [x] 58.2 测试与场景：`components/ProgressPanel.test.mjs` 断言桌面边框 1.5px、外径 12px/内径 9px 且与移动端描边同为 1.5px；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁验证后快进合并回 main
+
+## 59. 统一桌面与移动端的主任务空心圆为单个 SVG 环
+
+- [x] 59.1 `components/ProgressPanel.tsx`：未完成主任务只渲染一个 `svg.progress-task-dot`（`width="12" height="12" viewBox="0 0 12 12"`）内包 `circle.progress-task-dot-ring`（`cx=6`、`cy=6`、`r=5`），移除桌面 `span.progress-task-dot` 与移动端 `svg.progress-task-dot-mobile` 双元素
+- [x] 59.2 `app/progress-panel.css`：移除桌面 1.5px 实线 CSS 边框圆与 `.progress-task-dot-mobile`，`.progress-task-dot` 为 12px SVG 包裹（`display: block`、`margin-top: 1px`、65% 弱化色），保留 `.progress-task-dot-ring` 的 `stroke-width: 1.5`；移除 640px 媒体查询里的双圆切换
+- [x] 59.3 测试与场景：`components/ProgressPanel.test.mjs` 断言单一 SVG 环标记、无 `progress-task-dot-mobile` 与媒体切换、外径 11.5px/内径 8.5px、中心 x=6/y=7px；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁验证后快进合并回 main

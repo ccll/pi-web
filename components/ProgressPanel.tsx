@@ -163,12 +163,9 @@ function ProgressStatusIcon({
     );
   }
   return (
-    <>
-      <span className="progress-task-dot" aria-hidden="true" />
-      <svg className="progress-task-dot-mobile" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-        <circle className="progress-task-dot-ring" cx="6" cy="6" r="5" />
-      </svg>
-    </>
+    <svg className="progress-task-dot" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+      <circle className="progress-task-dot-ring" cx="6" cy="6" r="5" />
+    </svg>
   );
 }
 

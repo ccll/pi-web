@@ -543,27 +543,12 @@
   }
 }
 
-/* Desktop main-task hollow circle: a 12px integer box so its edges land on
-   integer device pixels at common fractional DPRs; an 11.5px fractional box
-   rasterizes asymmetrically and reads as a lopsided circle. Its 1.5px
-   border keeps the thin line weight (12px outer diameter, 9px inner hole) and
-   fills the same 12px icon column as the other status icons, keeping the
-   x=6, y=7 centres aligned. Mobile hides it in favor of the 12px SVG ring
-   below. */
+/* Main-task hollow circle: one 12px 1:1 CSS-pixel SVG ring on every
+   platform. r=5 with a 1.5px stroke gives an 11.5px outer diameter and 8.5px
+   inner hole, filling the 12px icon column with margin-top 1px so the x=6,
+   y=7 centre matches the other status icons without CSS border box snapping. */
 .progress-task-dot {
-  flex: 0 0 auto;
-  width: 12px;
-  height: 12px;
-  margin-top: 1px;
-  border: 1.5px solid color-mix(in srgb, var(--text-dim) 65%, transparent);
-  border-radius: 50%;
-}
-
-/* Mobile-only solid SVG ring for the main row: 12px at 1:1 CSS pixel
-   coordinates; it keeps the original 1.5px stroke with r=5 (11.5px outer
-   diameter, 8.5px inner hole, y=7px centre), matching the desktop line weight. */
-.progress-task-dot-mobile {
-  display: none;
+  display: block;
   flex: 0 0 auto;
   width: 12px;
   height: 12px;
@@ -628,14 +613,6 @@
   .progress-panel {
     width: min(280px, 75vw);
     max-height: min(340px, calc(var(--chat-scroll-height, 100dvh) / 2));
-  }
-
-  .progress-task-dot {
-    display: none;
-  }
-
-  .progress-task-dot-mobile {
-    display: block;
   }
 }
 

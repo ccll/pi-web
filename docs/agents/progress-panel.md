@@ -120,12 +120,10 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   column with `margin-top: 1px` so the x=6 and y=7 centres stay aligned with the other icons. Rotation runs on the outer HTML span with `transform-origin: 50% 50%`
   rather than on the SVG root, whose CSS transform-origin can drift off-centre on mobile WebKit
   and zoomed pages.
-  The main task's open hollow circle keeps the desktop CSS 1.5px solid border
-  on a 12px integer box (`margin-top: 1px`, 12px outer diameter, 9px inner hole, centre x=6/y=7)
-  so device-pixel snapping stays symmetric at fractional DPRs instead of rasterizing an 11.5px
-  fractional box lopsidedly, and swaps to the mobile-only 12px solid SVG ring at
-  `max-width: 640px` (`r=5`, `stroke-width: 1.5`; 11.5px outer diameter, 8.5px inner hole,
-  centre y=7px; same 1.5px line weight). The header always shows the current main task title
+  The main task's open hollow circle is one `svg.progress-task-dot` ring on every platform:
+  a 12px 1:1 CSS-pixel viewBox (`viewBox="0 0 12 12"`, `cx=6`, `cy=6`, `r=5`, CSS
+  `stroke-width: 1.5`), giving an 11.5px outer diameter and an 8.5px inner hole with the centre
+  at x=6/y=7; there is no CSS border dot and no mobile-only ring swap. The header always shows the current main task title
   (never the active subtask title, never `allDone`); the count is the current main task's subtask
   count. `ProgressTaskList` and the panel accept an optional `onOpenAnchor`: when an anchor exists
   and the callback is provided, history rows, completed/in-progress subtasks and the current main
@@ -168,16 +166,12 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   (`progress-spinner-static` span wrapping the SVG), dimmed with `--text-dim` 40% mix, equal dot
   opacity and no animation. Subtasks are indented under the current main task (18px) with no vertical guide line;
   the indent lines each subtask icon's left edge up with the parent main task title's left edge.
-  Desktop main-task hollow circles are `span.progress-task-dot` (12px integer border-box, 1.5px solid
-  CSS border giving a 9px inner hole, `margin-top: 1px`, no side margins, filling
-  the 12px icon column so the x=6/y=7 centre matches the other icons and the edges snap to
-  integer device pixels at fractional DPRs instead of making an 11.5px fractional box look
-  lopsided). Mobile-only
-  `svg.progress-task-dot-mobile` stays `display: none` until `@media (max-width: 640px)`, where the
-  CSS dot hides and the solid SVG ring shows; it is a 12px ring in a 1:1 CSS pixel viewBox
-  (`viewBox="0 0 12 12"`, `cx=6`, `cy=6`, `r=5`, CSS `stroke-width: 1.5`), giving an
-  11.5px outer diameter (8.5px inner hole) and y=7px centre with the same original 1.5px line
-  weight as desktop. Pending
+  Main-task hollow circles are one `svg.progress-task-dot` on every platform: a 12px 1:1 CSS
+  pixel ring (`viewBox="0 0 12 12"`, `cx=6`, `cy=6`, `r=5`, CSS `stroke-width: 1.5`), giving an
+  11.5px outer diameter and an 8.5px inner hole, filling the 12px icon column with
+  `margin-top: 1px` so the x=6/y=7 centre matches the other icons without CSS border box
+  snapping; `.progress-task-dot` is the SVG wrapper (`display: block`, 12px, `margin-top: 1px`,
+  `--text-dim` 65% color) and `.progress-task-dot-ring` owns the stroke. Pending
   subtasks render `span.progress-spinner-static` around a 12px SVG in a 1:1 CSS-pixel viewBox
   (`viewBox="0 0 12 12"`) with eight integer-positioned dots of radius 1.25, so every dot shares one
   raster footprint at DPR 1 and the pending ring's outer diameter is about 11.0px, with uniform
