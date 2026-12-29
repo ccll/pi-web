@@ -101,6 +101,14 @@ export interface BackgroundTaskCounts {
   total: number;
 }
 
+/** The top bar's background-tasks badge: running while any run, else the total, like Agents. */
+export function getBackgroundTasksBadge(
+  counts: Pick<BackgroundTaskCounts, "running" | "total">,
+): { count: number; running: boolean } | null {
+  if (counts.running > 0) return { count: counts.running, running: true };
+  return counts.total > 0 ? { count: counts.total, running: false } : null;
+}
+
 export interface BackgroundTaskView {
   task: BackgroundTaskSnapshot;
   kind: BackgroundTaskKind;

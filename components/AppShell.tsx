@@ -6,7 +6,7 @@ import { flushSync } from "react-dom";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useGlobalKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
-import { useBackgroundTasksRunningCount } from "@/hooks/useBackgroundTasksRunningCount";
+import { useBackgroundTasksCounts } from "@/hooks/useBackgroundTasksCounts";
 import { OpenSessionContext } from "./open-session-context";
 import { OpenExternalLinkContext } from "./OpenExternalLinkContext";
 import { SessionSidebar, type SelectSessionOptions, type SessionSidebarControl } from "./SessionSidebar";
@@ -112,6 +112,7 @@ import { claimDoneChime } from "@/lib/done-chime";
 import { loadPagePart } from "@/lib/page-part";
 import { readJsonOrThrow } from "@/lib/fetch-json";
 import { backgroundTasksCopy } from "@/lib/background-tasks-copy";
+import { getBackgroundTasksBadge } from "@/lib/background-tasks-types";
 import { errorMessage } from "@/lib/errors";
 import { missingCwdFromBody } from "@/lib/missing-cwd";
 
@@ -517,8 +518,12 @@ export function AppShell() {
   // Single active panel — only one dropdown open at a time
   const [activeTopPanel, setActiveTopPanel] = useState<TopPanel | null>(null);
   const tasksPanelActive = activeTopPanel === "tasks" && selectedSession !== null;
-  const { running: backgroundTasksRunning, reportRunning: reportBackgroundTasksRunning } =
-    useBackgroundTasksRunningCount(selectedSession?.id ?? null, !tasksPanelActive);
+  const {
+    running: backgroundTasksRunning,
+    total: backgroundTasksTotal,
+    reportCounts: reportBackgroundTasksCounts,
+  } = useBackgroundTasksCounts(selectedSession?.id ?? null, !tasksPanelActive);
+  const backgroundTasksBadge = getBackgroundTasksBadge({ running: backgroundTasksRunning, total: backgroundTasksTotal });
   const [topPanelPos, setTopPanelPos] = useState<{ top: number; left: number; width: number } | null>(null);
 
   useEffect(() => {
@@ -2542,7 +2547,7 @@ export function AppShell() {
             <path d="M4 6h16M4 12h16M4 18h10" /><circle cx="19" cy="18" r="2" />
           </svg>
           {!mobileButton && <span className="top-bar-label">{label}</span>}
-          {backgroundTasksRunning > 0 && renderToolbarBadge({ count: backgroundTasksRunning, running: true }, mobileButton)}
+          {backgroundTasksBadge && renderToolbarBadge(backgroundTasksBadge, mobileButton)}
         </button>
       );
     };
@@ -3598,7 +3603,7 @@ export function AppShell() {
                   <BackgroundTasksPanel
                     sessionId={selectedSession.id}
                     active={activeTopPanel === "tasks"}
-                    onRunningCountChange={reportBackgroundTasksRunning}
+                    onCountsChange={reportBackgroundTasksCounts}
                   />
                 </div>
               )}

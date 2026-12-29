@@ -772,22 +772,22 @@ export interface BackgroundTasksPanelProps {
   sessionId: string;
   active: boolean;
   /** The top-bar badge follows the panel's counts while it is open. */
-  onRunningCountChange?: (count: number) => void;
+  onCountsChange?: (counts: Pick<BackgroundTaskCounts, "running" | "total"> | null) => void;
 }
 
 /** Effectful panel: remounts per session so a session change clears every bit of state. */
-export function BackgroundTasksPanel({ sessionId, active, onRunningCountChange }: BackgroundTasksPanelProps) {
+export function BackgroundTasksPanel({ sessionId, active, onCountsChange }: BackgroundTasksPanelProps) {
   return (
     <BackgroundTasksPanelSession
       key={sessionId}
       sessionId={sessionId}
       active={active}
-      onRunningCountChange={onRunningCountChange}
+      onCountsChange={onCountsChange}
     />
   );
 }
 
-function BackgroundTasksPanelSession({ sessionId, active, onRunningCountChange }: BackgroundTasksPanelProps) {
+function BackgroundTasksPanelSession({ sessionId, active, onCountsChange }: BackgroundTasksPanelProps) {
   const { text } = useBackgroundTasksCopy();
   const pageHidden = usePageHidden();
   const [availability, setAvailability] = useState<Availability>("loading");
@@ -836,11 +836,14 @@ function BackgroundTasksPanelSession({ sessionId, active, onRunningCountChange }
   }, []);
 
   const runningCount = counts?.running ?? 0;
+  const totalCount = counts?.total ?? 0;
   const hasCounts = counts !== null;
   useEffect(() => {
-    if (availability === "unavailable") onRunningCountChange?.(0);
-    else if (availability === "available" && hasCounts) onRunningCountChange?.(runningCount);
-  }, [availability, hasCounts, onRunningCountChange, runningCount]);
+    if (availability === "unavailable") onCountsChange?.(null);
+    else if (availability === "available" && hasCounts) {
+      onCountsChange?.({ running: runningCount, total: totalCount });
+    }
+  }, [availability, hasCounts, onCountsChange, runningCount, totalCount]);
 
   useEffect(() => {
     if (!follow) return;

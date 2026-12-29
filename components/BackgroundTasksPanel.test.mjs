@@ -469,7 +469,7 @@ test("the tasks panel lives in the top-bar dropdown, not a right-panel tab", () 
   assert.match(topPanel, /<div className="bg-tasks-popover"/);
   assert.match(
     topPanel,
-    /<BackgroundTasksPanel\s+sessionId=\{selectedSession\.id\}\s+active=\{activeTopPanel === "tasks"\}\s+onRunningCountChange=\{reportBackgroundTasksRunning\}\s+\/>/s,
+    /<BackgroundTasksPanel\s+sessionId=\{selectedSession\.id\}\s+active=\{activeTopPanel === "tasks"\}\s+onCountsChange=\{reportBackgroundTasksCounts\}\s+\/>/s,
   );
   assert.match(topPanel, /height: `min\(620px, calc\(100dvh - \$\{topPanelPos\.top\}px\)\)`/);
   assert.match(topPanel, /overflowY: "hidden"/);
@@ -489,9 +489,10 @@ test("the tasks panel lives in the top-bar dropdown, not a right-panel tab", () 
   assert.doesNotMatch(open, /setRightPanelOpen|setBackgroundTasksOpen|setActiveFileTabId|activeFileTabIdRef|rightPanelOpenRef/);
 });
 
-test("the top-bar Tasks button shows the running count with the Agents badge shape and accent", () => {
+test("the top-bar Tasks button shows running while any run, else total, with the Agents badge shape and accent", () => {
   const shell = readFileSync(new URL("./AppShell.tsx", import.meta.url), "utf8");
-  assert.match(shell, /useBackgroundTasksRunningCount\(selectedSession\?\.id \?\? null, !tasksPanelActive\)/);
+  assert.match(shell, /useBackgroundTasksCounts\(selectedSession\?\.id \?\? null, !tasksPanelActive\)/);
+  assert.match(shell, /getBackgroundTasksBadge\(\{ running: backgroundTasksRunning, total: backgroundTasksTotal \}\)/);
 
   const badgeStart = shell.indexOf("const renderToolbarBadge =");
   const badgeEnd = shell.indexOf("// The Agents switcher's button", badgeStart);
@@ -512,6 +513,6 @@ test("the top-bar Tasks button shows the running count with the Agents badge sha
   assert.match(button, /position: "relative"/);
   assert.match(
     button,
-    /\{backgroundTasksRunning > 0 && renderToolbarBadge\(\{ count: backgroundTasksRunning, running: true \}, mobileButton\)\}/,
+    /\{backgroundTasksBadge && renderToolbarBadge\(backgroundTasksBadge, mobileButton\)\}/,
   );
 });
