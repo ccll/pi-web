@@ -76,7 +76,7 @@ function fixture(overrides = {}) {
     actionMessage: null,
     actionError: null,
     actionBusy: false,
-    stopAllArmed: false,
+    confirm: null,
     onRefresh() {},
     onRetry() {},
     onLoadOlder() {},
@@ -87,6 +87,8 @@ function fixture(overrides = {}) {
     onRerun() {},
     onCopyOutputPath() {},
     onLoadResult() {},
+    onConfirm() {},
+    onCancelConfirm() {},
     onResumeFollow() {},
     now: NOW,
     ...overrides,
@@ -111,9 +113,12 @@ test("lists tasks sorted running, failed, killed, completed, with counts, unread
   assert.match(html, /><b>1<\/b> failed/);
   assert.match(html, /><b>1<\/b> stopped/);
   assert.match(html, /><b>1<\/b> unread/);
-  assert.match(html, />Refresh</);
-  assert.match(html, />Stop all</);
-  assert.match(html, />Load older</);
+  assert.match(html, /class="bg-tasks-btn is-danger"[^>]*aria-label="Stop all"/);
+  assert.match(html, /data-bgtasks-action="refresh"/);
+  assert.match(html, /aria-label="Refresh"/);
+  assert.match(html, /aria-label="Stop all"/);
+  assert.match(html, /aria-label="Load older"/);
+  assert.match(html, /<svg[^>]*>/);
 
   const order = [...html.matchAll(/data-task-id="([^"]+)"/g)].map(([, id]) => id);
   assert.deepEqual(order, ["task-run", "task-fail", "task-kill", "task-done"]);
@@ -138,9 +143,36 @@ test("lists tasks sorted running, failed, killed, completed, with counts, unread
   assert.match(failedRow, />exit 2</);
   assert.match(html, /bg-tasks-kind">delegate</);
 
-  assert.match(render(fixture({ nextCursor: null })), /^(?!.*Load older).*$/s);
-  assert.match(render(fixture({ loadingOlder: true })), /Loading older…/);
-  assert.match(render(fixture({ stopAllArmed: true })), /aria-pressed="true"[^>]*>Confirm stop all</);
+  assert.match(render(fixture({ nextCursor: null })), /^(?!.*aria-label="Load older").*$/s);
+  assert.match(render(fixture({ loadingOlder: true })), /aria-label="Loading older…"/);
+  const stopAllConfirm = render(fixture({ confirm: { kind: "stopAll", count: 3 } }));
+  assert.match(stopAllConfirm, /role="alertdialog"/);
+  assert.match(stopAllConfirm, /aria-modal="true"/);
+  assert.match(stopAllConfirm, /Stop all 3 running background tasks\?/);
+  assert.match(stopAllConfirm, />Cancel</);
+  assert.match(stopAllConfirm, /class="bg-tasks-confirm-btn is-danger"[^>]*>Stop all</);
+});
+
+test("destructive actions use danger styling and require confirmation", () => {
+  const list = render(fixture());
+  assert.match(list, /class="bg-tasks-btn is-danger"[^>]*aria-label="Stop all"/);
+
+  const stopConfirm = render(fixture({
+    selectedTaskId: "task-running",
+    selected: view({}, { id: "task-running", status: "running", name: "Build" }),
+    confirm: { kind: "stop", taskId: "task-running", name: "Build" },
+  }));
+  assert.match(stopConfirm, /role="alertdialog"/);
+  assert.match(stopConfirm, /data-bgtasks-confirm="stop"/);
+  assert.match(stopConfirm, /Stop Build\?/);
+  assert.match(stopConfirm, /class="bg-tasks-btn is-danger"[^>]*aria-label="Stop"/);
+  assert.match(stopConfirm, /class="bg-tasks-confirm-btn is-danger"[^>]*>Stop</);
+
+  const running = render(fixture({
+    selectedTaskId: "task-running",
+    selected: view({}, { id: "task-running", status: "running", name: "Build" }),
+  }));
+  assert.doesNotMatch(running, /stopAllArmed|Confirm stop all/);
 });
 
 test("shows the empty state and retryable error banners", () => {
@@ -151,16 +183,17 @@ test("shows the empty state and retryable error banners", () => {
   const withError = render(fixture({ listError: "offline" }));
   assert.match(withError, /Could not load background tasks: offline/);
   assert.match(withError, /role="alert"/);
-  assert.match(withError, />Retry</);
+  assert.match(withError, /aria-label="Retry"/);
 });
 
 test("the unavailable state is calm and offers Retry without normal controls", () => {
   const html = render(fixture({ availability: "unavailable" }));
   assert.match(html, /Background tasks are not available in this session\./);
   assert.match(html, /role="status"/);
-  assert.match(html, />Retry</);
-  assert.doesNotMatch(html, />Refresh</);
-  assert.doesNotMatch(html, />Stop all</);
+  assert.match(html, /aria-label="Retry"/);
+  assert.match(html, /data-bgtasks-action="retry"/);
+  assert.doesNotMatch(html, /aria-label="Refresh"/);
+  assert.doesNotMatch(html, /aria-label="Stop all"/);
 });
 
 test("renders the detail identity, actions, facts and output tail", () => {
@@ -206,15 +239,17 @@ test("renders the detail identity, actions, facts and output tail", () => {
     actionMessage: "Stopped Long task.",
   }));
 
-  assert.match(html, />Back</);
+  assert.match(html, /aria-label="Back"/);
+  assert.match(html, /data-bgtasks-action="back"/);
   assert.match(html, />Long task</);
   assert.match(html, />task-detail</);
   assert.match(html, /bg-tasks-kind">shell</);
   assert.match(html, />done</);
-  assert.match(html, />Copy output path</);
-  assert.match(html, />Rerun</);
-  assert.doesNotMatch(html, />Stop</, "completed tasks do not show Stop");
-  assert.doesNotMatch(html, />Load result</);
+  assert.match(html, /aria-label="Copy output path"/);
+  assert.match(html, /aria-label="Rerun"/);
+  assert.doesNotMatch(html, /aria-label="Stop"/, "completed tasks do not show Stop");
+  assert.doesNotMatch(html, /aria-label="Load result"/);
+  assert.doesNotMatch(html, /data-bgtasks-running-dots/);
 
   assert.match(html, /Runtime/);
   assert.match(html, />6s</);
@@ -238,6 +273,7 @@ test("renders the detail identity, actions, facts and output tail", () => {
 
   assert.match(html, /Output tail/);
   assert.match(html, /<pre class="bg-tasks-output-pre"/);
+  assert.match(html, /title="node \.\/long\.js --flag"/);
   assert.match(html, /hello from task/);
   assert.match(html, /bytes 0–12 of 100/);
   assert.match(html, /Stopped Long task\./);
@@ -252,12 +288,14 @@ test("running detail shows Stop, calm no-output and Follow when paused", () => {
     follow: false,
     actionBusy: true,
   }));
-  assert.match(html, />Stop</);
-  assert.match(html, /<button[^>]*disabled[^>]*>Stop</);
+  assert.match(html, /aria-label="Stop"/);
+  assert.match(html, /class="bg-tasks-btn is-danger"[^>]*aria-label="Stop"[^>]*disabled/);
   assert.match(html, /No output yet\./);
   assert.doesNotMatch(html, /bg-tasks-output-error/);
-  assert.match(html, />Follow</);
-  assert.doesNotMatch(html, />Rerun</);
+  assert.match(html, /aria-label="Follow"/);
+  assert.doesNotMatch(html, /aria-label="Rerun"/);
+  assert.match(html, /data-bgtasks-running-dots/);
+  assert.match(html, /<span class="bg-tasks-running-dot is-1">\.<\/span>/);
 });
 
 test("terminal detail without an output file shows the calm not-found message", () => {
@@ -287,7 +325,7 @@ test("delegate and fusion results render running, inline, artifact, failed and c
     resultState: "ready",
     result: { taskId: "task-result", kind: "delegate", state: "running", delivery: "none" },
   }));
-  assert.match(running, />Load result</);
+  assert.match(running, /aria-label="Load result"/);
   assert.match(running, />Result</);
   assert.match(running, /The result is not ready while the task is running\./);
 
@@ -387,6 +425,15 @@ test("the panel stylesheet uses theme tokens and is imported by the layout", () 
   assert.match(css, /var\(--warning\)/);
   assert.match(css, /var\(--font-mono\)/);
   assert.match(css, /@media \(max-width: 640px\)/);
+  assert.match(css, /\.bg-tasks-detail\s*\{[^}]*overflow:\s*hidden/s);
+  assert.doesNotMatch(css, /\.bg-tasks-detail\s*\{[^}]*overflow-y:\s*auto/s);
+  assert.match(css, /\.bg-tasks-facts\s*\{[^}]*display:\s*grid/s);
+  assert.match(css, /\.bg-tasks-output\s*\{[^}]*min-height:\s*0/s);
+  assert.match(css, /\.bg-tasks-output-pre\s*\{[^}]*flex:\s*1 1 0%/s);
+  assert.match(css, /@keyframes bg-tasks-dot-two/);
+  assert.match(css, /@keyframes bg-tasks-dot-three/);
+  assert.match(css, /\.bg-tasks-btn\.is-danger/);
+  assert.match(css, /\.bg-tasks-confirm-layer/);
   assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i);
   assert.doesNotMatch(css, /\brgba?\(/i);
 

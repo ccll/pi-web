@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { copyText } from "@/lib/clipboard";
+import { openStackedDialog } from "@/lib/stacked-dialog";
 import { usePageHidden } from "@/hooks/usePageHidden";
 import { useBackgroundTasksCopy } from "@/lib/background-tasks-copy";
 import {
@@ -38,6 +39,144 @@ interface ResultError {
   code?: string;
 }
 
+export type BackgroundTasksConfirm =
+  | { kind: "stop"; taskId: string; name: string }
+  | { kind: "stopAll"; count: number };
+
+type PanelIconName = "refresh" | "stop" | "stopAll" | "older" | "back" | "rerun" | "copy" | "result" | "follow" | "spinner";
+
+function PanelIcon({ name }: { name: PanelIconName }) {
+  const common = {
+    width: 14,
+    height: 14,
+    viewBox: "0 0 14 14",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.5,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+  };
+  if (name === "spinner") {
+    return (
+      <svg {...common} className="bg-tasks-spin">
+        <circle cx="7" cy="7" r="5" strokeWidth="2" opacity="0.25" />
+        <path d="M12 7a5 5 0 0 0-5-5" strokeWidth="2" />
+      </svg>
+    );
+  }
+  if (name === "refresh") {
+    return (
+      <svg {...common}>
+        <path d="M11.4 7a4.4 4.4 0 1 1-1.3-3.1" />
+        <path d="M11.4 2.2v3h-3" />
+      </svg>
+    );
+  }
+  if (name === "stop") {
+    return (
+      <svg {...common}>
+        <rect x="3.2" y="3.2" width="7.6" height="7.6" rx="1.4" />
+      </svg>
+    );
+  }
+  if (name === "stopAll") {
+    return (
+      <svg {...common}>
+        <rect x="2.4" y="4.2" width="6.4" height="6.4" rx="1.2" />
+        <rect x="5.2" y="2.4" width="6.4" height="6.4" rx="1.2" />
+      </svg>
+    );
+  }
+  if (name === "older") {
+    return (
+      <svg {...common}>
+        <path d="M3 5.5 7 9.5 11 5.5" />
+      </svg>
+    );
+  }
+  if (name === "back") {
+    return (
+      <svg {...common}>
+        <path d="M10.6 7H3.4" />
+        <path d="M6.4 4 3.4 7l3 3" />
+      </svg>
+    );
+  }
+  if (name === "rerun") {
+    return (
+      <svg {...common}>
+        <path d="M3.1 7a3.9 3.9 0 1 0 1.2-2.8" />
+        <path d="M3.1 2.4v2.6h2.6" />
+        <path d="M6.3 5.4 8.8 7l-2.5 1.6z" fill="currentColor" stroke="none" />
+      </svg>
+    );
+  }
+  if (name === "copy") {
+    return (
+      <svg {...common}>
+        <rect x="5" y="5" width="7" height="7" rx="1.4" />
+        <path d="M9 5V3.5A1.5 1.5 0 0 0 7.5 2h-4A1.5 1.5 0 0 0 2 3.5v4A1.5 1.5 0 0 0 3.5 9H5" />
+      </svg>
+    );
+  }
+  if (name === "result") {
+    return (
+      <svg {...common}>
+        <path d="M7 2.5v6.5" />
+        <path d="M4.5 6.5 7 9l2.5-2.5" />
+        <path d="M2.5 11.5h9" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common}>
+      <path d="M7 2.5v8" />
+      <path d="M4 7.5 7 10.5l3-3" />
+    </svg>
+  );
+}
+
+function PanelIconButton({
+  label,
+  icon,
+  onClick,
+  disabled = false,
+  danger = false,
+  action,
+}: {
+  label: string;
+  icon: PanelIconName;
+  onClick: () => void;
+  disabled?: boolean;
+  danger?: boolean;
+  action: string;
+}) {
+  return (
+    <button
+      type="button"
+      className={`bg-tasks-btn${danger ? " is-danger" : ""}`}
+      title={label}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      data-bgtasks-action={action}
+    >
+      <PanelIcon name={icon} />
+    </button>
+  );
+}
+
+function RunningDots() {
+  return (
+    <span className="bg-tasks-running-dots" aria-hidden="true" data-bgtasks-running-dots>
+      <span className="bg-tasks-running-dot is-1">.</span>
+      <span className="bg-tasks-running-dot is-2">.</span>
+      <span className="bg-tasks-running-dot is-3">.</span>
+    </span>
+  );
+}
+
 export interface BackgroundTasksPanelViewProps {
   availability: Availability;
   tasks: BackgroundTaskView[];
@@ -58,7 +197,7 @@ export interface BackgroundTasksPanelViewProps {
   actionMessage: string | null;
   actionError: string | null;
   actionBusy: boolean;
-  stopAllArmed: boolean;
+  confirm: BackgroundTasksConfirm | null;
   onRefresh: () => void;
   onRetry: () => void;
   onLoadOlder: () => void;
@@ -69,6 +208,8 @@ export interface BackgroundTasksPanelViewProps {
   onRerun: (view: BackgroundTaskView) => void;
   onCopyOutputPath: (view: BackgroundTaskView) => void;
   onLoadResult: (view: BackgroundTaskView) => void;
+  onConfirm: () => void;
+  onCancelConfirm: () => void;
   onResumeFollow: () => void;
   logsRef?: RefObject<HTMLPreElement | null>;
   onLogsScroll?: () => void;
@@ -233,7 +374,7 @@ export function BackgroundTasksPanelView({
   actionMessage,
   actionError,
   actionBusy,
-  stopAllArmed,
+  confirm,
   onRefresh,
   onRetry,
   onLoadOlder,
@@ -244,19 +385,26 @@ export function BackgroundTasksPanelView({
   onRerun,
   onCopyOutputPath,
   onLoadResult,
+  onConfirm,
+  onCancelConfirm,
   onResumeFollow,
   logsRef,
   onLogsScroll,
   now,
 }: BackgroundTasksPanelViewProps) {
   const { text } = useBackgroundTasksCopy();
+  const confirmRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!confirm) return;
+    return openStackedDialog(document, confirmRef.current, onCancelConfirm);
+  }, [confirm, onCancelConfirm]);
 
   if (availability === "unavailable") {
     return (
       <div className="bg-tasks-panel" data-bgtasks-panel>
         <div className="bg-tasks-unavailable" role="status">
           <p>{text("unavailable")}</p>
-          <button type="button" className="bg-tasks-btn" onClick={onRetry}>{text("retry")}</button>
+          <PanelIconButton label={text("retry")} icon="refresh" onClick={onRetry} action="retry" />
         </div>
       </div>
     );
@@ -295,20 +443,23 @@ export function BackgroundTasksPanelView({
           )}
         </div>
         <div className="bg-tasks-header-actions">
-          <button type="button" className="bg-tasks-btn" onClick={onRefresh}>{text("refresh")}</button>
-          <button
-            type="button"
-            className={`bg-tasks-btn${stopAllArmed ? " is-armed" : ""}`}
-            aria-pressed={stopAllArmed}
+          <PanelIconButton label={text("refresh")} icon="refresh" onClick={onRefresh} action="refresh" />
+          <PanelIconButton
+            label={text("stopAll")}
+            icon="stopAll"
+            danger
             disabled={actionBusy}
             onClick={onStopAll}
-          >
-            {stopAllArmed ? text("stopAllConfirm") : text("stopAll")}
-          </button>
+            action="stop-all"
+          />
           {nextCursor !== null && (
-            <button type="button" className="bg-tasks-btn" disabled={loadingOlder || actionBusy} onClick={onLoadOlder}>
-              {loadingOlder ? text("loadingOlder") : text("loadOlder")}
-            </button>
+            <PanelIconButton
+              label={loadingOlder ? text("loadingOlder") : text("loadOlder")}
+              icon={loadingOlder ? "spinner" : "older"}
+              disabled={loadingOlder || actionBusy}
+              onClick={onLoadOlder}
+              action="load-older"
+            />
           )}
         </div>
       </header>
@@ -319,7 +470,7 @@ export function BackgroundTasksPanelView({
       {listError !== null && (
         <div className="bg-tasks-error-banner" role="alert">
           <span>{text("loadError", { message: listError })}</span>
-          <button type="button" className="bg-tasks-btn" onClick={onRetry}>{text("retry")}</button>
+          <PanelIconButton label={text("retry")} icon="refresh" onClick={onRetry} action="retry" />
         </div>
       )}
 
@@ -360,23 +511,61 @@ export function BackgroundTasksPanelView({
       ) : (
         <div className="bg-tasks-detail">
           <div className="bg-tasks-detail-head">
-            <button type="button" className="bg-tasks-btn bg-tasks-back" onClick={onBack}>{text("back")}</button>
+            <PanelIconButton label={text("back")} icon="back" onClick={onBack} action="back" />
             {detailTask && (
-              <div className="bg-tasks-detail-identity">
-                <span className="bg-tasks-name">{detailName}</span>
-                <span className="bg-tasks-id">{detailTask.task.id}</span>
-                <span className="bg-tasks-kind">{detailTask.kind}</span>
-                <span className={`bg-tasks-status is-${detailTask.task.status}`}>
-                  {text(statusLabelKey(detailTask.task.status))}
-                </span>
-              </div>
+              <>
+                <div className="bg-tasks-detail-identity">
+                  <span className="bg-tasks-name">{detailName}</span>
+                  <span className="bg-tasks-id">{detailTask.task.id}</span>
+                  <span className="bg-tasks-kind">{detailTask.kind}</span>
+                  <span className={`bg-tasks-status is-${detailTask.task.status}`}>
+                    {text(statusLabelKey(detailTask.task.status))}
+                  </span>
+                </div>
+                <div className="bg-tasks-detail-actions">
+                  {detailTask.task.status === "running" && (
+                    <PanelIconButton
+                      label={text("stop")}
+                      icon="stop"
+                      danger
+                      disabled={actionBusy}
+                      onClick={() => onStop(detailTask)}
+                      action="stop"
+                    />
+                  )}
+                  {detailTask.canRerun && (
+                    <PanelIconButton
+                      label={text("rerun")}
+                      icon="rerun"
+                      disabled={actionBusy}
+                      onClick={() => onRerun(detailTask)}
+                      action="rerun"
+                    />
+                  )}
+                  <PanelIconButton
+                    label={text("copyPath")}
+                    icon="copy"
+                    onClick={() => onCopyOutputPath(detailTask)}
+                    action="copy"
+                  />
+                  {detailTask.canReadResult && (
+                    <PanelIconButton
+                      label={resultState === "loading" ? text("loadingResult") : text("loadResult")}
+                      icon={resultState === "loading" ? "spinner" : "result"}
+                      disabled={resultState === "loading"}
+                      onClick={() => onLoadResult(detailTask)}
+                      action="load-result"
+                    />
+                  )}
+                </div>
+              </>
             )}
           </div>
 
           {detailError !== null && (
             <div className="bg-tasks-error-banner" role="alert">
               <span>{text("detailLoadError", { message: detailError })}</span>
-              <button type="button" className="bg-tasks-btn" onClick={onRefresh}>{text("retry")}</button>
+              <PanelIconButton label={text("retry")} icon="refresh" onClick={onRefresh} action="retry" />
             </div>
           )}
 
@@ -384,46 +573,6 @@ export function BackgroundTasksPanelView({
             <p className="bg-tasks-muted bg-tasks-loading">{text("detailLoading")}</p>
           ) : (
             <>
-              <div className="bg-tasks-detail-actions">
-                {detailTask.task.status === "running" && (
-                  <button
-                    type="button"
-                    className="bg-tasks-btn"
-                    disabled={actionBusy}
-                    onClick={() => onStop(detailTask)}
-                  >
-                    {text("stop")}
-                  </button>
-                )}
-                {detailTask.canRerun && (
-                  <button
-                    type="button"
-                    className="bg-tasks-btn"
-                    disabled={actionBusy}
-                    onClick={() => onRerun(detailTask)}
-                  >
-                    {text("rerun")}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="bg-tasks-btn"
-                  onClick={() => onCopyOutputPath(detailTask)}
-                >
-                  {text("copyPath")}
-                </button>
-                {detailTask.canReadResult && (
-                  <button
-                    type="button"
-                    className="bg-tasks-btn"
-                    disabled={resultState === "loading"}
-                    onClick={() => onLoadResult(detailTask)}
-                  >
-                    {resultState === "loading" ? text("loadingResult") : text("loadResult")}
-                  </button>
-                )}
-              </div>
-
               <dl className="bg-tasks-facts">
                 <div className="bg-tasks-fact">
                   <dt>{text("runtime")}</dt>
@@ -457,16 +606,16 @@ export function BackgroundTasksPanelView({
                     <dd>{detailTask.task.pid}</dd>
                   </div>
                 )}
-                <div className="bg-tasks-fact">
+                <div className="bg-tasks-fact is-wide">
                   <dt>{text("outputPath")}</dt>
                   <dd className="bg-tasks-path">{detailTask.task.outputPath}</dd>
                 </div>
-                <div className="bg-tasks-fact">
+                <div className="bg-tasks-fact is-wide">
                   <dt>{text("cwd")}</dt>
                   <dd className="bg-tasks-path">{detailTask.task.cwd}</dd>
                 </div>
                 {detailTask.task.description && compactWhitespace(detailTask.task.description) !== compactWhitespace(detailName) && (
-                  <div className="bg-tasks-fact">
+                  <div className="bg-tasks-fact is-wide">
                     <dt>{text("description")}</dt>
                     <dd>{detailTask.task.description}</dd>
                   </div>
@@ -496,7 +645,7 @@ export function BackgroundTasksPanelView({
                   </div>
                 )}
                 {detailTask.task.telemetryUnavailableReason && (
-                  <div className="bg-tasks-fact">
+                  <div className="bg-tasks-fact is-wide">
                     <dt>{text("error")}</dt>
                     <dd className="bg-tasks-muted">
                       {text("telemetryUnavailable", { reason: detailTask.task.telemetryUnavailableReason })}
@@ -504,7 +653,7 @@ export function BackgroundTasksPanelView({
                   </div>
                 )}
                 {detailTask.task.error && (
-                  <div className="bg-tasks-fact is-error">
+                  <div className="bg-tasks-fact is-wide is-error">
                     <dt>{text("error")}</dt>
                     <dd>{detailTask.task.error}</dd>
                   </div>
@@ -513,7 +662,7 @@ export function BackgroundTasksPanelView({
 
               <div className="bg-tasks-command-block">
                 <div className="bg-tasks-fact-label">{text("command")}</div>
-                <pre className="bg-tasks-command">{detailTask.task.command}</pre>
+                <pre className="bg-tasks-command" title={detailTask.task.command}>{detailTask.task.command}</pre>
               </div>
 
               {detailTask.canReadResult && (
@@ -529,17 +678,26 @@ export function BackgroundTasksPanelView({
                 <div className="bg-tasks-section-head">
                   <h3 className="bg-tasks-section-title">{text("outputTail")}</h3>
                   {!follow && (
-                    <button type="button" className="bg-tasks-btn" onClick={onResumeFollow}>{text("follow")}</button>
+                    <PanelIconButton label={text("follow")} icon="follow" onClick={onResumeFollow} action="follow" />
                   )}
                 </div>
                 {logsState === "unavailable" ? (
-                  <p className="bg-tasks-output-empty">
-                    {detailTask.task.status === "running" ? text("noOutputYet") : text("outputNotFound")}
-                  </p>
+                  <>
+                    <p className="bg-tasks-output-empty">
+                      {detailTask.task.status === "running" ? text("noOutputYet") : text("outputNotFound")}
+                    </p>
+                    {detailTask.task.status === "running" && <RunningDots />}
+                  </>
                 ) : logsState === "error" ? (
-                  <p className="bg-tasks-output-error">{logsError ?? text("outputError")}</p>
+                  <>
+                    <p className="bg-tasks-output-error">{logsError ?? text("outputError")}</p>
+                    {detailTask.task.status === "running" && <RunningDots />}
+                  </>
                 ) : logsState === "loading" && !logs ? (
-                  <p className="bg-tasks-output-empty">{text("outputLoading")}</p>
+                  <>
+                    <p className="bg-tasks-output-empty">{text("outputLoading")}</p>
+                    {detailTask.task.status === "running" && <RunningDots />}
+                  </>
                 ) : logs ? (
                   <pre
                     ref={logsRef}
@@ -547,9 +705,13 @@ export function BackgroundTasksPanelView({
                     onScroll={onLogsScroll}
                   >
                     {logs.text.length > 0 ? logs.text : text("noOutputYet")}
+                    {detailTask.task.status === "running" && <RunningDots />}
                   </pre>
                 ) : (
-                  <p className="bg-tasks-output-empty">{text("noOutputYet")}</p>
+                  <>
+                    <p className="bg-tasks-output-empty">{text("noOutputYet")}</p>
+                    {detailTask.task.status === "running" && <RunningDots />}
+                  </>
                 )}
                 {logs && (
                   <div className="bg-tasks-output-meta">
@@ -568,6 +730,38 @@ export function BackgroundTasksPanelView({
               </section>
             </>
           )}
+        </div>
+      )}
+      {confirm !== null && (
+        <div
+          className="bg-tasks-confirm-layer"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) onCancelConfirm();
+          }}
+        >
+          <div
+            ref={confirmRef}
+            className="bg-tasks-confirm"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="bg-tasks-confirm-message"
+            tabIndex={-1}
+            data-bgtasks-confirm={confirm.kind}
+          >
+            <p id="bg-tasks-confirm-message" className="bg-tasks-confirm-message">
+              {confirm.kind === "stop"
+                ? text("stopConfirm", { name: confirm.name })
+                : text("stopAllConfirm", { count: confirm.count })}
+            </p>
+            <div className="bg-tasks-confirm-actions">
+              <button type="button" className="bg-tasks-confirm-btn" onClick={onCancelConfirm}>
+                {text("cancel")}
+              </button>
+              <button type="button" className="bg-tasks-confirm-btn is-danger" onClick={onConfirm}>
+                {confirm.kind === "stopAll" ? text("stopAll") : text("stop")}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
@@ -606,7 +800,7 @@ function BackgroundTasksPanelSession({ sessionId, active }: BackgroundTasksPanel
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
-  const [stopAllArmed, setStopAllArmed] = useState(false);
+  const [confirm, setConfirm] = useState<BackgroundTasksConfirm | null>(null);
   const [now, setNow] = useState(0);
 
   const generationRef = useRef(0);
@@ -623,7 +817,6 @@ function BackgroundTasksPanelSession({ sessionId, active }: BackgroundTasksPanel
   const markedSeenRef = useRef(new Set<string>());
   const resultStatusKeyRef = useRef<string | null>(null);
   const logsPreRef = useRef<HTMLPreElement | null>(null);
-  const stopAllTimerRef = useRef<number | null>(null);
   const runCycleOnceRef = useRef<() => Promise<void>>(async () => {});
   const cycleRunningRef = useRef<Promise<void> | null>(null);
   const cycleQueuedRef = useRef(false);
@@ -631,10 +824,6 @@ function BackgroundTasksPanelSession({ sessionId, active }: BackgroundTasksPanel
   useEffect(() => () => {
     generationRef.current += 1;
     cycleQueuedRef.current = false;
-    if (stopAllTimerRef.current !== null) {
-      window.clearTimeout(stopAllTimerRef.current);
-      stopAllTimerRef.current = null;
-    }
   }, []);
 
   useEffect(() => {
@@ -872,11 +1061,13 @@ function BackgroundTasksPanelSession({ sessionId, active }: BackgroundTasksPanel
     resultStatusKeyRef.current = null;
     setActionMessage(null);
     setActionError(null);
+    setConfirm(null);
     void requestCycle(true);
   }, [requestCycle]);
 
   const handleBack = useCallback(() => {
     selectedTaskIdRef.current = null;
+    setConfirm(null);
     setSelectedTaskId(null);
     setSelected(null);
     setDetailError(null);
@@ -944,7 +1135,7 @@ function BackgroundTasksPanelSession({ sessionId, active }: BackgroundTasksPanel
     return error;
   }, []);
 
-  const handleStop = useCallback(async (view: BackgroundTaskView) => {
+  const runStop = useCallback(async (view: BackgroundTaskView) => {
     if (actionBusyRef.current || view.task.status !== "running") return;
     actionBusyRef.current = true;
     setActionBusy(true);
@@ -971,11 +1162,9 @@ function BackgroundTasksPanelSession({ sessionId, active }: BackgroundTasksPanel
     }
   }, [applyTaskSnapshot, text, handleActionFailure, requestCycle, sessionId]);
 
-  const clearStopAllTimer = useCallback(() => {
-    if (stopAllTimerRef.current !== null) {
-      window.clearTimeout(stopAllTimerRef.current);
-      stopAllTimerRef.current = null;
-    }
+  const handleStop = useCallback((view: BackgroundTaskView) => {
+    if (actionBusyRef.current || view.task.status !== "running") return;
+    setConfirm({ kind: "stop", taskId: view.task.id, name: taskDisplayName(view.task) });
   }, []);
 
   const runStopAll = useCallback(async () => {
@@ -1047,25 +1236,31 @@ function BackgroundTasksPanelSession({ sessionId, active }: BackgroundTasksPanel
 
   const handleStopAll = useCallback(() => {
     if (actionBusyRef.current) return;
-    if ((counts?.running ?? 0) === 0) {
-      clearStopAllTimer();
-      setStopAllArmed(false);
+    const running = counts?.running ?? 0;
+    if (running === 0) {
       setActionMessage(text("noRunning"));
       return;
     }
-    if (!stopAllArmed) {
-      setStopAllArmed(true);
-      clearStopAllTimer();
-      stopAllTimerRef.current = window.setTimeout(() => {
-        stopAllTimerRef.current = null;
-        setStopAllArmed(false);
-      }, 4000);
+    setConfirm({ kind: "stopAll", count: running });
+  }, [text, counts?.running]);
+
+  const handleCancelConfirm = useCallback(() => {
+    setConfirm(null);
+  }, []);
+
+  const handleConfirm = useCallback(() => {
+    const pending = confirm;
+    setConfirm(null);
+    if (!pending) return;
+    if (pending.kind === "stopAll") {
+      void runStopAll();
       return;
     }
-    clearStopAllTimer();
-    setStopAllArmed(false);
-    void runStopAll();
-  }, [clearStopAllTimer, text, counts?.running, runStopAll, stopAllArmed]);
+    const view = selectedTaskIdRef.current === pending.taskId
+      ? selected
+      : tasksRef.current.find((item) => item.task.id === pending.taskId) ?? null;
+    if (view) void runStop(view);
+  }, [confirm, runStop, runStopAll, selected]);
 
   const handleRerun = useCallback(async (view: BackgroundTaskView) => {
     if (actionBusyRef.current || !view.canRerun) return;
@@ -1162,7 +1357,7 @@ function BackgroundTasksPanelSession({ sessionId, active }: BackgroundTasksPanel
       actionMessage={actionMessage}
       actionError={actionError}
       actionBusy={actionBusy}
-      stopAllArmed={stopAllArmed}
+      confirm={confirm}
       onRefresh={handleRefresh}
       onRetry={handleRetry}
       onLoadOlder={() => { void handleLoadOlder(); }}
@@ -1173,6 +1368,8 @@ function BackgroundTasksPanelSession({ sessionId, active }: BackgroundTasksPanel
       onRerun={(view) => { void handleRerun(view); }}
       onCopyOutputPath={(view) => { void handleCopyOutputPath(view); }}
       onLoadResult={(view) => { void handleLoadResult(view); }}
+      onConfirm={handleConfirm}
+      onCancelConfirm={handleCancelConfirm}
       onResumeFollow={handleResumeFollow}
       logsRef={logsPreRef}
       onLogsScroll={handleLogsScroll}

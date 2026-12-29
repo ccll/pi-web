@@ -33,19 +33,25 @@ extension API is added.
   never starts a session.
 - `lib/background-tasks-copy.ts`: the panel's own short-copy table for en, zh-CN, zh-TW, ko, ru
   and ar (English fallback), like the context and progress tables, including the bar's
-  `toolbarLabel`.
+  `toolbarLabel`, the stop/all confirmations and `cancel`.
 - `components/BackgroundTasksPanel.tsx`: pure `BackgroundTasksPanelView` plus hook-driven
-  `BackgroundTasksPanel({ sessionId, active })`. Each session mounts its own state. It fetches
-  the list on activation and polls every 1 s only while active and the page is visible, never
-  overlapping cycles; when a task is selected it also refreshes detail, logs (tail 65536 bytes)
-  and, for delegate/fusion tasks, fetches the verified result on open and status change.
-  Terminal unseen detail opens POST `mark_seen` once per task id and update the local seen bit;
-  running tasks are never marked. Stop-all arms for 4 s and confirms on a second click. Actions
-  guard double clicks and show inline status/error text. The output `<pre>` follows the tail at
-  the bottom, pauses when scrolled up, and resumes at the bottom or with Follow; `LOG_UNAVAILABLE`
-  is a calm no-output/not-found message. An unavailable list stops polling and offers Retry.
+  `BackgroundTasksPanel({ sessionId, active })`. Each session mounts its own state. Functional
+  buttons are icon-only (`title`/`aria-label`, `data-bgtasks-action`); Stop and Stop all use the
+  danger color and open an `alertdialog` confirmation (`openStackedDialog` for focus and Escape)
+  before acting. Each session fetches the list on activation and polls every 1 s only while
+  active and the page is visible, never overlapping cycles; when a task is selected it also
+  refreshes detail, logs (tail 65536 bytes) and, for delegate/fusion tasks, fetches the verified
+  result on open and status change. Terminal unseen detail opens POST `mark_seen` once per task
+  id and updates the local seen bit; running tasks are never marked. Actions guard double clicks
+  and show inline status/error text. Detail facts use a compact responsive grid with long path
+  facts spanning the row; the detail is a non-scrolling flex column whose output section fills
+  the panel and only its `<pre>` scrolls, following the tail at the bottom, pausing when scrolled
+  up, and resuming at the bottom or with Follow. While the task runs, the output's last line
+  cycles a 1–3 dot ellipsis; `LOG_UNAVAILABLE` is a calm no-output/not-found message. An
+  unavailable list stops polling and offers Retry.
 - `app/background-tasks.css`: theme-token-only styles for the panel, its `.bg-tasks-popover`
-  wrapper, list rows, detail facts, output tail, result view and phone/narrow-container layouts;
+  wrapper, list rows, compact detail facts, the flex-filled output tail, result view, icon
+  buttons, danger/confirm styles, running-dot animation and phone/narrow-container layouts;
   imported in `app/layout.tsx`.
 - `components/AppShell.tsx` and `lib/top-panel-dismiss.ts`: the top-bar Tasks button
   (`data-top-panel-button="tasks"`, localized `backgroundTasksCopy(locale).title` for its title
