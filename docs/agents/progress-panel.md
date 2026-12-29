@@ -323,9 +323,10 @@ scope, so it lives on the fork's `main` line like the context and git history pa
 - The `update_progress` tool stays active under any tool preset via `resolveActiveToolNames`'s
   carry of extension tools.
 - The mobile dock is a column: progress panel first (`flex: 0 0 auto`), notices fill the rest. On
-  desktop it stops at `CHAT_MINIMAP_WIDTH`, matching the transcript navigation rail's room; the
-  desktop panel lives inside the scroll layer's right rail instead, leaving the scrollbar where
-  it was.
+  desktop the floating notices stop at `CHAT_MINIMAP_WIDTH + var(--chat-progress-rail)`, matching
+  the transcript navigation rail's room plus the progress panel's own rail, so a toast never
+  covers the panel or intercepts its controls; the desktop panel lives inside the scroll layer's
+  right rail instead, leaving the scrollbar where it was.
 - Reminders are text-only: they add no progress entry and never change the panel state. The
   `<progress-reminder>` block rides in the tool result message (so it stays in the transcript until
   the next compaction), while the post-compaction resync is a transient user message injected by

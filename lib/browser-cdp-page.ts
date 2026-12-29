@@ -186,6 +186,7 @@ export class CdpPage {
   private windowId: number | null = null;
   private windowResizeChain: Promise<void> = Promise.resolve();
   private guiEmulationChain: Promise<void> = Promise.resolve();
+  private viewportCommands: Promise<void> = Promise.resolve();
   private viewportRefreshTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly eventListeners = new Map<string, Set<(event: unknown) => void>>();
   private readonly loadWaiters = new Set<LoadWaiter>();
@@ -497,17 +498,29 @@ export class CdpPage {
     return normalizePixelRatio(Math.min(this.requestedPixelRatio, cap));
   }
 
+  /**
+   * Chrome restores the page metrics it captured when a screenshot finishes,
+   * so a device-metrics override issued while a screenshot is in flight is
+   * lost (the viewport snaps back to the pre-override size). Serialize both
+   * kinds of command so an override and a screenshot never overlap.
+   */
+  private runViewportCommand<T>(task: () => Promise<T>): Promise<T> {
+    const result = this.viewportCommands.then(task, task);
+    this.viewportCommands = result.then(() => {}, () => {});
+    return result;
+  }
+
   private applyHeadlessEmulation(): Promise<void> {
     if (this.mode !== "headless" || this.closed) return Promise.resolve();
     const viewport = this.effectiveViewport();
-    return this.conn.send("Emulation.setDeviceMetricsOverride", {
+    return this.runViewportCommand(() => this.conn.send("Emulation.setDeviceMetricsOverride", {
       width: viewport.width,
       height: viewport.height,
       deviceScaleFactor: this.renderScale,
       mobile: false,
       screenWidth: viewport.width,
       screenHeight: viewport.height,
-    }, this.sessionId).then(() => {}, () => {});
+    }, this.sessionId)).then(() => {}, () => {});
   }
 
   private applyGuiEmulation(): Promise<void> {
@@ -519,14 +532,14 @@ export class CdpPage {
       // restores stale metrics on clearDeviceMetricsOverride in GUI mode, while
       // an override whose width and height track the real window stays correct.
       this.guiEmulating = true;
-      await this.conn.send("Emulation.setDeviceMetricsOverride", {
+      await this.runViewportCommand(() => this.conn.send("Emulation.setDeviceMetricsOverride", {
         width: this.guiViewport.width,
         height: this.guiViewport.height,
         deviceScaleFactor: this.renderScale,
         mobile: false,
         screenWidth: this.guiViewport.width,
         screenHeight: this.guiViewport.height,
-      }, this.sessionId).catch(() => {});
+      }, this.sessionId)).catch(() => {});
     };
     const chained = this.guiEmulationChain.then(run, run);
     this.guiEmulationChain = chained.catch(() => {});
@@ -783,7 +796,7 @@ export class CdpPage {
 
   private async captureScaledFrame(seq: number, epoch: number): Promise<void> {
     try {
-      const result = await this.conn.send("Page.captureScreenshot", { format: "jpeg", quality: SCREENCAST_QUALITY }, this.sessionId);
+      const result = await this.runViewportCommand(() => this.conn.send("Page.captureScreenshot", { format: "jpeg", quality: SCREENCAST_QUALITY }, this.sessionId));
       const data = typeof result.data === "string" ? result.data : "";
       if (
         data !== ""
@@ -824,7 +837,7 @@ export class CdpPage {
       const before = this.lastFrame;
       if (before !== null) return;
       const epoch = this.frameEpoch;
-      const result = await this.conn.send("Page.captureScreenshot", { format: "jpeg", quality: SCREENCAST_QUALITY }, this.sessionId);
+      const result = await this.runViewportCommand(() => this.conn.send("Page.captureScreenshot", { format: "jpeg", quality: SCREENCAST_QUALITY }, this.sessionId));
       if (this.closed || this.lastFrame !== null || epoch !== this.frameEpoch) return;
       const data = typeof result.data === "string" ? result.data : "";
       if (data === "") return;
@@ -1616,11 +1629,11 @@ export class CdpPage {
       const scroll = await this.scrollOffsets();
       clip = { x: scroll.x, y: scroll.y, width: viewport.width, height: viewport.height };
     }
-    const result = await this.conn.send("Page.captureScreenshot", {
+    const result = await this.runViewportCommand(() => this.conn.send("Page.captureScreenshot", {
       format: "png",
       clip: { x: clip.x, y: clip.y, width: clip.width, height: clip.height, scale: 1 },
       captureBeyondViewport: true,
-    }, this.sessionId);
+    }, this.sessionId));
     const base64 = typeof result.data === "string" ? result.data : "";
     if (base64 === "") throw new Error("the native page returned an empty screenshot");
     const renderScale = this.renderScale;
@@ -1641,11 +1654,11 @@ export class CdpPage {
     const width = Math.max(1, Math.round(targetWidth));
     // The CDP clip scale multiplies the page's device scale factor as well.
     const scale = width / Math.max(1, spec.clipWidth * spec.renderScale);
-    const result = await this.conn.send("Page.captureScreenshot", {
+    const result = await this.runViewportCommand(() => this.conn.send("Page.captureScreenshot", {
       format: "png",
       clip: { x: spec.clipX, y: spec.clipY, width: spec.clipWidth, height: spec.clipHeight, scale },
       captureBeyondViewport: true,
-    }, this.sessionId);
+    }, this.sessionId));
     const base64 = typeof result.data === "string" ? result.data : "";
     if (base64 === "") throw new Error("the native page returned an empty screenshot");
     const height = Math.max(1, Math.round(spec.clipHeight * spec.renderScale * scale));

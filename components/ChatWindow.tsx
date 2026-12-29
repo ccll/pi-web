@@ -1672,7 +1672,9 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
             top: 12,
             bottom: 12,
             left: 0,
-            right: isMobile ? 0 : CHAT_MINIMAP_WIDTH,
+            // Keep clear of the minimap rail and, on desktop, the progress
+            // panel's rail so a toast never covers the panel or steals its clicks.
+            right: isMobile ? 0 : `calc(${CHAT_MINIMAP_WIDTH}px + var(--chat-progress-rail, 0px))`,
             zIndex: 40,
             display: "flex",
             flexDirection: "column",

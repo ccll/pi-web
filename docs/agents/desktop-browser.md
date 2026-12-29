@@ -114,7 +114,15 @@ carrier is resolved once per page load (`resolveBrowserCarrier`):
   `frame` (JPEG base64 + metadata), `state` (facts/viewport/error), `popup` and
   `error` messages; a viewer starts `Page.startScreencast` (quality 80,
   `maxWidth`/`maxHeight` from the viewport up to 4096 px) plus one initial
-  screenshot frame, and the last viewer leaving stops it. The screencast
+  screenshot frame, and the last viewer leaving stops it. `CdpPage` runs every
+  `Page.captureScreenshot` and `Emulation.setDeviceMetricsOverride` through one
+  serial queue: Chrome restores the metrics captured when a screenshot started
+  once it finishes, which otherwise wipes an override issued while a screenshot
+  is in flight (for example the initial frame racing the first layout change).
+  The identity probe's temporary target and unmanaged page targets are closed
+  and awaited before a page target is created; Chrome refuses
+  emulation/screencast on a page created while another tab still closes
+  ("not attached to an active page"). The screencast
   restarts after a debounced viewport change while a viewer is attached:
   Chrome fixes the frame cap per call and only scales frames down, so a panel
   resized or maximized mid-stream otherwise stays capped at its old width and

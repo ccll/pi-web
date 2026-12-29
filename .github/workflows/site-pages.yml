@@ -32,6 +32,9 @@ concurrency:
 
 jobs:
   build:
+    # The fork does not publish GitHub Pages; skip the deploy workflow instead
+    # of failing in configure-pages on every site change.
+    if: github.repository == 'agegr/pi-web'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -78,7 +81,7 @@ jobs:
           path: _site
 
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.repository == 'agegr/pi-web'
     needs: build
     runs-on: ubuntu-latest
     permissions:

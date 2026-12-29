@@ -39,6 +39,10 @@ test("desktop docks the progress panel beside the messages and mobile keeps the 
   assert.match(dock, /<ProgressPanel progress=\{progress\} onOpenAnchor=\{jumpToProgressAnchor\} \/>/);
   assert.match(dock, /gap: !panel && transcriptShown && progress && isMobile \? 10 : 0,/);
 
+  // The floating notices keep clear of the rail on desktop, so a toast never
+  // covers the panel or intercepts its controls.
+  assert.match(chatWindow, /right: isMobile \? 0 : `calc\(\$\{CHAT_MINIMAP_WIDTH\}px \+ var\(--chat-progress-rail, 0px\)\)`,/);
+
   // The desktop rail is a flex row inside the scroll content, keeps the panel
   // opaque and spaced from edges, caps at 280px, shrinks first, collapses to the
   // 58px minimized circle rail, and wraps task titles.

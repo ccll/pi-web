@@ -179,7 +179,7 @@ class CdpBrowserManager {
         if (info.type !== "page") continue;
         const targetId = typeof info.targetId === "string" ? info.targetId : "";
         if (targetId !== "" && !this.targetToTab.has(targetId)) {
-          void conn.send("Target.closeTarget", { targetId }).catch(() => {});
+          await conn.send("Target.closeTarget", { targetId }).catch(() => {});
         }
       }
     } catch {
@@ -246,7 +246,10 @@ class CdpBrowserManager {
     } catch {
       return null;
     } finally {
-      if (targetId !== "") void conn.send("Target.closeTarget", { targetId }).catch(() => {});
+      // Wait for the probe tab to close: a new tab created while the probe is
+      // still closing starts as a background tab, and Chrome then refuses
+      // emulation/screencast on it ("not attached to an active page").
+      if (targetId !== "") await conn.send("Target.closeTarget", { targetId }).catch(() => {});
     }
   }
 
