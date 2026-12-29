@@ -96,13 +96,13 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   current main task last as an expanded row (a solid hollow circle while open, green circular
   check once complete) with its plan-ordered subtask rows
   indented beneath it. Subtask rows use a green circular check for completed, an eight-dot rotating
-  ring for in-progress (no closed spinner circle), and the same eight-dot ring as a motionless,
-  dimmed static frame for pending with thinner dots (radius 1.0 vs the spinner's 1.6) on the
-  spinner's same orbit so the dots stay in place and the outer diameter shrinks to about 10.6px,
-  with every dot at equal brightness (the running spinner keeps its opacity gradient tail). The
-  running spinner and pending frame are back at the original 12px outer span/SVG size (the
-  spinner's 11.5px outer diameter matches the 11.475px check; the pending frame's smaller dots give
-  it about 10.6px), filling the 12px icon
+  ring for in-progress (no closed spinner circle), and a motionless, dimmed eight-dot static frame
+  for pending on a 12px 1:1 CSS-pixel grid (`viewBox="0 0 12 12"`) with integer dot centres and
+  radius 0.8, so all eight dots share one raster footprint and look the same size at DPR 1, with
+  every dot at equal brightness (the running spinner keeps its opacity gradient tail). The running
+  spinner and pending frame are back at the original 12px outer span/SVG size (the spinner's
+  11.5px outer diameter matches the 11.475px check; the pending frame is about 10.1px), filling the
+  12px icon
   column with `margin-top: 1px` so the x=6 and y=7 centres stay aligned with the other icons. Rotation runs on the outer HTML span with `transform-origin: 50% 50%`
   rather than on the SVG root, whose CSS transform-origin can drift off-centre on mobile WebKit
   and zoomed pages.
@@ -148,7 +148,7 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   included) use regular weight (`font-weight: 400`), subtask titles are one size smaller (10.5px, line-height
   1.3), and rows sit tight (2px 5px padding, zero list gap). The in-progress subtask is neither
   bold nor boxed: no background tint, no highlighted border, only the blue `--progress-active`
-  spinner (`#245bce` light, `#60a5fa` dark, independent of the theme accent) and body text color. Pending subtasks render the spinner's eight-dot frame with thinner dots as a static frame
+  spinner (`#245bce` light, `#60a5fa` dark, independent of the theme accent) and body text color. Pending subtasks render a pixel-aligned eight-dot static frame
   (`progress-spinner-static` span wrapping the SVG), dimmed with `--text-dim` mix, equal dot
   opacity and no animation. Subtasks are indented under the current main task (18px) with no vertical guide line;
   the indent lines each subtask icon's left edge up with the parent main task title's left edge.
@@ -159,10 +159,10 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   (`viewBox="0 0 12 12"`, `cx=6`, `cy=6`, `r=5`, CSS `stroke-width: 1.5`), keeping the same
   11.5px outer diameter (8.5px inner hole) and y=7px centre while mobile stays at the original
   1.5px line weight. Pending
-  subtasks render `span.progress-spinner-static` around the original 12px SVG with eight thinner
-  dots (radius 1.0 vs the spinner's 1.6) on the spinner's same 6.0667 orbit so the dots stay in
-  place and the outer diameter is about 10.6px, and uniform opacity 1 (`margin-top: 1px`, no
-  negative margins); it shares the geometry rule with `.progress-spinner`
+  subtasks render `span.progress-spinner-static` around a 12px SVG in a 1:1 CSS-pixel viewBox
+  (`viewBox="0 0 12 12"`) with eight integer-positioned dots of radius 0.8, so every dot shares one
+  raster footprint at DPR 1 and the pending ring's outer diameter is about 10.1px, with uniform
+  opacity 1 (`margin-top: 1px`, no negative margins); it shares the geometry rule with `.progress-spinner`
   (outer span `transform-origin: 50% 50%`) but has no animation and uses the dim pending color. No mount animation (the panel appears immediately when switching
   sessions), reduced-motion handling stops both ring animations, the meter active pulse and the
   spinner, and keeps the active slice and meter visible at their static 0.55 opacity so they stay

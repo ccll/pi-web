@@ -283,11 +283,12 @@ test("the main task timeline runs in history order with green history checks and
   const mainRow = html.match(/<div class="progress-main-row">[\s\S]*?<\/div>/)?.[0] ?? "";
   assert.match(mainRow, /<span class="progress-task-dot" aria-hidden="true"><\/span><svg class="progress-task-dot-mobile" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle class="progress-task-dot-ring" cx="6" cy="6" r="5"><\/circle><\/svg>/);
   assert.doesNotMatch(mainRow, /progress-task-icon|is-completed|progress-spinner|progress-main-chevron/);
-  // Pending subtasks reuse the running spinner's frozen frame: the same 12px
-  // eight-dot SVG orbit with thinner dots (r=1.0 vs 1.6) that stay in place,
-  // so the outer diameter shrinks to about 10.6px, uniform dot brightness
-  // (opacity 1, dimmed by color), motionless, while the running spinner keeps
-  // its opacity gradient and the main row keeps its solid hollow ring.
+  // Pending subtasks use a 12px 1:1 CSS-pixel viewBox with integer dot centres
+  // and r=0.8, so all eight dots share one raster footprint (the same apparent
+  // size at DPR 1, where the spinner's fractional coordinates looked uneven),
+  // uniform brightness (opacity 1, dimmed by color), motionless, while the
+  // running spinner keeps its opacity gradient and the main row keeps its solid
+  // hollow ring.
   const pendingHtml = renderView({
     version: 2,
     mainTask: { title: "Current block", status: "in_progress" },
@@ -295,21 +296,26 @@ test("the main task timeline runs in history order with green history checks and
     history: [],
   });
   const pendingStatic = pendingHtml.match(/<span class="progress-spinner-static"[^>]*>[\s\S]*?<\/span>/)?.[0] ?? "";
-  assert.match(pendingStatic, /^<span class="progress-spinner-static" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16">/);
+  assert.match(pendingStatic, /^<span class="progress-spinner-static" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12">/);
   const staticCircles = [...pendingStatic.matchAll(/<circle cx="([^"]+)" cy="([^"]+)" r="([^"]+)" fill="currentColor" opacity="([^"]+)"/g)]
     .map((match) => ({ cx: Number(match[1]), cy: Number(match[2]), r: Number(match[3]), opacity: match[4] }));
-  assert.equal(staticCircles.length, 8, "the pending icon is the spinner's eight-dot frame");
+  assert.equal(staticCircles.length, 8, "the pending icon is an eight-dot ring");
   assert.deepEqual(staticCircles.map(({ opacity }) => opacity), Array(8).fill("1"), "pending static dots have equal brightness");
+  assert.deepEqual(
+    staticCircles.map(({ cx, cy }) => [cx, cy]),
+    [[6, 2], [9, 3], [10, 6], [9, 9], [6, 10], [3, 9], [2, 6], [3, 3]],
+    "pending dots sit at integer 1:1 pixel positions",
+  );
+  assert.ok(staticCircles.every(({ cx, cy }) => Number.isInteger(cx) && Number.isInteger(cy)), "every pending dot shares the same pixel phase");
+  assert.deepEqual(staticCircles.map(({ r }) => r), Array(8).fill(0.8), "pending static dots use the thin 0.8 radius");
+  const staticExtent = Math.max(...staticCircles.map((dot) => Math.hypot(dot.cx - 6, dot.cy - 6) + dot.r));
+  assert.ok(Math.abs(staticExtent - (Math.hypot(3, 3) + 0.8)) < 0.01, `static extent ${staticExtent}`);
+  const staticDiameter = staticExtent * 2;
+  assert.ok(Math.abs(staticDiameter - 10.09) < 0.05, `static diameter ${staticDiameter}`);
   const runningSvg = html.match(/<span class="progress-spinner"[^>]*>[\s\S]*?<\/span>/)?.[0] ?? "";
   const runningCircles = [...runningSvg.matchAll(/<circle cx="([^"]+)" cy="([^"]+)" r="([^"]+)" fill="currentColor" opacity="([^"]+)"/g)]
     .map((match) => ({ cx: Number(match[1]), cy: Number(match[2]), r: Number(match[3]), opacity: match[4] }));
   assert.equal(runningCircles.length, 8);
-  const staticExtent = Math.max(...staticCircles.map((dot) => Math.hypot(dot.cx - 8, dot.cy - 8) + dot.r));
-  assert.ok(Math.abs(staticExtent - 7.0667) < 0.01, `static extent ${staticExtent}`);
-  const staticDiameter = staticExtent * 2 * (12 / 16);
-  assert.ok(Math.abs(staticDiameter - 10.6) < 0.05, `static diameter ${staticDiameter}`);
-  assert.deepEqual(staticCircles.map(({ r }) => r), Array(8).fill(1.0), "pending static dots are thinner");
-  assert.deepEqual(staticCircles.map(({ cx, cy }) => [cx, cy]), runningCircles.map(({ cx, cy }) => [cx, cy]), "pending dots stay on the spinner's orbit without expanding");
   assert.deepEqual(runningCircles.map(({ r }) => r), Array(8).fill(1.6), "running spinner keeps its dot size");
   assert.deepEqual(runningCircles.map(({ opacity }) => opacity), ["0.22", "0.33", "0.44", "0.55", "0.66", "0.77", "0.88", "0.99"], "running spinner keeps its opacity gradient");
   const pendingMainDot = pendingHtml.match(/<span class="progress-task-dot" aria-hidden="true"><\/span><svg class="progress-task-dot-mobile"[^>]*>[\s\S]*?<\/svg>/)?.[0] ?? "";

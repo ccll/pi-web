@@ -75,16 +75,7 @@ export function nextProgressPanelModeState(
   }
 }
 
-// Both rings share the same eight-dot orbit of 6.0667 in the 16-unit viewBox.
-// The pending frame keeps the spinner's dot positions and only thins the dots
-// (1.0 vs 1.6), so its outer extent shrinks to 7.0667 instead of expanding
-// outward.
-const SPINNER_DOT_RADIUS = 1.6;
-const SPINNER_ORBIT_RADIUS = 6.0667;
-const PENDING_DOT_RADIUS = 1.0;
-
-function ProgressSpinnerDots({ pendingFrame = false }: { pendingFrame?: boolean }) {
-  const dotRadius = pendingFrame ? PENDING_DOT_RADIUS : SPINNER_DOT_RADIUS;
+function ProgressSpinnerDots() {
   return (
     <>
       {Array.from({ length: 8 }, (_, index) => {
@@ -92,14 +83,47 @@ function ProgressSpinnerDots({ pendingFrame = false }: { pendingFrame?: boolean 
         return (
           <circle
             key={index}
-            cx={8 + Math.sin(angle) * SPINNER_ORBIT_RADIUS}
-            cy={8 - Math.cos(angle) * SPINNER_ORBIT_RADIUS}
-            r={dotRadius}
+            cx={8 + Math.sin(angle) * 6.0667}
+            cy={8 - Math.cos(angle) * 6.0667}
+            r="1.6"
             fill="currentColor"
-            opacity={pendingFrame ? 1 : 0.22 + index * 0.11}
+            opacity={0.22 + index * 0.11}
           />
         );
       })}
+    </>
+  );
+}
+
+// The pending frame uses a 1:1 CSS-pixel grid (12px viewBox) with integer dot
+// centres so every dot has the same fractional pixel phase and rasterizes the
+// same size at DPR 1; the fractional coordinates of the rotating spinner made
+// some static dots look wider than others on a 1080p screen.
+const PENDING_DOT_RADIUS = 0.8;
+const PENDING_DOT_POSITIONS: readonly (readonly [number, number])[] = [
+  [6, 2],
+  [9, 3],
+  [10, 6],
+  [9, 9],
+  [6, 10],
+  [3, 9],
+  [2, 6],
+  [3, 3],
+];
+
+function ProgressPendingDots() {
+  return (
+    <>
+      {PENDING_DOT_POSITIONS.map(([cx, cy], index) => (
+        <circle
+          key={index}
+          cx={cx}
+          cy={cy}
+          r={PENDING_DOT_RADIUS}
+          fill="currentColor"
+          opacity="1"
+        />
+      ))}
     </>
   );
 }
@@ -131,8 +155,8 @@ function ProgressStatusIcon({
   if (!mainRing) {
     return (
       <span className="progress-spinner-static" aria-hidden="true">
-        <svg width="12" height="12" viewBox="0 0 16 16">
-          <ProgressSpinnerDots pendingFrame />
+        <svg width="12" height="12" viewBox="0 0 12 12">
+          <ProgressPendingDots />
         </svg>
       </span>
     );

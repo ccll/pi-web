@@ -294,3 +294,8 @@
 
 - [x] 50.1 `components/ProgressPanel.tsx`：移除 `PENDING_ORBIT_RADIUS`，待办静帧与进行中转圈共用 6.0667 轨道，仅圆点半径由 1.6 收细到 1.0，外径随之缩到约 10.6px（extent 7.0667）而不向外扩展
 - [x] 50.2 测试与场景：`components/ProgressPanel.test.mjs` 断言待办静帧 8 点坐标与进行中一致、圆点半径 1.0、外径约 10.6px；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与场景验证后快进合并回 main
+
+## 51. 待办静帧改用 1:1 像素网格保证 1080p 圆点大小均匀
+
+- [x] 51.1 `components/ProgressPanel.tsx`：待办静帧改为独立 `ProgressPendingDots`，12px SVG 使用 `viewBox="0 0 12 12"`（1:1 CSS 像素）与整数圆点坐标 `[6,2],[9,3],[10,6],[9,9],[6,10],[3,9],[2,6],[3,3]`、半径 0.8，所有圆点共享同一栅格相位，DPR 1 下不再因亚像素坐标出现大小不均；进行中旋转环保持原几何
+- [x] 51.2 测试与场景：`components/ProgressPanel.test.mjs` 断言待办静帧为 12px 1:1 viewBox、8 点整数坐标、半径 0.8、外径约 10.1px；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；刷新 SCN-PROGRESS-031 见证物；门禁与场景验证后快进合并回 main
