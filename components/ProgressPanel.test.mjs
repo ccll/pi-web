@@ -341,7 +341,7 @@ test("the main task timeline runs in history order with green history checks and
   assert.doesNotMatch(mainRow, /stroke-dasharray/);
   const dotRule = css.match(/\.progress-task-dot \{[^}]*\}/)?.[0] ?? "";
   assert.match(dotRule, /width: 11\.5px;[\s\S]*height: 11\.5px;[\s\S]*margin-top: 1\.25px;[\s\S]*margin-left: 0\.25px;/);
-  assert.match(dotRule, /border: 2px solid color-mix\(in srgb, var\(--text-dim\) 50%, transparent\);/);
+  assert.match(dotRule, /border: 2px solid color-mix\(in srgb, var\(--text-dim\) 65%, transparent\);/);
   assert.match(dotRule, /border-radius: 50%;/);
   assert.doesNotMatch(dotRule, /dashed/);
   const mainDotRule = css.match(/\.progress-main-row \.progress-task-dot \{[^}]*\}/)?.[0] ?? "";
@@ -349,7 +349,7 @@ test("the main task timeline runs in history order with green history checks and
   assert.doesNotMatch(mainDotRule, /border-style:/);
   const mobileDotRule = css.match(/\.progress-task-dot-mobile \{[^}]*\}/)?.[0] ?? "";
   assert.match(mobileDotRule, /display: none;[\s\S]*width: 12px;[\s\S]*height: 12px;[\s\S]*margin-top: 1px;/);
-  assert.match(mobileDotRule, /color: color-mix\(in srgb, var\(--text-dim\) 50%, transparent\);/);
+  assert.match(mobileDotRule, /color: color-mix\(in srgb, var\(--text-dim\) 65%, transparent\);/);
   assert.match(css, /\.progress-task-icon \{[^}]*color: var\(--success\);/);
   assert.match(css, /\.progress-task-icon-fill \{[^}]*fill: color-mix\(in srgb, var\(--success\) 16%, transparent\);/);
   assert.doesNotMatch(css, /\.progress-main-task > \.progress-task-list \{[^}]*border-left/);
