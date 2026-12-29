@@ -139,7 +139,6 @@ type AutoNameStatus =
 const TOP_BAR_ICON_BUTTON_SIZE = "var(--top-bar-height)";
 // One history tab, for the folder it was opened on (a terminal tab carries its cwd the same way).
 const GIT_HISTORY_TAB_ID = "git:history";
-const BACKGROUND_TASKS_TAB_ID = "background-tasks";
 const AGENT_PANEL_WIDTH = 420;
 // pi's built-in tools that never change a file; any other tool may (#1144).
 const READ_ONLY_TOOL_NAMES = new Set(PRESET_READ_ONLY);
@@ -347,9 +346,6 @@ export function AppShell() {
   const [rightPanelOpen, setRightPanelOpen] = useState(false);
   const rightPanelOpenRef = useRef(rightPanelOpen);
   rightPanelOpenRef.current = rightPanelOpen;
-  const [backgroundTasksOpen, setBackgroundTasksOpen] = useState(false);
-  const backgroundTasksOpenRef = useRef(backgroundTasksOpen);
-  backgroundTasksOpenRef.current = backgroundTasksOpen;
   const [rightPanelExpanded, setRightPanelExpanded] = useState(false);
   const rightPanelFullWidth = rightPanelOpen && rightPanelExpanded && !isMobile;
   useEffect(() => {
@@ -532,6 +528,12 @@ export function AppShell() {
       setActiveTopPanel((panel) => panel === "agents" ? null : panel);
     }
   }, [activeSessionFamily]);
+
+  useEffect(() => {
+    if (!selectedSession) {
+      setActiveTopPanel((panel) => panel === "tasks" ? null : panel);
+    }
+  }, [selectedSession]);
 
   useEffect(() => {
     if (rightPanelFullWidth) setActiveTopPanel(null);
@@ -722,7 +724,6 @@ export function AppShell() {
   const liveSessionPanel = useCallback((): SavedPanelState => ({
     open: rightPanelOpenRef.current,
     activeTabId: activeFileTabIdRef.current,
-    ...(backgroundTasksOpenRef.current ? { backgroundTasksOpen: true } : {}),
   }), []);
   const setLiveSessionPanel = useCallback((state: SavedPanelState) => {
     if (activeFileTabIdRef.current !== state.activeTabId) {
@@ -732,10 +733,6 @@ export function AppShell() {
     if (rightPanelOpenRef.current !== state.open) {
       rightPanelOpenRef.current = state.open;
       setRightPanelOpen(state.open);
-    }
-    if (state.backgroundTasksOpen !== undefined && backgroundTasksOpenRef.current !== state.backgroundTasksOpen) {
-      backgroundTasksOpenRef.current = state.backgroundTasksOpen;
-      setBackgroundTasksOpen(state.backgroundTasksOpen);
     }
   }, []);
   const readSessionPanel = useCallback((sessionId: string): SavedPanelState => {
@@ -748,19 +745,10 @@ export function AppShell() {
     if (panelOwnerRef.current === owner) {
       const current = liveSessionPanel();
       const updated = updater(current);
-      if (
-        updated.open === current.open
-        && updated.activeTabId === current.activeTabId
-        && (updated.backgroundTasksOpen === undefined || updated.backgroundTasksOpen === current.backgroundTasksOpen)
-      ) return;
+      if (updated.open === current.open && updated.activeTabId === current.activeTabId) return;
       setLiveSessionPanel({
         open: updated.open,
         activeTabId: updated.activeTabId,
-        ...(updated.backgroundTasksOpen !== undefined
-          ? { backgroundTasksOpen: updated.backgroundTasksOpen }
-          : current.backgroundTasksOpen !== undefined
-            ? { backgroundTasksOpen: current.backgroundTasksOpen }
-            : {}),
       });
       return;
     }
@@ -842,7 +830,7 @@ export function AppShell() {
     [agentTabs, panelOwner],
   );
   const livePanelRef = useRef<PanelWorkspaceState>(emptyPanelWorkspace());
-  livePanelRef.current = { fileTabs, gitHistoryCwd, activeTabId: activeFileTabId, open: rightPanelOpen, ...(backgroundTasksOpen ? { backgroundTasksOpen: true } : {}) };
+  livePanelRef.current = { fileTabs, gitHistoryCwd, activeTabId: activeFileTabId, open: rightPanelOpen };
   const sideTabOwnerRef = useRef<string | null>(null);
   const sideTabsReadyRef = useRef(false);
   const sideTabsSavedOnWorkspaceSwitchRef = useRef(false);
@@ -895,12 +883,6 @@ export function AppShell() {
       filePath: gitHistoryCwd,
       kind: "git" as const,
     }] : []),
-    ...(backgroundTasksOpen ? [{
-      id: BACKGROUND_TASKS_TAB_ID,
-      label: backgroundTasksCopy(locale).title,
-      filePath: backgroundTasksCopy(locale).title,
-      kind: "tasks" as const,
-    }] : []),
   ], panelTabOrder);
   // A closed tab leaves the saved order, so reopening it appends it like any new tab.
   // A key that changes only with the ids, in JSON: a file tab's id holds its path, and a
@@ -925,7 +907,6 @@ export function AppShell() {
   for (const workspace of panelWorkspacesRef.current.values()) {
     for (const tab of workspace.fileTabs) parkedPanelTabIds.push(tab.id);
     if (workspace.gitHistoryCwd) parkedPanelTabIds.push(GIT_HISTORY_TAB_ID);
-    if (workspace.backgroundTasksOpen) parkedPanelTabIds.push(BACKGROUND_TASKS_TAB_ID);
   }
   const livePanelTabIdsKey = JSON.stringify([...new Set([
     ...panelTabs.map((tab) => tab.id),
@@ -1043,9 +1024,6 @@ export function AppShell() {
     setGitHistoryCwd(next.gitHistoryCwd);
     activeFileTabIdRef.current = next.activeTabId;
     rightPanelOpenRef.current = next.open;
-    const nextBackgroundTasksOpen = next.backgroundTasksOpen === true;
-    backgroundTasksOpenRef.current = nextBackgroundTasksOpen;
-    setBackgroundTasksOpen(nextBackgroundTasksOpen);
     panelOwnerRef.current = nextOwner;
     livePanelRef.current = { ...next };
     setActiveFileTabId(next.activeTabId);
@@ -1160,7 +1138,6 @@ export function AppShell() {
       if (tabId.startsWith("file:")) return fileTabs.some((tab) => tab.id === tabId);
       if (tabId.startsWith(LONG_LIVED_UI_TAB_PREFIX)) return longLivedTabs.some((tab) => tab.id === tabId);
       if (tabId === GIT_HISTORY_TAB_ID) return gitHistoryCwd !== null;
-      if (tabId === BACKGROUND_TASKS_TAB_ID) return backgroundTasksOpen;
       return ownerTerminals.some((tab) => tab.id === tabId);
     };
     if (tabAvailable(activeFileTabId)) return;
@@ -1177,7 +1154,7 @@ export function AppShell() {
       ?? null;
     setActiveFileTabId(fallback);
     if (fallback === null) setRightPanelOpen(false);
-  }, [activeFileTabId, backgroundTasksOpen, browserTabs, fileTabs, gitHistoryCwd, longLivedTabs, panelOwner, selectedSession?.id, sideTabOwner, terminalTabs, visibleAgentTabs]);
+  }, [activeFileTabId, browserTabs, fileTabs, gitHistoryCwd, longLivedTabs, panelOwner, selectedSession?.id, sideTabOwner, terminalTabs, visibleAgentTabs]);
   // Suppresses sessionKey bump in handleCwdChange during the initial URL restore
   const suppressCwdBumpRef = useRef(false);
   // Set when the session the URL linked to is gone: the project the sidebar
@@ -1864,13 +1841,11 @@ export function AppShell() {
   // The native background-tasks panel: `/tasks`, `/bg-tasks`, or the `bg ...` status cell.
   const handleOpenBackgroundTasks = useCallback(() => {
     if (!selectedSessionRef.current) return;
-    setBackgroundTasksOpen(true);
-    backgroundTasksOpenRef.current = true;
-    setActiveFileTabId(BACKGROUND_TASKS_TAB_ID);
-    activeFileTabIdRef.current = BACKGROUND_TASKS_TAB_ID;
-    setRightPanelOpen(true);
-    rightPanelOpenRef.current = true;
-    if (isMobile) setSidebarOpen(false);
+    if (isMobile) {
+      setSidebarOpen(false);
+      setMobileToolbarMoreOpen(false);
+    }
+    setActiveTopPanel("tasks");
   }, [isMobile]);
 
   // A terminal's + button: another shell in the same folder, in a tab of its own.
@@ -2050,14 +2025,6 @@ export function AppShell() {
       // Nothing of the history panel outlives its tab: the next opening reads again.
       const next = panelTabAfterClosing(panelStripIds, [tabId]);
       setGitHistoryCwd(null);
-      setActiveFileTabId((current) => (current === tabId ? next : current));
-      if (!next) setRightPanelOpen(false);
-      return;
-    }
-    if (tabId === BACKGROUND_TASKS_TAB_ID) {
-      const next = panelTabAfterClosing(panelStripIds, [tabId]);
-      setBackgroundTasksOpen(false);
-      backgroundTasksOpenRef.current = false;
       setActiveFileTabId((current) => (current === tabId ? next : current));
       if (!next) setRightPanelOpen(false);
       return;
@@ -2529,6 +2496,49 @@ export function AppShell() {
 
   const renderChatToolbarActions = (mobile: boolean) => {
     if (!mobile && !showChat) return null;
+    const renderBackgroundTasksButton = (mobileButton: boolean) => {
+      const label = backgroundTasksCopy(locale).toolbarLabel;
+      const title = backgroundTasksCopy(locale).title;
+      return (
+        <button
+          type="button"
+          data-top-panel-button="tasks"
+          onClick={() => toggleTopPanel("tasks", mobileButton)}
+          disabled={!selectedSession}
+          title={title}
+          aria-label={title}
+          aria-pressed={activeTopPanel === "tasks"}
+          style={{
+            display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+            width: mobileButton ? TOP_BAR_ICON_BUTTON_SIZE : undefined,
+            height: "100%", padding: mobileButton ? 0 : "0 12px",
+            background: activeTopPanel === "tasks" ? "var(--bg-selected)" : "none",
+            border: "none",
+            borderTop: activeTopPanel === "tasks" ? "2px solid var(--accent)" : "2px solid transparent",
+            borderRight: "1px solid var(--border)",
+            color: activeTopPanel === "tasks" ? "var(--text)" : selectedSession ? "var(--text-muted)" : "var(--text-dim)",
+            cursor: selectedSession ? "pointer" : "not-allowed",
+            opacity: selectedSession ? 1 : 0.45,
+            flexShrink: 0, fontSize: 11, whiteSpace: "nowrap",
+          }}
+          onMouseEnter={(event) => {
+            if (!selectedSession) return;
+            event.currentTarget.style.color = "var(--text)";
+          }}
+          onMouseLeave={(event) => {
+            event.currentTarget.style.color = activeTopPanel === "tasks"
+              ? "var(--text)"
+              : selectedSession ? "var(--text-muted)" : "var(--text-dim)";
+          }}
+          data-mobile-toolbar-action={mobileButton ? "tasks" : undefined}
+        >
+          <svg width={mobileButton ? 16 : 12} height={mobileButton ? 16 : 12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: activeTopPanel === "tasks" ? "var(--accent)" : "var(--text-dim)", flexShrink: 0 }} aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h10" /><circle cx="19" cy="18" r="2" />
+          </svg>
+          {!mobileButton && <span className="top-bar-label">{label}</span>}
+        </button>
+      );
+    };
     return (
       <div style={{ display: "flex", alignItems: "stretch", height: "100%" }}>
         <button
@@ -2779,6 +2789,7 @@ export function AppShell() {
           </svg>
           {!mobile && <span className="top-bar-label">{translate("tools.label")}</span>}
         </button>
+        {renderBackgroundTasksButton(mobile)}
       </div>
     );
   };
@@ -3323,8 +3334,9 @@ export function AppShell() {
               top: topPanelPos.top,
               left: topPanelPos.left,
               width: topPanelPos.width,
-              maxHeight: `calc(100dvh - ${topPanelPos.top}px)`,
-              overflowY: "auto",
+              ...(activeTopPanel === "tasks"
+                ? { height: `min(620px, calc(100dvh - ${topPanelPos.top}px))`, overflowY: "hidden" }
+                : { maxHeight: `calc(100dvh - ${topPanelPos.top}px)`, overflowY: "auto" }),
               zIndex: 500,
             }}>
               {activeTopPanel === "agents" && activeSessionFamily && selectedSession && (
@@ -3572,6 +3584,11 @@ export function AppShell() {
                        {translate("session.load")}
                     </div>
                   )}
+                </div>
+              )}
+              {activeTopPanel === "tasks" && selectedSession && (
+                <div className="bg-tasks-popover" style={{ boxShadow: "0 10px 28px rgba(0,0,0,0.10)" }}>
+                  <BackgroundTasksPanel sessionId={selectedSession.id} active={activeTopPanel === "tasks"} />
                 </div>
               )}
               {activeTopPanel === "debug" && (
@@ -3863,15 +3880,7 @@ export function AppShell() {
               />
             </div>
           )}
-          {backgroundTasksOpen && selectedSession && (
-            <div hidden={activeFileTabId !== BACKGROUND_TASKS_TAB_ID} style={{ width: "100%", height: "100%" }}>
-              <BackgroundTasksPanel
-                sessionId={selectedSession.id}
-                active={rightPanelOpen && activeFileTabId === BACKGROUND_TASKS_TAB_ID}
-              />
-            </div>
-          )}
-          {!activeFileTab?.filePath && !browserTabs.some((tab) => tab.id === activeFileTabId && tab.sessionId === selectedSession?.id) && !terminalTabs.some((tab) => tab.id === activeFileTabId && tab.owner === panelOwner) && !activeAgentTab && !activeLongLivedTab && !(gitHistoryCwd && activeFileTabId === GIT_HISTORY_TAB_ID) && !(backgroundTasksOpen && activeFileTabId === BACKGROUND_TASKS_TAB_ID) && (
+          {!activeFileTab?.filePath && !browserTabs.some((tab) => tab.id === activeFileTabId && tab.sessionId === selectedSession?.id) && !terminalTabs.some((tab) => tab.id === activeFileTabId && tab.owner === panelOwner) && !activeAgentTab && !activeLongLivedTab && !(gitHistoryCwd && activeFileTabId === GIT_HISTORY_TAB_ID) && (
             <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-dim)", fontSize: 12 }}>
                {translate("files.noneOpen")}
             </div>

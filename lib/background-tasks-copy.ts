@@ -11,6 +11,7 @@ import { useI18n } from "@/hooks/useI18n";
 
 const en = {
   title: "Background tasks",
+  toolbarLabel: "Tasks",
   loading: "Loading…",
   refresh: "Refresh",
   stopAll: "Stop all",
@@ -90,6 +91,7 @@ export type BackgroundTasksText = (key: keyof BackgroundTasksCopy, params?: Tran
 
 const zhCN: BackgroundTasksCopy = {
   title: "后台任务",
+  toolbarLabel: "任务",
   loading: "加载中…",
   refresh: "刷新",
   stopAll: "全部停止",
@@ -166,6 +168,7 @@ const zhCN: BackgroundTasksCopy = {
 
 const zhTW: BackgroundTasksCopy = {
   title: "背景工作",
+  toolbarLabel: "任務",
   loading: "載入中…",
   refresh: "重新整理",
   stopAll: "全部停止",
@@ -242,6 +245,7 @@ const zhTW: BackgroundTasksCopy = {
 
 const ko: BackgroundTasksCopy = {
   title: "백그라운드 작업",
+  toolbarLabel: "작업",
   loading: "불러오는 중…",
   refresh: "새로고침",
   stopAll: "모두 중지",
@@ -318,6 +322,7 @@ const ko: BackgroundTasksCopy = {
 
 const ru: BackgroundTasksCopy = {
   title: "Фоновые задачи",
+  toolbarLabel: "Задачи",
   loading: "Загрузка…",
   refresh: "Обновить",
   stopAll: "Остановить все",

@@ -84,7 +84,7 @@ test("the desktop bar's labels give way to their icons when the bar itself is to
     assert.ok(labels.length > 0, name);
     for (const label of labels) assert.match(label, /top-bar-label/, `${name}: ${label}`);
   }
-  assert.equal([...actions.matchAll(/className="top-bar-label"/g)].length, 5, "history, title, branches, system, tools");
+  assert.equal([...actions.matchAll(/className="top-bar-label"/g)].length, 6, "history, title, branches, system, tools, tasks");
 });
 
 test("the size container holds none of the bar's fixed panels, so they open where they did", () => {

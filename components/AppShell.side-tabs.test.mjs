@@ -213,7 +213,6 @@ test("switchPanelOwner saves the current side tabs before active/open change and
     agentTabs: state.agentTabs,
     activeFileTabIdRef: { current: "agent:side-a" },
     rightPanelOpenRef: { current: true },
-    backgroundTasksOpenRef: { current: false },
     sideTabsReadyRef: { current: true },
     sideTabOwnerRef: { current: "main-a" },
     sideTabsSavedOnWorkspaceSwitchRef: { current: false },
@@ -232,7 +231,6 @@ test("switchPanelOwner saves the current side tabs before active/open change and
       context.rightPanelOpenRef.current = value;
       context.livePanelRef.current.open = value;
     },
-    setBackgroundTasksOpen(value) { context.backgroundTasksOpen = value; },
   });
   vm.runInContext(`${stripTypeScriptTypes(source.slice(start, end))}\nswitchPanelOwner("session:main-b")`, context);
   assert.deepEqual(saved, [{ key: "main-a", tabs: [state.agentTabs[0]], activeId: "agent:side-a", open: true }]);

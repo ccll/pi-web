@@ -393,3 +393,38 @@ test("the panel stylesheet uses theme tokens and is imported by the layout", () 
   const layout = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
   assert.match(layout, /import "\.\/background-tasks\.css";/);
 });
+
+test("the tasks panel lives in the top-bar dropdown, not a right-panel tab", () => {
+  const shell = readFileSync(new URL("./AppShell.tsx", import.meta.url), "utf8");
+  // The bar's Tasks button toggles the top panel with its localized toolbar label.
+  assert.match(shell, /data-top-panel-button="tasks"/);
+  assert.match(shell, /onClick=\{\(\) => toggleTopPanel\("tasks", mobileButton\)\}/);
+  assert.match(shell, /aria-pressed=\{activeTopPanel === "tasks"\}/);
+  assert.match(shell, /backgroundTasksCopy\(locale\)\.toolbarLabel/);
+  assert.match(shell, /<span className="top-bar-label">\{label\}<\/span>/);
+
+  // The shared top-panel wrapper bounds the tasks dropdown and scrolls it inside.
+  const topPanelStart = shell.indexOf("Top panel dropdown");
+  const topPanelEnd = shell.indexOf("{agentStripMembers", topPanelStart);
+  assert.ok(topPanelStart !== -1 && topPanelEnd > topPanelStart);
+  const topPanel = shell.slice(topPanelStart, topPanelEnd);
+  assert.match(topPanel, /activeTopPanel === "tasks" && selectedSession/);
+  assert.match(topPanel, /<div className="bg-tasks-popover"/);
+  assert.match(topPanel, /<BackgroundTasksPanel sessionId=\{selectedSession\.id\} active=\{activeTopPanel === "tasks"\} \/>/);
+  assert.match(topPanel, /height: `min\(620px, calc\(100dvh - \$\{topPanelPos\.top\}px\)\)`/);
+  assert.match(topPanel, /overflowY: "hidden"/);
+
+  // The old right-panel tab state, tab id and parked-tab entry are gone.
+  assert.doesNotMatch(shell, /BACKGROUND_TASKS_TAB_ID/);
+  assert.doesNotMatch(shell, /backgroundTasksOpen/);
+  assert.doesNotMatch(shell, /kind: "tasks"/);
+
+  // The status cell and `/tasks` / `/bg-tasks` open the top panel, not the right panel.
+  const openStart = shell.indexOf("const handleOpenBackgroundTasks = useCallback");
+  const openEnd = shell.indexOf("\n  // A terminal's + button", openStart);
+  assert.ok(openStart !== -1 && openEnd > openStart);
+  const open = shell.slice(openStart, openEnd);
+  assert.match(open, /if \(!selectedSessionRef\.current\) return;/);
+  assert.match(open, /setActiveTopPanel\("tasks"\)/);
+  assert.doesNotMatch(open, /setRightPanelOpen|setBackgroundTasksOpen|setActiveFileTabId|activeFileTabIdRef|rightPanelOpenRef/);
+});

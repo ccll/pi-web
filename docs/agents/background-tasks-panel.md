@@ -1,7 +1,7 @@
 # Native background-tasks panel (fork-only)
 
-A right-panel tab that lists, inspects, tails logs, stops, reruns and reads results of background
-tasks when a pi-web session has `pi-background-tasks` loaded. It speaks the extension's public
+A top-bar dropdown panel that lists, inspects, tails logs, stops, reruns and reads results of
+background tasks when a pi-web session has `pi-background-tasks` loaded. It speaks the extension's public
 EventBus host API v1 (`pi-background-tasks:host:request:v1` /
 `pi-background-tasks:host:response:v1`, schemas `pi-background-tasks.host-request.v1` /
 `pi-background-tasks.host-response.v1`); pi-background-tasks is unchanged and no pi-web-only
@@ -32,7 +32,8 @@ extension API is added.
   404 for not found, 503 for unavailable / closed / busy / lease / timeout, 500 otherwise. It
   never starts a session.
 - `lib/background-tasks-copy.ts`: the panel's own short-copy table for en, zh-CN, zh-TW, ko, ru
-  and ar (English fallback), like the context and progress tables.
+  and ar (English fallback), like the context and progress tables, including the bar's
+  `toolbarLabel`.
 - `components/BackgroundTasksPanel.tsx`: pure `BackgroundTasksPanelView` plus hook-driven
   `BackgroundTasksPanel({ sessionId, active })`. Each session mounts its own state. It fetches
   the list on activation and polls every 1 s only while active and the page is visible, never
@@ -43,16 +44,18 @@ extension API is added.
   guard double clicks and show inline status/error text. The output `<pre>` follows the tail at
   the bottom, pauses when scrolled up, and resumes at the bottom or with Follow; `LOG_UNAVAILABLE`
   is a calm no-output/not-found message. An unavailable list stops polling and offers Retry.
-- `app/background-tasks.css`: theme-token-only styles for the panel, list rows, detail facts,
-  output tail, result view and phone/narrow-container layouts; imported in `app/layout.tsx`.
-- `components/AppShell.tsx`, `components/session-panel-state.ts`, `components/TabBar.tsx`: the
-  right-panel tab (`BACKGROUND_TASKS_TAB_ID = "background-tasks"`, kind `tasks`, localized
-  `backgroundTasksCopy(locale).title`, SVG icon). `backgroundTasksOpen` is optional in
-  `PanelWorkspaceState` / `SavedPanelState`, preserved through park/restore with conditional
-  spread so workspaces without it keep their exact shape, restored in `switchPanelOwner`, included
-  in parked tab ids and the repair-effect availability check, and excluded from the empty-panel
-  placeholder. The panel is lazy-loaded through `dynamic` and `loadPagePart` and rendered when the
-  flag is open and a selected session exists.
+- `app/background-tasks.css`: theme-token-only styles for the panel, its `.bg-tasks-popover`
+  wrapper, list rows, detail facts, output tail, result view and phone/narrow-container layouts;
+  imported in `app/layout.tsx`.
+- `components/AppShell.tsx` and `lib/top-panel-dismiss.ts`: the top-bar Tasks button
+  (`data-top-panel-button="tasks"`, localized `backgroundTasksCopy(locale).title` for its title
+  and aria-label, `toolbarLabel` for the desktop label), disabled without a selected session, in
+  the desktop toolbar group and the phone More menu. It toggles the `tasks` top panel. The shared
+  top-panel wrapper bounds that dropdown to `min(620px, calc(100dvh - top))` with internal
+  scrolling; the `.bg-tasks-popover` wrapper supplies the panel background, bottom border and
+  session-info shadow. The panel is lazy-loaded through `dynamic` and `loadPagePart` and rendered
+  only while `activeTopPanel === "tasks"` and a selected session exists; an effect closes it when
+  the selected session becomes null.
 - `components/ChatWindow.tsx` and `components/ExtensionStatusBar.tsx`: the main chat wraps the
   composer send handler so an exact trimmed `/tasks` or `/bg-tasks` with no arguments, when the
   slash command list has an extension command of that name whose description mentions background
@@ -66,13 +69,13 @@ extension API is added.
 
 ## Entry points and behavior
 
-Click the `bg …` extension status cell, or type `/tasks` or `/bg-tasks` with no arguments in a
-session's main composer. Both open the right-panel tab for the selected session. The status cell
-exists only while the session wrapper has statuses; the slash interception needs an extension
-command matching the name and a description mentioning background tasks. Panel chats (subagent
-and side-chat tabs) do not receive the handler. Closing the tab clears the flag and falls back to
-the previous tab through `panelTabAfterClosing`; switching sessions parks and restores the flag
-with the session workspace. The route never starts a session.
+Click the `bg …` extension status cell, the top-bar Tasks button, or type `/tasks` or `/bg-tasks`
+with no arguments in a session's main composer. All open the top-bar dropdown for the selected
+session. The status cell exists only while the session wrapper has statuses; the slash
+interception needs an extension command matching the name and a description mentioning background
+tasks. Panel chats (subagent and side-chat tabs) do not receive the handler. The dropdown closes
+on Escape, on a press outside the bar, or when the selected session becomes null. The route never
+starts a session.
 
 Polling stops when the panel is inactive, the page is hidden (`usePageHidden`), or the route says
 the host is unavailable (or answers `{ available: false }`). A later activation or Retry starts
@@ -89,10 +92,9 @@ one fetch again; other list errors show a retryable banner while subsequent poll
 - `lib/background-tasks-types.test.mjs`: sorting, display name fallback, duration/bytes formatting,
   slash-command predicate and fusion failure text.
 - `components/BackgroundTasksPanel.test.mjs`: list/detail/unavailable/result states, unread dots,
-  output tail metadata and CSS theme tokens/import.
+  output tail metadata, CSS theme tokens/import, and the AppShell top-bar button and dropdown
+  wiring.
 - `app/api/sessions/background-tasks-route.test.mjs`: available false, query clamps, POST actions,
   validation and host error status mapping.
-- `components/session-panel-state.test.mjs`: `backgroundTasksOpen` park/restore and older shapes.
 - `components/ExtensionStatusBar.test.mjs`: background-tasks button with/without handler, custom
-  footer and click behavior; `components/AppShell.session-panel.test.mjs` repair harness covers
-  the new state.
+  footer and click behavior.

@@ -1,10 +1,10 @@
 /**
- * How the top bar's panels (agents, branches, system prompt, tools, session info, debug) close
- * without their button: Escape for each of them, a press outside the bar for all but Debug.
+ * How the top bar's panels (agents, branches, system prompt, tools, session info, debug, tasks)
+ * close without their button: Escape for each of them, a press outside the bar for all but Debug.
  * Client-safe: the document and the bar are passed in, so tests can hand over stand-ins.
  */
 
-export type TopPanel = "agents" | "branches" | "system" | "tools" | "session" | "debug";
+export type TopPanel = "agents" | "branches" | "system" | "tools" | "session" | "debug" | "tasks";
 
 /**
  * Whether a press outside the top bar closes the panel. The Debug panel is there to watch the chat

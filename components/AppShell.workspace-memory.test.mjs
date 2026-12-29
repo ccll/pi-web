@@ -52,7 +52,6 @@ function addPanelHarness(context) {
   };
   const activeFileTabIdRef = { current: context.activeFileTabId };
   const rightPanelOpenRef = { current: context.rightPanelOpen };
-  context.backgroundTasksOpenRef = { current: false };
   context.panelWorkspacesRef = panelWorkspacesRef;
   context.livePanelRef = livePanelRef;
   context.panelOwnerRef = panelOwnerRef;

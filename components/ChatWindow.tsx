@@ -149,7 +149,7 @@ interface Props {
   /** Files dropped onto the chat were written into the working directory. */
   onFilesUploaded?: () => void;
   onOpenSubagent?: (sessionId: string, label: string) => void;
-  /** Opens the fork-only native background-tasks right-panel tab (`/tasks` or the `bg ...` status). */
+  /** Opens the fork-only native background-tasks top-bar panel (`/tasks` or the `bg ...` status). */
   onOpenBackgroundTasks?: () => void;
   quoteSelectionEnabled?: boolean;
   initialPrompt?: string;

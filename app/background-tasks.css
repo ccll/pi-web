@@ -1,5 +1,17 @@
 /* The native background-tasks panel (components/BackgroundTasksPanel.tsx).
-   A theme-token right-panel tab over the extension's public host v1 API. */
+   A theme-token top-bar dropdown over the extension's public host v1 API. */
+
+.bg-tasks-popover {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+}
+
+.bg-tasks-popover .bg-tasks-panel {
+  background: var(--bg-panel);
+}
 
 .bg-tasks-panel {
   box-sizing: border-box;

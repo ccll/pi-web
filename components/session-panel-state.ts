@@ -24,8 +24,6 @@ export interface PanelWorkspaceState {
   gitHistoryCwd: string | null;
   activeTabId: string | null;
   open: boolean;
-  /** The fork-only background-tasks tab is open in this workspace. */
-  backgroundTasksOpen?: boolean;
 }
 
 // A parked workspace keeps the generation its tabs were live in: the viewer
@@ -57,7 +55,6 @@ export function switchPanelWorkspace(
     gitHistoryCwd: parked.gitHistoryCwd,
     activeTabId: parked.activeTabId,
     open: parked.open,
-    ...(parked.backgroundTasksOpen !== undefined ? { backgroundTasksOpen: parked.backgroundTasksOpen } : {}),
   };
 }
 
@@ -98,7 +95,6 @@ export function rekeyPanelOwner(
 export interface SavedPanelState {
   open: boolean;
   activeTabId: string | null;
-  backgroundTasksOpen?: boolean;
 }
 
 export function savedPanelState(
@@ -111,7 +107,6 @@ export function savedPanelState(
     : {
       open: saved.open,
       activeTabId: saved.activeTabId,
-      ...(saved.backgroundTasksOpen !== undefined ? { backgroundTasksOpen: saved.backgroundTasksOpen } : {}),
     };
 }
 
@@ -125,13 +120,11 @@ export function updateParkedPanel(
   const next = updater({
     open: existing.open,
     activeTabId: existing.activeTabId,
-    ...(existing.backgroundTasksOpen !== undefined ? { backgroundTasksOpen: existing.backgroundTasksOpen } : {}),
   });
   states.set(owner, {
     ...existing,
     open: next.open,
     activeTabId: next.activeTabId,
-    ...(next.backgroundTasksOpen !== undefined ? { backgroundTasksOpen: next.backgroundTasksOpen } : {}),
   });
 }
 
