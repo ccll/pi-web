@@ -91,7 +91,7 @@ export type BackgroundTasksText = (key: keyof BackgroundTasksCopy, params?: Tran
 
 const zhCN: BackgroundTasksCopy = {
   title: "后台任务",
-  toolbarLabel: "任务",
+  toolbarLabel: "后台",
   loading: "加载中…",
   refresh: "刷新",
   stopAll: "全部停止",
