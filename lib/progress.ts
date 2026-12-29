@@ -688,6 +688,15 @@ export function progressStaleReminderText(state: ProgressState, toolCalls: numbe
   ].join("\n"));
 }
 
+/** Appended to a tool result when a new turn's work starts after the current main task completed. */
+export function progressCompletedPlanReminderText(state: ProgressState): string {
+  return progressReminderBlock([
+    "The current main task is complete:",
+    progressTaskListText(state),
+    "If this turn starts a new multi-step task (3+ distinct actions or more than a few minutes), call update_progress now with a new main task title (different from the completed one) and its own subtask list, marking the first subtask in_progress; the completed main task archives to the panel history. Ignore this if this turn is trivial or purely conversational.",
+  ].join("\n"));
+}
+
 /** Appended to a subagent start result when a plan is still open. */
 export function progressSubagentStartedReminderText(state: ProgressState): string {
   return progressReminderBlock([
@@ -706,6 +715,13 @@ export function progressSubagentFinishedReminderText(state: ProgressState): stri
 
 /** Injected once into the first model request after a compaction that hid the plan from context. */
 export function progressCompactionResyncText(state: ProgressState): string {
+  if (progressIsComplete(state)) {
+    return progressReminderBlock([
+      "Your progress list survived compaction and its main task is complete:",
+      progressTaskListText(state),
+      "If you continue with a new multi-step task, call update_progress with a new main task title and its own subtask list; the completed main task archives to the panel history.",
+    ].join("\n"));
+  }
   return progressReminderBlock([
     "Your progress list survived compaction. Current list (send the current main task title and the complete subtask list in plan order when you call it):",
     progressTaskListText(state),

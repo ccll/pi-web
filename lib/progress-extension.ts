@@ -1,5 +1,5 @@
 import { Type } from "typebox";
-import { defineTool, type InlineExtension } from "@earendil-works/pi-coding-agent";
+import { defineTool, type InlineExtension, type ToolResultEvent, type ToolResultEventResult } from "@earendil-works/pi-coding-agent";
 import { isRecord } from "./is-record";
 import {
   PROGRESS_DATA_VERSION,
@@ -11,6 +11,7 @@ import {
   createClearedProgressState,
   nextProgressState,
   progressCompactionResyncText,
+  progressCompletedPlanReminderText,
   progressIsComplete,
   progressNoPlanReminderText,
   progressResultText,
@@ -50,8 +51,8 @@ const PROGRESS_PARAMETERS = Type.Object({
 });
 
 const PROGRESS_DESCRIPTION = [
-  "Track multi-step work in the progress panel beside the conversation: one main task title with its in-progress, completed and upcoming subtasks.",
-  "Every call sends the current main task title (a string) and the complete subtask list in plan order; several subtasks may be in_progress at once. The main task is complete when every subtask is completed; a different main task title after the previous one is completed archives it to the panel history; renaming an open main task edits it. Pass an empty tasks array without mainTask to clear the panel. Use it when the work needs 3+ distinct actions or will take more than a few minutes; skip one-shot questions, a single trivial edit and purely conversational replies.",
+  "Track multi-step work in the progress panel beside the conversation: one current main task title with its subtasks plus the completed main tasks in history.",
+  "Every call sends the current main task title (a string) and the complete subtask list in plan order; several subtasks may be in_progress at once. The main task is complete when every subtask is completed; a different main task title after the previous one is completed archives it to the panel history; renaming an open main task edits it. Start a new main task for each new multi-step block of work in a long session. Pass an empty tasks array without mainTask to clear the panel. Use it when the work needs 3+ distinct actions or will take more than a few minutes; skip one-shot questions, a single trivial edit and purely conversational replies.",
   'Argument example: {"mainTask":"Fix the bug","tasks":[{"title":"Reproduce","status":"completed"},{"title":"Fix it","status":"in_progress"},{"title":"Verify","status":"pending"}]}. Clear the panel with {"tasks":[]}.',
 ].join("\n");
 
@@ -64,6 +65,7 @@ const PROGRESS_GUIDELINES = [
   "With update_progress, mark a subtask completed as soon as it is done and the next one in_progress before starting it; never batch completions or leave finished work in_progress. Completing every subtask completes the main task.",
   "With update_progress, prefer one subtask in_progress at a time; several subtasks may be in_progress at once only when they genuinely run in parallel.",
   "Keep one main task per block of work in update_progress; a different title while the previous main task is still open edits the current main task, while a different title after it is completed archives the completed one in the panel history.",
+  "When a new user turn starts a new multi-step block of work after the previous main task is complete, call update_progress with a new mainTask title (a different title from the completed one) and its own subtasks; the completed main task archives in the panel history so a long session keeps every task and its subtasks in the panel record.",
   "When delegating a subtask to a subagent with the Agent tool, use update_progress to mark that subtask in_progress before the call and call update_progress immediately when the subagent finishes or reports (a foreground result or a background notification), marking the completed delegated subtasks completed and the next subtask in_progress; never leave delegated subtasks pending through many tool calls and close them together in one final update.",
 ];
 
@@ -114,9 +116,29 @@ export function createProgressExtension(options: ProgressExtensionOptions = {}):
 
       let toolCallsSinceProgress = 0;
       let resyncAfterCompact = false;
+      // True from the start of a turn/input until the model calls update_progress
+      // again: a completed plan is only nudged for a new main task when the work
+      // starts after the completion, never during the same turn's wrap-up.
+      let completedPlanAtTurnStart = false;
 
-      pi.on("agent_start", () => {
+      const withReminder = (event: ToolResultEvent, text: string): ToolResultEventResult => ({
+        content: [...event.content, { type: "text", text: `\n\n${text}` }],
+        ...(event.structuredContent !== undefined ? { structuredContent: event.structuredContent } : {}),
+      });
+
+      pi.on("agent_start", (_event, ctx) => {
         toolCallsSinceProgress = 0;
+        const state = readSessionProgress(ctx.sessionManager.getBranch());
+        completedPlanAtTurnStart = state !== null && progressIsComplete(state);
+      });
+
+      pi.on("input", (event, ctx) => {
+        if (event.source === "extension") return;
+        const state = readSessionProgress(ctx.sessionManager.getBranch());
+        if (state && progressIsComplete(state)) {
+          completedPlanAtTurnStart = true;
+          toolCallsSinceProgress = 0;
+        }
       });
 
       pi.on("agent_before_settle", (event, ctx) => {
@@ -158,7 +180,10 @@ export function createProgressExtension(options: ProgressExtensionOptions = {}):
 
       pi.on("tool_result", (event, ctx) => {
         if (event.toolName === PROGRESS_TOOL_NAME) {
-          if (!event.isError) toolCallsSinceProgress = 0;
+          if (!event.isError) {
+            toolCallsSinceProgress = 0;
+            completedPlanAtTurnStart = false;
+          }
           return;
         }
         if (event.parentToolCallId) return;
@@ -176,10 +201,11 @@ export function createProgressExtension(options: ProgressExtensionOptions = {}):
               const text = terminal
                 ? progressSubagentFinishedReminderText(state)
                 : progressSubagentStartedReminderText(state);
-              return {
-                content: [...event.content, { type: "text" as const, text: `\n\n${text}` }],
-                ...(event.structuredContent !== undefined ? { structuredContent: event.structuredContent } : {}),
-              };
+              return withReminder(event, text);
+            }
+            if (state && completedPlanAtTurnStart) {
+              toolCallsSinceProgress = 0;
+              return withReminder(event, progressCompletedPlanReminderText(state));
             }
           }
         }
@@ -187,14 +213,14 @@ export function createProgressExtension(options: ProgressExtensionOptions = {}):
         if (toolCallsSinceProgress < PROGRESS_REMINDER_AFTER_CALLS) return;
         toolCallsSinceProgress = 0;
         const state = readSessionProgress(ctx.sessionManager.getBranch());
-        if (state && progressIsComplete(state)) return;
+        if (state && progressIsComplete(state)) {
+          if (!completedPlanAtTurnStart) return;
+          return withReminder(event, progressCompletedPlanReminderText(state));
+        }
         const text = state
           ? progressStaleReminderText(state, PROGRESS_REMINDER_AFTER_CALLS)
           : progressNoPlanReminderText();
-        return {
-          content: [...event.content, { type: "text" as const, text: `\n\n${text}` }],
-          ...(event.structuredContent !== undefined ? { structuredContent: event.structuredContent } : {}),
-        };
+        return withReminder(event, text);
       });
     },
   };

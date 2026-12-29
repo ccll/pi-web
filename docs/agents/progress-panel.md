@@ -35,6 +35,7 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   under a main task already marked completed), `progressInProgressTasks`, `progressPreviewText`
   (count and the current main task title), `progressResultText`, `progressTaskListText` (main task
   line plus numbered subtasks) and the reminder/resync text helpers, including
+  `progressCompletedPlanReminderText` for a new turn after a completed main task,
   `progressSubagentStartedReminderText` and `progressSubagentFinishedReminderText` for targeted
   subagent reminders. Subtasks keep the submitted plan order.
 - `lib/progress-extension.ts`: hidden inline extension `pi-web-progress` registering
@@ -53,7 +54,9 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   complete list every call (the main task is its title string, never a status object), keep titles
   short one-line phrases rather than sentences, complete immediately without batching, prefer one
   `in_progress` (several only for genuine parallelism),
-  the new-main-task archive rule, and the Agent-subagent delegation rule (mark the delegated
+  the new-main-task archive rule (including starting a new main task with its own subtasks when a
+  new user turn begins new multi-step work after the previous main task completed), and the
+  Agent-subagent delegation rule (mark the delegated
   subtask `in_progress` before the call, update immediately when the subagent finishes/reports,
   never leave delegated subtasks pending for one final batch).
   `execute` validates, reads the previous active-branch state through
@@ -71,17 +74,23 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   `reminders: false` (side chats) leave the plan untouched. `tool_result` counts top-level
   non-`update_progress` calls and after 8 appends a
   `<progress-reminder>` block to that result's content (preserving `structuredContent`): a nudge to
-  create the list (with a main task title) when the branch has none, or the current
-  main task line plus complete subtask list when a plan has open subtasks. Successful
-  `update_progress` and `agent_start` reset the count; completed plans are not nudged; nested calls
-  (`parentToolCallId`) are not counted. On a top-level `tool_result` whose `details.kind ===
-  "pi-web-subagent"`, appends a targeted `<progress-reminder>` to an open plan: terminal results
-  ask to update progress immediately and echo the full list; a non-terminal `Agent` start asks to
-  mark the delegated subtask `in_progress`; nested calls, complete/missing plans and
-  `reminders: false` get none; the normal call counter resets and `structuredContent` is
-  preserved. `session_compact` sets a one-shot flag consumed by
-  `context`, which appends the current main task and subtask list as a transient user-role reminder
-  to the next LLM request (not persisted); `session_compact_failed` clears the flag.
+  create the list (with a main task title) when the branch has none, the current
+  main task line plus complete subtask list when a plan has open subtasks, or a new-main-task nudge
+  when a turn started after the current main task was already complete (never during the same
+  turn's wrap-up after the model completed it). `agent_start` and non-extension `input` track
+  whether the plan was already complete when the turn/input began
+  (`completedPlanAtTurnStart`); a successful `update_progress` clears that flag, resets the count
+  and lets the same-turn wrap-up stay quiet. Successful `update_progress` and `agent_start` reset
+  the count; nested calls (`parentToolCallId`) are not counted. On a top-level `tool_result` whose
+  `details.kind === "pi-web-subagent"`, appends a targeted `<progress-reminder>` to an open plan:
+  terminal results ask to update progress immediately and echo the full list; a non-terminal
+  `Agent` start asks to mark the delegated subtask `in_progress`; when the plan was already
+  complete at turn start, a subagent start/finish gets the new-main-task nudge; nested calls,
+  complete plans completed during the same turn and `reminders: false` get none; the normal call
+  counter resets and `structuredContent` is preserved. `session_compact` sets a one-shot flag
+  consumed by `context`, which appends the current main task and subtask list as a transient
+  user-role reminder to the next LLM request (not persisted; a completed plan gets the
+  new-main-task wording instead); `session_compact_failed` clears the flag.
 - `lib/progress-copy.ts`: the panel's own five-locale copy table (`title`, `count`, `allDone`,
   `collapse`, `expand`, `minimize`), like the context panel's table so upstream message packs stay
   untouched. `allDone` fills the header count area once the current main task is complete; the
@@ -276,6 +285,10 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   complete archives it; a different title while the previous main task is open (including a
   legacy completed main task with unfinished subtasks) edits the current main task and adds no
   history row; a same-title update never archives. History is capped at 100 rows, oldest dropped.
+  One session spans many user turns: each new multi-step block of work starts a new main task
+  with its own subtasks, and the completed previous main task folds into the panel history so the
+  panel stays a reviewable record of the session's work. The reminder after completion only fires
+  when a turn or user input started after the completion, not while the same turn wraps up.
 - Subtasks render in the submitted plan order, never regrouped by status, so the list reads as the
   plan's progression. Several subtasks may be `in_progress` at once: every one gets its own
   spinner, and the result text joins all their titles with `, `. The header's single-line title is
