@@ -534,7 +534,7 @@
 }
 
 .progress-spinner-static {
-  color: color-mix(in srgb, var(--text-dim) 50%, transparent);
+  color: color-mix(in srgb, var(--text-dim) 40%, transparent);
 }
 
 @keyframes progress-panel-spin {

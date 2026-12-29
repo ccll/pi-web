@@ -319,3 +319,8 @@
 
 - [x] 55.1 `app/progress-panel.css`：仅 `.progress-spinner-static` 颜色由 `--text-dim` 65% 降低到 50%；主任务空心圆（`.progress-task-dot`、`.progress-task-dot-mobile`）保持 65% 不变
 - [x] 55.2 测试与场景：`components/ProgressPanel.test.mjs` 断言待办静帧为 50% 静帧颜色、主任务两版圆环仍为 65%；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁验证后快进合并回 main 并只部署 4082
+
+## 56. 待办静帧圆点图标再降低亮度到 40%
+
+- [x] 56.1 `app/progress-panel.css`：仅 `.progress-spinner-static` 颜色由 `--text-dim` 50% 降低到 40%；主任务空心圆保持 65% 不变
+- [x] 56.2 测试与场景：`components/ProgressPanel.test.mjs` 断言待办静帧为 40% 静帧颜色、主任务两版圆环仍为 65%；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁验证后快进合并回 main 并只部署 4082
