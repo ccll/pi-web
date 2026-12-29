@@ -102,10 +102,11 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   indented beneath it. Subtask rows use a green circular check for completed, an eight-dot rotating
   ring for in-progress (no closed spinner circle), and a motionless, dimmed eight-dot static frame
   for pending on a 12px 1:1 CSS-pixel grid (`viewBox="0 0 12 12"`) with integer dot centres and
-  radius 0.8, so all eight dots share one raster footprint and look the same size at DPR 1, with
-  every dot at equal brightness (the running spinner keeps its opacity gradient tail). The running
-  spinner and pending frame are back at the original 12px outer span/SVG size (the spinner's
-  11.5px outer diameter matches the 11.475px check; the pending frame is about 10.1px), filling the
+  radius 1.25, so all eight dots share one raster footprint and stay legible with the spinner's
+  weight, with every dot at equal brightness (the running spinner keeps its opacity gradient tail).
+  The running spinner and pending frame are back at the original 12px outer span/SVG size (the
+  spinner's 11.5px outer diameter matches the 11.475px check; the pending frame is about 11.0px),
+  filling the
   12px icon
   column with `margin-top: 1px` so the x=6 and y=7 centres stay aligned with the other icons. Rotation runs on the outer HTML span with `transform-origin: 50% 50%`
   rather than on the SVG root, whose CSS transform-origin can drift off-centre on mobile WebKit
@@ -164,8 +165,8 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   11.5px outer diameter (8.5px inner hole) and y=7px centre while mobile stays at the original
   1.5px line weight. Pending
   subtasks render `span.progress-spinner-static` around a 12px SVG in a 1:1 CSS-pixel viewBox
-  (`viewBox="0 0 12 12"`) with eight integer-positioned dots of radius 0.8, so every dot shares one
-  raster footprint at DPR 1 and the pending ring's outer diameter is about 10.1px, with uniform
+  (`viewBox="0 0 12 12"`) with eight integer-positioned dots of radius 1.25, so every dot shares one
+  raster footprint at DPR 1 and the pending ring's outer diameter is about 11.0px, with uniform
   opacity 1 (`margin-top: 1px`, no negative margins); it shares the geometry rule with `.progress-spinner`
   (outer span `transform-origin: 50% 50%`) but has no animation and uses the dim pending color. No mount animation (the panel appears immediately when switching
   sessions), reduced-motion handling stops both ring animations, the meter active pulse and the

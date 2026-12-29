@@ -98,9 +98,9 @@ function ProgressSpinnerDots() {
 
 // The pending frame uses a 1:1 CSS-pixel grid (12px viewBox) with integer dot
 // centres so every dot has the same fractional pixel phase and rasterizes the
-// same size at DPR 1; the fractional coordinates of the rotating spinner made
-// some static dots look wider than others on a 1080p screen.
-const PENDING_DOT_RADIUS = 0.8;
+// same size at DPR 1; radius 1.25 keeps the eight dots legible and matching the
+// spinner's weight, with about an 11px outer diameter.
+const PENDING_DOT_RADIUS = 1.25;
 const PENDING_DOT_POSITIONS: readonly (readonly [number, number])[] = [
   [6, 2],
   [9, 3],

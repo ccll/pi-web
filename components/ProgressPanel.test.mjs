@@ -284,11 +284,10 @@ test("the main task timeline runs in history order with green history checks and
   assert.match(mainRow, /<span class="progress-task-dot" aria-hidden="true"><\/span><svg class="progress-task-dot-mobile" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle class="progress-task-dot-ring" cx="6" cy="6" r="5"><\/circle><\/svg>/);
   assert.doesNotMatch(mainRow, /progress-task-icon|is-completed|progress-spinner|progress-main-chevron/);
   // Pending subtasks use a 12px 1:1 CSS-pixel viewBox with integer dot centres
-  // and r=0.8, so all eight dots share one raster footprint (the same apparent
-  // size at DPR 1, where the spinner's fractional coordinates looked uneven),
-  // uniform brightness (opacity 1, dimmed by color), motionless, while the
-  // running spinner keeps its opacity gradient and the main row keeps its solid
-  // hollow ring.
+  // and r=1.25, so all eight dots share one raster footprint and stay legible
+  // with about the spinner's weight, uniform brightness (opacity 1, dimmed by
+  // color), motionless, while the running spinner keeps its opacity gradient
+  // and the main row keeps its solid hollow ring.
   const pendingHtml = renderView({
     version: 2,
     mainTask: { title: "Current block", status: "in_progress" },
@@ -307,11 +306,12 @@ test("the main task timeline runs in history order with green history checks and
     "pending dots sit at integer 1:1 pixel positions",
   );
   assert.ok(staticCircles.every(({ cx, cy }) => Number.isInteger(cx) && Number.isInteger(cy)), "every pending dot shares the same pixel phase");
-  assert.deepEqual(staticCircles.map(({ r }) => r), Array(8).fill(0.8), "pending static dots use the thin 0.8 radius");
+  assert.deepEqual(staticCircles.map(({ r }) => r), Array(8).fill(1.25), "pending static dots use the fuller 1.25 radius");
   const staticExtent = Math.max(...staticCircles.map((dot) => Math.hypot(dot.cx - 6, dot.cy - 6) + dot.r));
-  assert.ok(Math.abs(staticExtent - (Math.hypot(3, 3) + 0.8)) < 0.01, `static extent ${staticExtent}`);
+  assert.ok(Math.abs(staticExtent - (Math.hypot(3, 3) + 1.25)) < 0.01, `static extent ${staticExtent}`);
   const staticDiameter = staticExtent * 2;
-  assert.ok(Math.abs(staticDiameter - 10.09) < 0.05, `static diameter ${staticDiameter}`);
+  assert.ok(Math.abs(staticDiameter - 10.99) < 0.05, `static diameter ${staticDiameter}`);
+  assert.match(css, /\.progress-spinner-static \{[^}]*color: color-mix\(in srgb, var\(--text-dim\) 80%, transparent\);/);
   const runningSvg = html.match(/<span class="progress-spinner"[^>]*>[\s\S]*?<\/span>/)?.[0] ?? "";
   const runningCircles = [...runningSvg.matchAll(/<circle cx="([^"]+)" cy="([^"]+)" r="([^"]+)" fill="currentColor" opacity="([^"]+)"/g)]
     .map((match) => ({ cx: Number(match[1]), cy: Number(match[2]), r: Number(match[3]), opacity: match[4] }));
@@ -380,7 +380,7 @@ test("the main task timeline runs in history order with green history checks and
   assert.match(globalsCss, /:root \{[^}]*--progress-active: #245bce;/);
   assert.match(globalsCss, /html\.dark \{[^}]*--progress-active: #60a5fa;/);
   const spinnerStaticRule = css.match(/(?:^|\n)\.progress-spinner-static \{[^}]*color: color-mix[^}]*\}/)?.[0] ?? "";
-  assert.match(spinnerStaticRule, /color: color-mix\(in srgb, var\(--text-dim\) 65%, transparent\);/);
+  assert.match(spinnerStaticRule, /color: color-mix\(in srgb, var\(--text-dim\) 80%, transparent\);/);
   assert.doesNotMatch(spinnerStaticRule, /animation:/);
   const taskIconRule = css.match(/\.progress-task-icon \{[^}]*\}/)?.[0] ?? "";
   assert.match(taskIconRule, /margin-top: 1px;/);

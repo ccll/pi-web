@@ -304,3 +304,8 @@
 
 - [x] 52.1 `lib/progress.ts` / `lib/progress-extension.ts`：工具 schema 的 `mainTask` 改为 string（去掉对象包装与 status 字段），`validateProgressInput` 只接受非空且不超过 200 字符的字符串；新增 `progressMainTaskStatus` 从子任务推导主任务开放/完成，`nextProgressState`、结果与提醒文本、锚点判定和 `ProgressPanel.tsx` 的 `data-progress-main-status`/滚动 key 都改用推导状态；工具描述、guidelines 与提醒文案去掉主任务状态，样例改为字符串 `mainTask`。
 - [x] 52.2 测试与场景：`lib/progress.test.mjs`、`lib/progress-extension.test.mjs`、`lib/progress-extension.integration.test.mjs`、`components/ProgressPanel.test.mjs`、`components/MessageView.test.mjs` 更新断言（schema 为 string、旧对象输入拒绝、子任务推导主任务状态、旧条目 stale 状态仍显示未完成）；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；门禁与场景验证后快进合并回 main
+
+## 53. 待办静帧圆点恢复到清晰可见的份量
+
+- [x] 53.1 `components/ProgressPanel.tsx`：待办静帧 1:1 整数栅格圆点半径 0.8→1.25（外径约 11.0px，与旋转环视觉份量接近且保持 DPR 1 等大）；`app/progress-panel.css`：`.progress-spinner-static` 颜色由 `--text-dim` 65% 提高到 80%，让待办静帧更易辨认
+- [x] 53.2 测试与场景：`components/ProgressPanel.test.mjs` 断言半径 1.25、外径约 11.0px 与 80% 静帧颜色；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；门禁与场景验证后快进合并回 main
