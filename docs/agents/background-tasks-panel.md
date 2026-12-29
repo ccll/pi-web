@@ -50,7 +50,8 @@ extension API is added.
 - `components/AppShell.tsx` and `lib/top-panel-dismiss.ts`: the top-bar Tasks button
   (`data-top-panel-button="tasks"`, localized `backgroundTasksCopy(locale).title` for its title
   and aria-label, `toolbarLabel` for the desktop label), disabled without a selected session, in
-  the desktop toolbar group and the phone More menu. It toggles the `tasks` top panel. The shared
+  the desktop toolbar group directly after Agents (before Branches and System), and in the phone
+  More menu. It toggles the `tasks` top panel. The shared
   top-panel wrapper bounds that dropdown to `min(620px, calc(100dvh - top))` with internal
   scrolling; the `.bg-tasks-popover` wrapper supplies the panel background, bottom border and
   session-info shadow. The panel is lazy-loaded through `dynamic` and `loadPagePart` and rendered

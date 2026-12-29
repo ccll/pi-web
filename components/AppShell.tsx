@@ -2679,6 +2679,7 @@ export function AppShell() {
           );
         })()}
         {!(mobile && isNarrowMobile) && renderAgentsButton(mobile)}
+        {renderBackgroundTasksButton(mobile)}
         {sessionHasBranches && (
           // Its panel is the BranchNavigator after the bar's buttons: inside the desktop
           // group it would sit in a size container, which holds `position: fixed`.
@@ -2789,7 +2790,6 @@ export function AppShell() {
           </svg>
           {!mobile && <span className="top-bar-label">{translate("tools.label")}</span>}
         </button>
-        {renderBackgroundTasksButton(mobile)}
       </div>
     );
   };

@@ -403,6 +403,16 @@ test("the tasks panel lives in the top-bar dropdown, not a right-panel tab", () 
   assert.match(shell, /backgroundTasksCopy\(locale\)\.toolbarLabel/);
   assert.match(shell, /<span className="top-bar-label">\{label\}<\/span>/);
 
+  // The button sits right after Agents and before Branches/System in the toolbar group.
+  const actionsStart = shell.indexOf("const renderChatToolbarActions = (mobile: boolean) => {");
+  const actionsEnd = shell.indexOf("const renderSessionStatsButton", actionsStart);
+  assert.ok(actionsStart !== -1 && actionsEnd > actionsStart);
+  const actions = shell.slice(actionsStart, actionsEnd);
+  const agentsAt = actions.indexOf("{!(mobile && isNarrowMobile) && renderAgentsButton(mobile)}");
+  const tasksAt = actions.indexOf("{renderBackgroundTasksButton(mobile)}");
+  const systemAt = actions.indexOf('data-top-panel-button="system"');
+  assert.ok(agentsAt !== -1 && tasksAt > agentsAt && systemAt > tasksAt, "tasks button fits between Agents and System");
+
   // The shared top-panel wrapper bounds the tasks dropdown and scrolls it inside.
   const topPanelStart = shell.indexOf("Top panel dropdown");
   const topPanelEnd = shell.indexOf("{agentStripMembers", topPanelStart);
