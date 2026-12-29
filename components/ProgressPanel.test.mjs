@@ -311,7 +311,7 @@ test("the main task timeline runs in history order with green history checks and
   assert.ok(Math.abs(staticExtent - (Math.hypot(3, 3) + 1.25)) < 0.01, `static extent ${staticExtent}`);
   const staticDiameter = staticExtent * 2;
   assert.ok(Math.abs(staticDiameter - 10.99) < 0.05, `static diameter ${staticDiameter}`);
-  assert.match(css, /\.progress-spinner-static \{[^}]*color: color-mix\(in srgb, var\(--text-dim\) 80%, transparent\);/);
+  assert.match(css, /\.progress-spinner-static \{[^}]*color: color-mix\(in srgb, var\(--text-dim\) 65%, transparent\);/);
   const runningSvg = html.match(/<span class="progress-spinner"[^>]*>[\s\S]*?<\/span>/)?.[0] ?? "";
   const runningCircles = [...runningSvg.matchAll(/<circle cx="([^"]+)" cy="([^"]+)" r="([^"]+)" fill="currentColor" opacity="([^"]+)"/g)]
     .map((match) => ({ cx: Number(match[1]), cy: Number(match[2]), r: Number(match[3]), opacity: match[4] }));
@@ -380,7 +380,7 @@ test("the main task timeline runs in history order with green history checks and
   assert.match(globalsCss, /:root \{[^}]*--progress-active: #245bce;/);
   assert.match(globalsCss, /html\.dark \{[^}]*--progress-active: #60a5fa;/);
   const spinnerStaticRule = css.match(/(?:^|\n)\.progress-spinner-static \{[^}]*color: color-mix[^}]*\}/)?.[0] ?? "";
-  assert.match(spinnerStaticRule, /color: color-mix\(in srgb, var\(--text-dim\) 80%, transparent\);/);
+  assert.match(spinnerStaticRule, /color: color-mix\(in srgb, var\(--text-dim\) 65%, transparent\);/);
   assert.doesNotMatch(spinnerStaticRule, /animation:/);
   const taskIconRule = css.match(/\.progress-task-icon \{[^}]*\}/)?.[0] ?? "";
   assert.match(taskIconRule, /margin-top: 1px;/);

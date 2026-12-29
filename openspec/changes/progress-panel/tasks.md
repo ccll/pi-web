@@ -309,3 +309,8 @@
 
 - [x] 53.1 `components/ProgressPanel.tsx`：待办静帧 1:1 整数栅格圆点半径 0.8→1.25（外径约 11.0px，与旋转环视觉份量接近且保持 DPR 1 等大）；`app/progress-panel.css`：`.progress-spinner-static` 颜色由 `--text-dim` 65% 提高到 80%，让待办静帧更易辨认
 - [x] 53.2 测试与场景：`components/ProgressPanel.test.mjs` 断言半径 1.25、外径约 11.0px 与 80% 静帧颜色；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；门禁与场景验证后快进合并回 main
+
+## 54. 待办静帧圆点图标亮度降低一点
+
+- [x] 54.1 `app/progress-panel.css`：`.progress-spinner-static` 颜色由 `--text-dim` 80% 降低到 65%，让待办任务左侧的圆点图标更柔和
+- [x] 54.2 测试与场景：`components/ProgressPanel.test.mjs` 断言待办静帧为 65% 静帧颜色；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁与场景验证后快进合并回 main 并只部署 4082
