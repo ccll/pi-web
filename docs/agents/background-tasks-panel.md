@@ -35,7 +35,7 @@ extension API is added.
   and ar (English fallback), like the context and progress tables, including the bar's
   `toolbarLabel`, the stop/all confirmations and `cancel`.
 - `components/BackgroundTasksPanel.tsx`: pure `BackgroundTasksPanelView` plus hook-driven
-  `BackgroundTasksPanel({ sessionId, active })`. Each session mounts its own state. Functional
+  `BackgroundTasksPanel({ sessionId, active, onRunningCountChange })`. Each session mounts its own state. Functional
   buttons are icon-only (`title`/`aria-label`, `data-bgtasks-action`); Stop and Stop all use the
   danger color and open an `alertdialog` confirmation (`openStackedDialog` for focus and Escape)
   before acting. Each session fetches the list on activation and polls every 1 s only while
@@ -48,7 +48,14 @@ extension API is added.
   the panel and only its `<pre>` scrolls, following the tail at the bottom, pausing when scrolled
   up, and resuming at the bottom or with Follow. While the task runs, the output's last line
   cycles a 1–3 dot ellipsis; `LOG_UNAVAILABLE` is a calm no-output/not-found message. An
-  unavailable list stops polling and offers Retry.
+  unavailable list stops polling and offers Retry. While the panel is open it reports its running
+  count through `onRunningCountChange` so the top-bar badge follows the same list without a second
+  poller.
+- `hooks/useBackgroundTasksRunningCount.ts`: the selected session's running count for the top-bar
+  Tasks badge. Polls `?view=list&limit=1` every second only while the panel is closed, the page is
+  visible and the selected session exists; stops on `unavailable`/`available: false`, keeps the last
+  count on transient errors, clears immediately on session change, and accepts the open panel's
+  count through `reportRunning`.
 - `app/background-tasks.css`: theme-token-only styles for the panel, its `.bg-tasks-popover`
   wrapper, list rows, compact detail facts, the flex-filled output tail, result view, icon
   buttons, danger/confirm styles, running-dot animation and phone/narrow-container layouts;
@@ -57,7 +64,10 @@ extension API is added.
   (`data-top-panel-button="tasks"`, localized `backgroundTasksCopy(locale).title` for its title
   and aria-label, `toolbarLabel` for the desktop label), disabled without a selected session, in
   the desktop toolbar group directly after Agents (before Branches and System), and in the phone
-  More menu. It toggles the `tasks` top panel. The shared
+  More menu. It toggles the `tasks` top panel. When the selected session has running background
+  tasks it shows their count with the same pill and spinner ring as the running Agents badge,
+  using the accent color of the panel's running count (`var(--accent)`); `useBackgroundTasksRunningCount`
+  feeds it while the panel is closed and the panel reports its own count while open. The shared
   top-panel wrapper bounds that dropdown to `min(620px, calc(100dvh - top))` with internal
   scrolling; the `.bg-tasks-popover` wrapper supplies the panel background, bottom border and
   session-info shadow. The panel is lazy-loaded through `dynamic` and `loadPagePart` and rendered
@@ -103,5 +113,7 @@ one fetch again; other list errors show a retryable banner while subsequent poll
   wiring.
 - `app/api/sessions/background-tasks-route.test.mjs`: available false, query clamps, POST actions,
   validation and host error status mapping.
+- `hooks/useBackgroundTasksRunningCount.test.mjs`: list URL, running updates, pausing for the open
+  panel and hidden page, session-change clearing, transient-error retention and unavailable stop.
 - `components/ExtensionStatusBar.test.mjs`: background-tasks button with/without handler, custom
   footer and click behavior.

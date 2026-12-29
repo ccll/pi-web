@@ -6,6 +6,7 @@ import { flushSync } from "react-dom";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useGlobalKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
+import { useBackgroundTasksRunningCount } from "@/hooks/useBackgroundTasksRunningCount";
 import { OpenSessionContext } from "./open-session-context";
 import { OpenExternalLinkContext } from "./OpenExternalLinkContext";
 import { SessionSidebar, type SelectSessionOptions, type SessionSidebarControl } from "./SessionSidebar";
@@ -515,6 +516,9 @@ export function AppShell() {
 
   // Single active panel — only one dropdown open at a time
   const [activeTopPanel, setActiveTopPanel] = useState<TopPanel | null>(null);
+  const tasksPanelActive = activeTopPanel === "tasks" && selectedSession !== null;
+  const { running: backgroundTasksRunning, reportRunning: reportBackgroundTasksRunning } =
+    useBackgroundTasksRunningCount(selectedSession?.id ?? null, !tasksPanelActive);
   const [topPanelPos, setTopPanelPos] = useState<{ top: number; left: number; width: number } | null>(null);
 
   useEffect(() => {
@@ -2429,8 +2433,9 @@ export function AppShell() {
     );
   };
 
-  // While subagents run: their count, ringed by a spinner; otherwise all of them.
-  const renderAgentsBadge = (badge: { count: number; running: boolean }, mobile: boolean) => (
+  // While subagents run, and for running background tasks: the count, ringed by a spinner;
+  // an idle Agents count keeps all of them on the selected background.
+  const renderToolbarBadge = (badge: { count: number; running: boolean }, mobile: boolean) => (
     <span
       aria-hidden="true"
       style={{
@@ -2490,7 +2495,7 @@ export function AppShell() {
         <rect x="5" y="7" width="14" height="11" rx="2" /><path d="M9 11h.01M15 11h.01M9 15h6M12 7V4M10 4h4" />
       </svg>
       {!mobile && <span className="top-bar-label">{translate("agentSwitcher.title")}</span>}
-      {agentsBadge && agentsBadge.count > 0 && renderAgentsBadge(agentsBadge, mobile)}
+      {agentsBadge && agentsBadge.count > 0 && renderToolbarBadge(agentsBadge, mobile)}
     </button>
   );
 
@@ -2509,6 +2514,7 @@ export function AppShell() {
           aria-label={title}
           aria-pressed={activeTopPanel === "tasks"}
           style={{
+            position: "relative",
             display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
             width: mobileButton ? TOP_BAR_ICON_BUTTON_SIZE : undefined,
             height: "100%", padding: mobileButton ? 0 : "0 12px",
@@ -2536,6 +2542,7 @@ export function AppShell() {
             <path d="M4 6h16M4 12h16M4 18h10" /><circle cx="19" cy="18" r="2" />
           </svg>
           {!mobileButton && <span className="top-bar-label">{label}</span>}
+          {backgroundTasksRunning > 0 && renderToolbarBadge({ count: backgroundTasksRunning, running: true }, mobileButton)}
         </button>
       );
     };
@@ -3588,7 +3595,11 @@ export function AppShell() {
               )}
               {activeTopPanel === "tasks" && selectedSession && (
                 <div className="bg-tasks-popover" style={{ boxShadow: "0 10px 28px rgba(0,0,0,0.10)" }}>
-                  <BackgroundTasksPanel sessionId={selectedSession.id} active={activeTopPanel === "tasks"} />
+                  <BackgroundTasksPanel
+                    sessionId={selectedSession.id}
+                    active={activeTopPanel === "tasks"}
+                    onRunningCountChange={reportBackgroundTasksRunning}
+                  />
                 </div>
               )}
               {activeTopPanel === "debug" && (

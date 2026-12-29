@@ -771,14 +771,23 @@ export function BackgroundTasksPanelView({
 export interface BackgroundTasksPanelProps {
   sessionId: string;
   active: boolean;
+  /** The top-bar badge follows the panel's counts while it is open. */
+  onRunningCountChange?: (count: number) => void;
 }
 
 /** Effectful panel: remounts per session so a session change clears every bit of state. */
-export function BackgroundTasksPanel({ sessionId, active }: BackgroundTasksPanelProps) {
-  return <BackgroundTasksPanelSession key={sessionId} sessionId={sessionId} active={active} />;
+export function BackgroundTasksPanel({ sessionId, active, onRunningCountChange }: BackgroundTasksPanelProps) {
+  return (
+    <BackgroundTasksPanelSession
+      key={sessionId}
+      sessionId={sessionId}
+      active={active}
+      onRunningCountChange={onRunningCountChange}
+    />
+  );
 }
 
-function BackgroundTasksPanelSession({ sessionId, active }: BackgroundTasksPanelProps) {
+function BackgroundTasksPanelSession({ sessionId, active, onRunningCountChange }: BackgroundTasksPanelProps) {
   const { text } = useBackgroundTasksCopy();
   const pageHidden = usePageHidden();
   const [availability, setAvailability] = useState<Availability>("loading");
@@ -825,6 +834,13 @@ function BackgroundTasksPanelSession({ sessionId, active }: BackgroundTasksPanel
     generationRef.current += 1;
     cycleQueuedRef.current = false;
   }, []);
+
+  const runningCount = counts?.running ?? 0;
+  const hasCounts = counts !== null;
+  useEffect(() => {
+    if (availability === "unavailable") onRunningCountChange?.(0);
+    else if (availability === "available" && hasCounts) onRunningCountChange?.(runningCount);
+  }, [availability, hasCounts, onRunningCountChange, runningCount]);
 
   useEffect(() => {
     if (!follow) return;

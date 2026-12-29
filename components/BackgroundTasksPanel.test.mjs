@@ -467,7 +467,10 @@ test("the tasks panel lives in the top-bar dropdown, not a right-panel tab", () 
   const topPanel = shell.slice(topPanelStart, topPanelEnd);
   assert.match(topPanel, /activeTopPanel === "tasks" && selectedSession/);
   assert.match(topPanel, /<div className="bg-tasks-popover"/);
-  assert.match(topPanel, /<BackgroundTasksPanel sessionId=\{selectedSession\.id\} active=\{activeTopPanel === "tasks"\} \/>/);
+  assert.match(
+    topPanel,
+    /<BackgroundTasksPanel\s+sessionId=\{selectedSession\.id\}\s+active=\{activeTopPanel === "tasks"\}\s+onRunningCountChange=\{reportBackgroundTasksRunning\}\s+\/>/s,
+  );
   assert.match(topPanel, /height: `min\(620px, calc\(100dvh - \$\{topPanelPos\.top\}px\)\)`/);
   assert.match(topPanel, /overflowY: "hidden"/);
 
@@ -484,4 +487,31 @@ test("the tasks panel lives in the top-bar dropdown, not a right-panel tab", () 
   assert.match(open, /if \(!selectedSessionRef\.current\) return;/);
   assert.match(open, /setActiveTopPanel\("tasks"\)/);
   assert.doesNotMatch(open, /setRightPanelOpen|setBackgroundTasksOpen|setActiveFileTabId|activeFileTabIdRef|rightPanelOpenRef/);
+});
+
+test("the top-bar Tasks button shows the running count with the Agents badge shape and accent", () => {
+  const shell = readFileSync(new URL("./AppShell.tsx", import.meta.url), "utf8");
+  assert.match(shell, /useBackgroundTasksRunningCount\(selectedSession\?\.id \?\? null, !tasksPanelActive\)/);
+
+  const badgeStart = shell.indexOf("const renderToolbarBadge =");
+  const badgeEnd = shell.indexOf("// The Agents switcher's button", badgeStart);
+  assert.ok(badgeStart !== -1 && badgeEnd > badgeStart);
+  const badge = shell.slice(badgeStart, badgeEnd);
+  assert.match(badge, /minWidth: 15, height: 15, padding: "0 4px"/);
+  assert.match(badge, /borderRadius: 7/);
+  assert.match(badge, /fontSize: 10, lineHeight: 1, fontVariantNumeric: "tabular-nums"/);
+  assert.match(badge, /background: badge\.running \? "color-mix\(in srgb, var\(--accent\) 22%, var\(--bg-panel\)\)" : "var\(--bg-selected\)"/);
+  assert.match(badge, /color: "var\(--accent\)"/);
+  assert.match(badge, /badge\.running && \(/);
+  assert.match(shell, /renderToolbarBadge\(agentsBadge, mobile\)/);
+
+  const buttonStart = shell.indexOf("const renderBackgroundTasksButton =");
+  const buttonEnd = shell.indexOf("</button>", buttonStart);
+  assert.ok(buttonStart !== -1 && buttonEnd > buttonStart);
+  const button = shell.slice(buttonStart, buttonEnd);
+  assert.match(button, /position: "relative"/);
+  assert.match(
+    button,
+    /\{backgroundTasksRunning > 0 && renderToolbarBadge\(\{ count: backgroundTasksRunning, running: true \}, mobileButton\)\}/,
+  );
 });
