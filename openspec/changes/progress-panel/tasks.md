@@ -340,3 +340,8 @@
 - [x] 59.1 `components/ProgressPanel.tsx`：未完成主任务只渲染一个 `svg.progress-task-dot`（`width="12" height="12" viewBox="0 0 12 12"`）内包 `circle.progress-task-dot-ring`（`cx=6`、`cy=6`、`r=5`），移除桌面 `span.progress-task-dot` 与移动端 `svg.progress-task-dot-mobile` 双元素
 - [x] 59.2 `app/progress-panel.css`：移除桌面 1.5px 实线 CSS 边框圆与 `.progress-task-dot-mobile`，`.progress-task-dot` 为 12px SVG 包裹（`display: block`、`margin-top: 1px`、65% 弱化色），保留 `.progress-task-dot-ring` 的 `stroke-width: 1.5`；移除 640px 媒体查询里的双圆切换
 - [x] 59.3 测试与场景：`components/ProgressPanel.test.mjs` 断言单一 SVG 环标记、无 `progress-task-dot-mobile` 与媒体切换、外径 11.5px/内径 8.5px、中心 x=6/y=7px；`spec.md`/`design.md`/`docs/agents/progress-panel.md` 同步；门禁验证后快进合并回 main
+
+## 60. 进行中切片呼吸时以圆环中心缩放
+
+- [x] 60.1 `app/progress-panel.css`：`.progress-panel-ring.is-active-slice .progress-panel-ring-active` 改用 `progress-panel-ring-active-breathe` keyframes，透明度 0.35↔1 呼吸的同时以 `transform-origin: 12px 12px` 为原点、保持 `rotate(-90deg)` 在 `scale(0.92)`↔`scale(1.12)` 间缩放，轨道、已完成绿色弧与完成勾保持不动；进度条进行中段继续只用 `progress-panel-active-breathe` 透明度呼吸；`prefers-reduced-motion` 下停止缩放并保持 0.55 静态透明度
+- [x] 60.2 测试与场景：`components/ProgressPanel.test.mjs` 断言切片 keyframes 的透明度与 `rotate(-90deg) scale(...)`、`transform-origin: 12px 12px`、进度条仍用旧 keyframes、轨道与完成弧无缩放动画、reduced-motion 关闭动画；`spec.md`/`design.md`/`proposal.md`/`docs/agents/progress-panel.md` 同步；门禁与场景验证后快进合并回 main

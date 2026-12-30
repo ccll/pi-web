@@ -802,12 +802,19 @@ test("a tiny active share falls back to breathing the whole ring", () => {
   assertClose(meterActiveStyle(twenty).width, 5, "5% meter active width");
   assert.notEqual(meterActiveStyle(twenty).tag, "", "the meter still pulses for a tiny share");
 
-  // CSS: the slice breathes on its own arc, the fallback breathes the whole ring,
-  // the meter active segment always pulses, and reduced motion keeps both visible at 0.55.
-  assert.match(css, /\.progress-panel-ring\.is-active-slice \.progress-panel-ring-active \{\s*animation: progress-panel-active-breathe 1\.6s ease-in-out infinite;/);
+  // CSS: the slice breathes in opacity and scales around the ring centre on its
+  // own arc while the track and completed arc stay put, the fallback breathes
+  // the whole ring, the meter active segment pulses opacity only, and reduced
+  // motion keeps both visible at 0.55.
+  assert.match(css, /\.progress-panel-ring\.is-active-slice \.progress-panel-ring-active \{\s*animation: progress-panel-ring-active-breathe 1\.6s ease-in-out infinite;/);
+  assert.match(css, /@keyframes progress-panel-ring-active-breathe \{\s*0%,\s*100% \{\s*opacity: 0\.35;\s*transform: rotate\(-90deg\) scale\(0\.92\);\s*\}\s*50% \{\s*opacity: 1;\s*transform: rotate\(-90deg\) scale\(1\.12\);\s*\}\s*\}/);
   assert.match(css, /@keyframes progress-panel-active-breathe \{\s*0%,\s*100% \{\s*opacity: 0\.35;\s*\}\s*50% \{\s*opacity: 1;\s*\}\s*\}/);
   assert.match(css, /\.progress-panel-ring\.is-active-ring \{\s*animation: progress-panel-ring-breathe 1\.6s ease-in-out infinite;/);
-  assert.match(css, /\.progress-panel-ring-active \{[^}]*opacity: 0\.55;[^}]*transition: stroke-dasharray 240ms ease, stroke-dashoffset 240ms ease;/);
+  assert.match(css, /\.progress-panel-ring-active \{[^}]*transform: rotate\(-90deg\);[^}]*transform-origin: 12px 12px;[^}]*opacity: 0\.55;[^}]*transition: stroke-dasharray 240ms ease, stroke-dashoffset 240ms ease;/);
+  assert.doesNotMatch(css, /\.progress-panel-ring\.is-active-slice \{[^}]*animation:/);
+  assert.doesNotMatch(css.match(/\.progress-panel-ring-track \{[^}]*\}/)?.[0] ?? "", /animation:|scale\(/);
+  assert.doesNotMatch(css.match(/\.progress-panel-ring-fill \{[^}]*\}/)?.[0] ?? "", /animation:|scale\(/);
+  assert.doesNotMatch(css.match(/\.progress-panel-ring-check \{[^}]*\}/)?.[0] ?? "", /animation:|scale\(/);
   assert.match(css, /\.progress-panel-meter \{[^}]*position: relative;/);
   assert.match(css, /\.progress-panel-meter-active \{[^}]*opacity: 0\.55;[^}]*transition: left 240ms ease, width 240ms ease;[^}]*animation: progress-panel-active-breathe 1\.6s ease-in-out infinite;/);
   const reducedMotion = css.match(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\n\}/)?.[0] ?? "";

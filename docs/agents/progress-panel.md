@@ -149,7 +149,9 @@ scope, so it lives on the fork's `main` line like the context and git history pa
   ring's exact size and position. Smaller type and a 21px ring. The ring draws completed progress
   as a solid green (`--success`, the same green as the circular checks) arc and the active
   subtasks' combined share as a blue (`--progress-active`: `#245bce` on light themes, `#60a5fa`
-  on dark themes) breathing slice that starts at the completed edge; when the active share is below `PROGRESS_RING_MIN_ACTIVE_SHARE` (0.1), the
+  on dark themes) breathing slice that starts at the completed edge: its opacity pulses 0.35↔1
+  while the arc scales around the ring centre (0.92↔1.12, `transform-origin: 12px 12px`), leaving
+  the track and completed arc fixed; when the active share is below `PROGRESS_RING_MIN_ACTIVE_SHARE` (0.1), the
   active arc is too short to read and the whole ring breathes instead (no corner pulse dot). The
   meter draws the completed share as a solid green (`--success`) fill and the active share as a
   blue (`--progress-active`) pulsing segment, so a

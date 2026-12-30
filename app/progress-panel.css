@@ -247,8 +247,11 @@
   stroke-linejoin: round;
 }
 
+/* The active slice breathes on its own arc: opacity pulses while the arc
+   scales around the ring centre, leaving the track and completed arc as they
+   are. The meter's active segment keeps the opacity-only pulse. */
 .progress-panel-ring.is-active-slice .progress-panel-ring-active {
-  animation: progress-panel-active-breathe 1.6s ease-in-out infinite;
+  animation: progress-panel-ring-active-breathe 1.6s ease-in-out infinite;
 }
 
 .progress-panel-ring.is-active-ring {
@@ -264,6 +267,18 @@
   50% {
     opacity: 1;
     transform: scale(1);
+  }
+}
+
+@keyframes progress-panel-ring-active-breathe {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: rotate(-90deg) scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: rotate(-90deg) scale(1.12);
   }
 }
 
