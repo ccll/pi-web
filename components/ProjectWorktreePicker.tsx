@@ -378,7 +378,12 @@ export function ProjectWorktreePicker({
         secondary: onHideProject ? {
           label: t("sidebar.hideProjectFromPickers", { name }),
           icon: <EyeOffIcon size={12} />,
-          onSelect: () => onHideProject(choice),
+          // Keep the list open so several projects can be hidden in a row;
+          // the row goes away as the hidden list changes.
+          onSelect: ({ keepOpen }) => {
+            keepOpen();
+            onHideProject(choice);
+          },
         } : undefined,
         // The owners ignore a pick of the folder already in use.
         onSelect: () => {

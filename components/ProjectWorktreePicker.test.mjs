@@ -161,6 +161,8 @@ test("only the files tab removes worktrees, never the main one", () => {
 test("project choices hide from the picker's list, and each has a hide action when the owner allows one", () => {
   assert.match(source, /visibleProjectChoices\(projectChoices\(context\), context\.hiddenProjects\)/);
   assert.match(source, /secondary: onHideProject \? \{\s*label: t\("sidebar\.hideProjectFromPickers", \{ name \}\),\s*icon: <EyeOffIcon size=\{12\} \/>/);
+  // Hiding keeps the list open, so several projects can be hidden in a row.
+  assert.match(source, /onSelect: \(\{ keepOpen \}\) => \{\s*keepOpen\(\);\s*onHideProject\(choice\);\s*\}/);
   // The current project's name still resolves from the unfiltered list when hidden.
   assert.match(source, /const projectName = inline && project\s*\? describeProjectChoices\(projectChoices\(context\)\)/);
 });
