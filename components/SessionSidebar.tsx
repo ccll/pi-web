@@ -26,6 +26,7 @@ import {
   locateSessionRow,
   nextProjectKeysToRecord,
   PINNED_MORE_KEY,
+  projectNameOf,
   showLessFamilies,
   showMoreFamilies,
   startOfLocalDay,
@@ -78,6 +79,7 @@ import {
 } from "@/lib/sidebar-menus";
 import { shortenPath } from "@/lib/display-path";
 import { splitBeforeForkSuffix } from "@/lib/session-fork-name";
+import { visibleProjectChoices, type ProjectVisibility, type ProjectVisibilityEntry } from "@/lib/project-visibility";
 import {
   mergeProjectChoices,
   newSessionContextKey,
@@ -256,6 +258,8 @@ interface Props {
   controlRef?: Ref<SessionSidebarControl>;
   /** The sidebar's cwd as the bar above a fresh composer shows it; reported when that changes. */
   onNewSessionContextChange?: (context: NewSessionContext | null) => void;
+  /** Every project and the pickers' hidden list, for Settings › Projects; reported when they change. */
+  onProjectVisibilityChange?: (visibility: ProjectVisibility) => void;
   initialSessionId?: string | null;
   /** `initialSessionId` is the URL's `?session=`: a toast says so when it is gone. */
   initialSessionLinked?: boolean;
@@ -327,6 +331,8 @@ export interface SessionSidebarControl {
   refreshWorktrees(): void;
   /** Creates a worktree of `project` and lists it at once; the caller starts the session in it. */
   createWorktree(project: ProjectChoice, branch: string): Promise<{ path: string } | { error: string }>;
+  /** Adds `projectKeys` to, or restores them from, the project pickers' hidden list. */
+  setProjectsHidden(projectKeys: readonly string[], hidden: boolean): Promise<boolean>;
   /** Opens a listed session as picking it from the list does (a side chat as
    *  its parent's tab, as a search hit opens it); false when it is not listed. */
   openSession(sessionId: string): boolean;
@@ -547,7 +553,7 @@ function buttonAnchor(element: HTMLElement, align: "start" | "end"): SidebarMenu
 
 export { sameIdsOr };
 
-export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSideChat, onNewSession, controlRef, onNewSessionContextChange, initialSessionId, initialSessionLinked, skipInitialProjectSelection, onInitialRestoreDone, refreshKey, onSessionDeleted, selectedCwd: selectedCwdProp, onCwdChange, onOpenFile, onFileEntryMoved, onFileEntryDeleted, onOpenTerminal, onOpenBrowser, onOpenGitHistory, explorerRefreshKey, onExplorerRefresh, onAtMention, onAtMentions, onInsertSessionReference, onBackgroundTaskDone, hiddenFinishedSessionIds, onRunningSessionIdsChange, onSessionsChange, visible = true }: Props) {
+export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSideChat, onNewSession, controlRef, onNewSessionContextChange, onProjectVisibilityChange, initialSessionId, initialSessionLinked, skipInitialProjectSelection, onInitialRestoreDone, refreshKey, onSessionDeleted, selectedCwd: selectedCwdProp, onCwdChange, onOpenFile, onFileEntryMoved, onFileEntryDeleted, onOpenTerminal, onOpenBrowser, onOpenGitHistory, explorerRefreshKey, onExplorerRefresh, onAtMention, onAtMentions, onInsertSessionReference, onBackgroundTaskDone, hiddenFinishedSessionIds, onRunningSessionIdsChange, onSessionsChange, visible = true }: Props) {
   const { t } = useI18n();
   const isMobile = useIsMobile();
   // The session list's touch layout (tall rows, ⋯ always shown) follows a
@@ -1257,6 +1263,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
   const startNewSessionInRef = useRef(startNewSessionIn);
   startNewSessionInRef.current = startNewSessionIn;
 
+  const setProjectsHiddenRef = useRef<(projectKeys: readonly string[], hidden: boolean) => Promise<boolean>>(async () => false);
   const openSessionRef = useRef<(sessionId: string) => boolean>(() => false);
   openSessionRef.current = (sessionId) => {
     const session = allSessions.find((item) => item.id === sessionId);
@@ -1287,6 +1294,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     openStarterProjectForNewSession,
     refreshWorktrees: reloadWorktrees,
     createWorktree,
+    setProjectsHidden: (projectKeys, hidden) => setProjectsHiddenRef.current(projectKeys, hidden),
   }), [createWorktree, openDefaultDirectoryForNewSession, openFolderForNewSession, openStarterProjectForNewSession, reloadWorktrees, switchTab]);
 
   // Where the "+" buttons start: the sidebar's cwd, or its project's root
@@ -1459,11 +1467,17 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
   // Every project in the groups' order, then those with sessions but no
   // group (all of them archived, or pinned while the project is not): the
   // project menus of the files tab and of the bar above a fresh composer,
-  // with the names the user gave them.
+  // with the names the user gave them. `unfilteredProjectChoiceList` is
+  // Settings › Projects' list too; the pickers get it without hidden keys.
   const projectNames = uiState.projectNames;
-  const projectChoiceList = useMemo(
+  const unfilteredProjectChoiceList = useMemo(
     () => mergeProjectChoices(model.projects, recentProjects, projectNames),
     [model.projects, recentProjects, projectNames],
+  );
+  const hiddenProjectKeys = useMemo(() => uiState.hiddenProjects ?? [], [uiState.hiddenProjects]);
+  const projectChoiceList = useMemo(
+    () => visibleProjectChoices(unfilteredProjectChoiceList, hiddenProjectKeys),
+    [unfilteredProjectChoiceList, hiddenProjectKeys],
   );
 
   // What both pickers show for this cwd: the project, its worktrees where the
@@ -1479,14 +1493,61 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
       worktrees: listed ? worktreeState.worktrees.map(({ path, branch, isMain }) => ({ path, branch, isMain })) : null,
       currentWorktreePath: listed ? currentWorktreePath : null,
       projects: projectChoiceList,
+      hiddenProjects: hiddenProjectKeys,
     };
-  }, [selectedCwd, selectedProject, showWorktreeSwitcher, worktreeState, currentWorktreePath, projectChoiceList, projectNames]);
+  }, [selectedCwd, selectedProject, showWorktreeSwitcher, worktreeState, currentWorktreePath, projectChoiceList, hiddenProjectKeys, projectNames]);
   const newSessionContextRef = useRef(newSessionContext);
   newSessionContextRef.current = newSessionContext;
   const newSessionContextSignature = newSessionContextKey(newSessionContext);
   useEffect(() => {
     onNewSessionContextChange?.(newSessionContextRef.current);
   }, [newSessionContextSignature, onNewSessionContextChange]);
+
+  // Settings › Projects: every known project with its active/archived family
+  // counts, and the hidden keys. Hidden keys without a known project stay
+  // listed (root = key) so they can be restored.
+  const projectVisibility = useMemo<ProjectVisibility>(() => {
+    const stats = new Map<string, { activeFamilies: number; archivedFamilies: number }>();
+    for (const family of sessionFamilies) {
+      const key = workspaceKeyOf(family.root);
+      const entry = stats.get(key) ?? { activeFamilies: 0, archivedFamilies: 0 };
+      if (isFamilyArchived(family, uiState, runningSessionIds)) entry.archivedFamilies++;
+      else entry.activeFamilies++;
+      stats.set(key, entry);
+    }
+    const latest = new Map<string, string>();
+    for (const session of allSessions) {
+      if (!session.cwd && !session.projectRoot) continue;
+      const key = workspaceKeyOf(session);
+      const previous = latest.get(key);
+      if (!previous || session.modified > previous) latest.set(key, session.modified);
+    }
+    const seen = new Set<string>();
+    const entries: ProjectVisibilityEntry[] = [];
+    const push = (key: string, root: string, alias?: string) => {
+      if (seen.has(key)) return;
+      seen.add(key);
+      const stat = stats.get(key);
+      entries.push({
+        key,
+        root,
+        ...(alias !== undefined ? { alias } : {}),
+        activeFamilies: stat?.activeFamilies ?? 0,
+        archivedFamilies: stat?.archivedFamilies ?? 0,
+        lastModified: latest.get(key) ?? null,
+        current: currentProjectKey === key,
+      });
+    };
+    for (const choice of unfilteredProjectChoiceList) push(choice.key, choice.root, choice.alias);
+    for (const key of hiddenProjectKeys) push(key, key);
+    return { entries, hidden: hiddenProjectKeys };
+  }, [unfilteredProjectChoiceList, hiddenProjectKeys, sessionFamilies, uiState, runningSessionIds, allSessions, currentProjectKey]);
+  const projectVisibilityRef = useRef(projectVisibility);
+  projectVisibilityRef.current = projectVisibility;
+  const projectVisibilitySignature = useMemo(() => JSON.stringify(projectVisibility), [projectVisibility]);
+  useEffect(() => {
+    onProjectVisibilityChange?.(projectVisibilityRef.current);
+  }, [projectVisibilitySignature, onProjectVisibilityChange]);
 
   // Picking a session in another group makes its project current. The group
   // that was current keeps its look instead of folding up under the pointer
@@ -1553,6 +1614,23 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     shownUiWriteFailuresRef.current = uiWriteFailures;
     showToast(t("sidebar.uiStateFailed", { error: uiStateError ?? "" }));
   }, [uiWriteFailures, uiStateError, showToast, t]);
+
+  setProjectsHiddenRef.current = async (projectKeys, hidden) => {
+    if (projectKeys.length === 0) return true;
+    return applyUiState({ action: "hide-projects", projectKeys: [...projectKeys], hidden });
+  };
+
+  // Hiding from a picker's menu: the sidebar owns the state, so it shows the
+  // Undo toast wherever the files picker is used (the composer's bar has its own).
+  const hideProjectChoice = useCallback((project: ProjectChoice) => {
+    void applyUiState({ action: "hide-projects", projectKeys: [project.key], hidden: true });
+    const name = project.alias ?? projectNameOf(project.root);
+    showToast(t("sidebar.projectHidden", { name }), [{
+      id: "undo",
+      label: t("sidebar.undo"),
+      onClick: () => { void applyUiState({ action: "hide-projects", projectKeys: [project.key], hidden: false }); },
+    }]);
+  }, [applyUiState, showToast, t]);
 
   // A drop, or Move up/down: the project goes next to another of its band.
   // Its band's projects without a place are saved first, top to bottom, so
@@ -3065,7 +3143,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
             <ProjectWorktreePicker
               handleRef={filesPickerRef}
               layout={stacked ? "row" : "stacked"}
-              context={newSessionContext ?? { project: null, worktrees: null, currentWorktreePath: null, projects: projectChoiceList }}
+              context={newSessionContext ?? { project: null, worktrees: null, currentWorktreePath: null, projects: projectChoiceList, hiddenProjects: hiddenProjectKeys }}
               mobile={isMobile}
               label={t("sidebar.projectAndWorktree")}
               placeholder={initialSessionId && !restoredRef.current ? "" : t("sidebar.selectProject")}
@@ -3079,6 +3157,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
               onRefreshWorktrees={reloadWorktrees}
               onCreateWorktree={createWorktree}
               onRemoveWorktree={handleRemoveWorktree}
+              onHideProject={hideProjectChoice}
             />
             {/* The files tab's keys, under the picker. Always the same
                 buttons in the same places: the changes view stays (disabled)

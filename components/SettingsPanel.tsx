@@ -41,6 +41,8 @@ import { SkillsConfig } from "./SkillsConfig";
 import { AgentsConfig } from "./AgentsConfig";
 import { PluginsConfig } from "./PluginsConfig";
 import { McpConfig } from "./McpConfig";
+import { ProjectsConfig } from "./ProjectsConfig";
+import type { ProjectVisibility } from "@/lib/project-visibility";
 import { ConfigButton, ConfigDetailNavigationContext, ConfigSwitch, type ConfigDetailNavigation } from "./SettingsUi";
 import { FontSettings } from "./FontSettings";
 import { HttpProxyForm } from "./HttpProxyForm";
@@ -66,6 +68,10 @@ interface Props {
   onOpenTrustDialog?: () => void;
   /** Settings › MCP added a project server, which changed `cwd`'s trust (and may have trusted a fresh folder). */
   onProjectTrustChanged?: (cwd: string, status: ProjectTrustStatus) => void;
+  /** Settings › Projects: every known project and the pickers' hidden keys, from the sidebar. */
+  projectVisibility?: ProjectVisibility | null;
+  /** Settings › Projects: adds to or restores from the pickers' hidden list; false when refused. */
+  onSetProjectsHidden?: (projectKeys: readonly string[], hidden: boolean) => Promise<boolean>;
 }
 
 type QueueMode = "one-at-a-time" | "all";
@@ -747,6 +753,8 @@ export function SettingsPanel({
   projectTrust,
   onOpenTrustDialog,
   onProjectTrustChanged,
+  projectVisibility,
+  onSetProjectsHidden,
 }: Props) {
   const { t } = useI18n();
   const [section, setSection] = useState<SettingsSection>(initialSection);
@@ -756,6 +764,7 @@ export function SettingsPanel({
   // Which sections need a project is decided once, in lib/settings-navigation.ts.
   const sections: { id: SettingsSection; label: string; requiresProject: boolean }[] = ([
     { id: "general", label: t("settings.general") },
+    { id: "projects", label: t("settings.projects") },
     { id: "models", label: t("common.models") },
     { id: "skills", label: t("common.skills") },
     { id: "agents", label: t("common.agents") },
@@ -954,6 +963,7 @@ export function SettingsPanel({
           )}
           <ConfigDetailNavigationContext.Provider value={detailNavigation}>
           {sectionHost("general", <GeneralSettings sessionId={sessionId} onSessionReloaded={onSessionReloaded} quoteSelectionEnabled={quoteSelectionEnabled} onQuoteSelectionChange={onQuoteSelectionChange} />)}
+          {sectionHost("projects", <ProjectsConfig visibility={projectVisibility ?? null} onSetHidden={onSetProjectsHidden} />)}
           {sectionHost("models", <ModelsConfig embedded cwd={cwd} onClose={onClose} onDirtyChange={reportModelsDirty} initialTarget={initialSection === "models" ? modelsTarget : null} />)}
           {/* Visited sections stay mounted, so the ones whose answer depends on trust take the page's
               status and load again in place when trusting from Settings › MCP changes it. */}

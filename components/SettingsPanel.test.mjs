@@ -32,3 +32,11 @@ test("signing out removes the stored drafts once the server signed out", async (
 test("the login page returns only to a destination safeLoginDestination() accepts", () => {
   assert.match(loginSource, /safeLoginDestination\(destination, window\.location\.origin\)/);
 });
+
+
+test("Settings lists the global Projects section and wires it to the sidebar's visibility report", async () => {
+  const panelSource = await readFile(new URL("./SettingsPanel.tsx", import.meta.url), "utf8");
+  assert.match(panelSource, /\{ id: "projects", label: t\("settings\.projects"\) \}/);
+  assert.match(panelSource, /sectionHost\("projects", <ProjectsConfig visibility=\{projectVisibility \?\? null\} onSetHidden=\{onSetProjectsHidden\} \/>\)/);
+  assert.match(panelSource, /projectVisibility\?: ProjectVisibility \| null;/);
+});

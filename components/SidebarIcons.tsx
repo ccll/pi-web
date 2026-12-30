@@ -293,6 +293,18 @@ export function ChangesIcon(props: SidebarIconProps) {
   );
 }
 
+/** Hide a project from the pickers' lists (reversible; not a delete). */
+export function EyeOffIcon(props: SidebarIconProps) {
+  return (
+    <SidebarIcon {...props}>
+      <path d="M10.7 5.1A10.5 10.5 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-2.2 3.2" />
+      <path d="M6.5 6.5C3.6 8.5 2 12 2 12s3.6 7 10 7c1.6 0 3-.4 4.2-1" />
+      <path d="m2 2 20 20" />
+      <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+    </SidebarIcon>
+  );
+}
+
 /** What the file tree lists: the files tab's ignored-files switch. */
 export function EyeIcon(props: SidebarIconProps) {
   return (

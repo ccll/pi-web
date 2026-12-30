@@ -6,6 +6,8 @@ import {
   updateSessionUiState,
 } from "@/lib/session-ui-state";
 import {
+  HIDDEN_PROJECTS_MAX_BYTES,
+  MAX_HIDDEN_PROJECTS,
   MAX_PROJECT_NAMES,
   PROJECT_NAMES_MAX_BYTES,
   parseSessionUiStateRequest,
@@ -18,7 +20,8 @@ import { errorMessage } from "@/lib/errors";
 
 export const dynamic = "force-dynamic";
 
-// The sidebar's pins, archive, project order, project names and read times
+// The sidebar's pins, archive, project order, project names, hidden picker
+// projects and read times
 // (lib/session-ui-state.ts). Ids and projectKeys are not checked against the
 // session list: an entry for a session that is gone is harmless, and deleting
 // a session removes its entry; a project no longer shown keeps its place in
@@ -63,6 +66,12 @@ export async function POST(req: Request) {
     // rather than answer with a state that quietly lacks it.
     if (request.action === "rename-project" && request.name !== null && storedProjectName(state, request.projectKey) !== request.name) {
       return refusal(409, "full", `No room for another project name (at most ${MAX_PROJECT_NAMES}, ${PROJECT_NAMES_MAX_BYTES / 1024} KiB in all)`);
+    }
+    if (request.action === "hide-projects" && request.hidden) {
+      const hidden = new Set(state.hiddenProjects ?? []);
+      if (request.projectKeys.some((key) => !hidden.has(key))) {
+        return refusal(409, "full", `No room for another hidden project (at most ${MAX_HIDDEN_PROJECTS}, ${HIDDEN_PROJECTS_MAX_BYTES / 1024} KiB in all)`);
+      }
     }
     return NextResponse.json({ state } satisfies SessionUiStateResponse, { headers: NO_STORE });
   } catch (error) {

@@ -24,6 +24,8 @@ interface Props {
   onOpenFolder: (opener: HTMLElement | null) => void;
   onRefreshWorktrees: () => void;
   onCreateWorktree: (project: ProjectChoice, branch: string) => Promise<{ path: string } | { error: string }>;
+  /** Hides a project from the pickers' lists (reversible); the toast offers Undo. */
+  onHideProject?: (project: ProjectChoice) => void;
 }
 
 // The home folder the paths (the menus', a detached checkout's in the
@@ -65,6 +67,7 @@ export function NewSessionContextBar({
   onOpenFolder,
   onRefreshWorktrees,
   onCreateWorktree,
+  onHideProject,
 }: Props) {
   const { t } = useI18n();
   const [homeDir, setHomeDir] = useState(() => homeDirFound);
@@ -110,6 +113,7 @@ export function NewSessionContextBar({
         onOpenFolder={onOpenFolder}
         onRefreshWorktrees={onRefreshWorktrees}
         onCreateWorktree={onCreateWorktree}
+        onHideProject={onHideProject}
       />
     </div>
   );

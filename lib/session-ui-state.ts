@@ -16,8 +16,8 @@ import {
 import { errorCode } from "./errors";
 import { errorMessage } from "./errors";
 
-// The sidebar's pins, archive, project order, project names and read times
-// (`lib/session-ui-state-shared.ts` has the rules) in `pi-web-session-state.json`
+// The sidebar's pins, archive, project order, project names, hidden picker
+// projects and read times (`lib/session-ui-state-shared.ts` has the rules) in `pi-web-session-state.json`
 // beside pi's own files. It holds what the user chose, so unlike the session
 // index it is never rebuilt: writes are serialized in-process, locked against
 // other processes, replaced atomically, and a file that cannot be parsed is
@@ -25,7 +25,7 @@ import { errorMessage } from "./errors";
 
 const MAX_BYTES = 4 * 1024 * 1024;
 // `__proto__` is never copied: assigning it would set the object's prototype instead.
-const KNOWN_KEYS = new Set(["version", "revision", "sessions", "projects", "projectOrder", "projectNames", "readAt", "__proto__"]);
+const KNOWN_KEYS = new Set(["version", "revision", "sessions", "projects", "projectOrder", "projectNames", "hiddenProjects", "readAt", "__proto__"]);
 
 // Route handlers are bundled separately and hot reload re-evaluates modules; globalThis keeps one queue per process.
 const QUEUE_KEY: symbol = Symbol.for("pi-web:session-ui-state-write-queue");
@@ -224,6 +224,7 @@ function editState(
         projects: next.projects,
         ...(next.projectOrder?.length ? { projectOrder: next.projectOrder } : {}),
         ...(next.projectNames && Object.keys(next.projectNames).length > 0 ? { projectNames: next.projectNames } : {}),
+        ...(next.hiddenProjects?.length ? { hiddenProjects: next.hiddenProjects } : {}),
         ...(next.readAt && Object.keys(next.readAt).length > 0 ? { readAt: next.readAt } : {}),
         ...extras,
       };

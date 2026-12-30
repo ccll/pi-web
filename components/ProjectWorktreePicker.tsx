@@ -14,7 +14,8 @@ import {
 import { projectNameOf } from "@/lib/session-tree";
 import { ActivitySummary } from "./SessionTree";
 import { SidebarMenu, type SidebarMenuAnchor, type SidebarMenuItem } from "./SidebarMenu";
-import { BranchIcon, ChevronIcon, FolderIcon, FolderPlusIcon, PlusIcon, TrashIcon } from "./SidebarIcons";
+import { visibleProjectChoices } from "@/lib/project-visibility";
+import { BranchIcon, ChevronIcon, EyeOffIcon, FolderIcon, FolderPlusIcon, PlusIcon, TrashIcon } from "./SidebarIcons";
 import { WorktreeCreateForm } from "./WorktreeCreateForm";
 import { errorMessage } from "@/lib/errors";
 
@@ -88,6 +89,8 @@ interface Props {
   onCreateWorktree: (project: ProjectChoice, branch: string) => Promise<{ path: string } | { error: string }>;
   /** Given, each linked checkout has a remove button (the files tab). */
   onRemoveWorktree?: (project: ProjectChoice, path: string, force: boolean) => Promise<WorktreeRemoval>;
+  /** Given, each project choice has a hide button that removes it from the pickers' lists (reversible). */
+  onHideProject?: (project: ProjectChoice) => void;
 }
 
 /** Narrower than this, a files box's menu keeps this width instead of the box's. */
@@ -216,6 +219,7 @@ export function ProjectWorktreePicker({
   onRefreshWorktrees,
   onCreateWorktree,
   onRemoveWorktree,
+  onHideProject,
 }: Props) {
   const { t } = useI18n();
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -355,7 +359,8 @@ export function ProjectWorktreePicker({
   };
 
   const projectItems = (): SidebarMenuItem[] => {
-    const choices = describeProjectChoices(projectChoices(context)).map(({ choice, name, note }): SidebarMenuItem => {
+    const choices = describeProjectChoices(visibleProjectChoices(projectChoices(context), context.hiddenProjects))
+      .map(({ choice, name, note }): SidebarMenuItem => {
       const activity = projectActivity?.get(choice.key);
       // A desktop shows the whole path, unless the user named the project:
       // then that name alone, in the same code type; the tooltip keeps the path.
@@ -370,6 +375,11 @@ export function ProjectWorktreePicker({
         title: choice.root,
         checked: choice.key === project?.key,
         badge: activity ? <ActivitySummary running={activity.running} unread={activity.unread} t={t} /> : undefined,
+        secondary: onHideProject ? {
+          label: t("sidebar.hideProjectFromPickers", { name }),
+          icon: <EyeOffIcon size={12} />,
+          onSelect: () => onHideProject(choice),
+        } : undefined,
         // The owners ignore a pick of the folder already in use.
         onSelect: () => {
           if (choice.key !== project?.key || !worktrees) onPick({ cwd: choice.root, projectKey: choice.key, projectRoot: choice.root }, "project");

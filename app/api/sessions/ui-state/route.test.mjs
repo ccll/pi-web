@@ -147,6 +147,37 @@ test("a name with no room left is refused, and nothing is written", async () => 
   assert.equal(renamed.revision, 6);
 });
 
+test("hide-projects hides and restores projects in the picker list, and GET reads it back", async () => {
+  await reset();
+  const hidden = await okState(await post({ action: "hide-projects", projectKeys: ["/b", "/a"], hidden: true }));
+  assert.deepEqual(hidden.hiddenProjects, ["/b", "/a"]);
+  assert.equal(hidden.revision, 1);
+  assert.deepEqual((await okState(await GET())).hiddenProjects, ["/b", "/a"]);
+  assert.deepEqual(JSON.parse(await readFile(statePath, "utf8")).hiddenProjects, ["/b", "/a"]);
+  const restored = await okState(await post({ action: "hide-projects", projectKeys: ["/a"], hidden: false }));
+  assert.deepEqual(restored.hiddenProjects, ["/b"]);
+  const cleared = await okState(await post({ action: "hide-projects", projectKeys: ["/b"], hidden: false }));
+  assert.equal("hiddenProjects" in cleared, false);
+  assert.equal(cleared.revision, restored.revision + 1);
+});
+
+test("a hide with no room left is refused, and nothing is written", async () => {
+  await reset();
+  await mkdir(agentDir, { recursive: true });
+  const hiddenProjects = Array.from({ length: 1000 }, (_, index) => `/p${index}`);
+  await writeFile(statePath, JSON.stringify({ version: 1, revision: 5, sessions: {}, projects: {}, hiddenProjects }));
+  const before = await readFile(statePath, "utf8");
+  const response = await post({ action: "hide-projects", projectKeys: ["/new"], hidden: true });
+  assert.equal(response.status, 409);
+  const body = await response.json();
+  assert.equal(body.reason, "full");
+  assert.equal(typeof body.error, "string");
+  assert.equal(await readFile(statePath, "utf8"), before);
+  const restored = await okState(await post({ action: "hide-projects", projectKeys: ["/p1"], hidden: false }));
+  assert.equal(restored.hiddenProjects.length, 999);
+  assert.equal(restored.revision, 6);
+});
+
 test("refuses untrusted, non-JSON and invalid requests without writing", async () => {
   await reset();
   const cases = [
@@ -168,6 +199,8 @@ test("refuses untrusted, non-JSON and invalid requests without writing", async (
     [post({ action: "rename-project", projectKey: "/a", name: "x".repeat(81) }), 400, "invalid-request"],
     [post({ action: "rename-project", projectKey: "/a", name: "two\nlines" }), 400, "invalid-request"],
     [post({ action: "rename-project", projectKey: "/a" }), 400, "invalid-request"],
+    [post({ action: "hide-projects", projectKeys: [], hidden: true }), 400, "invalid-request"],
+    [post({ action: "hide-projects", projectKeys: ["/a"], hidden: "yes" }), 400, "invalid-request"],
     [post({ action: "drop-everything" }), 400, "invalid-request"],
   ];
   for (const [pending, status, reason] of cases) {

@@ -54,6 +54,12 @@ export interface NewSessionContext {
   currentWorktreePath: string | null;
   /** Every project the sidebar knows, in its group order. */
   projects: readonly ProjectChoice[];
+  /**
+   * projectKeys hidden from the project pickers (ui-state's hiddenProjects).
+   * The sidebar filters `projects`, and the picker uses this to keep a hidden
+   * current project out of the menu's choices (its button still shows it).
+   */
+  hiddenProjects?: readonly string[];
 }
 
 /**
@@ -141,6 +147,7 @@ export function contextForCwd(
     worktrees: null,
     currentWorktreePath: null,
     projects,
+    ...(context?.hiddenProjects !== undefined ? { hiddenProjects: context.hiddenProjects } : {}),
   };
 }
 
@@ -265,5 +272,6 @@ export function newSessionContextKey(context: NewSessionContext | null): string 
     context.currentWorktreePath,
     context.worktrees?.map((worktree) => [worktree.path, worktree.branch, worktree.isMain]) ?? null,
     context.projects.map((project) => [project.key, project.root, project.alias ?? null]),
+    context.hiddenProjects ?? [],
   ]);
 }

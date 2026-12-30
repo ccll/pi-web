@@ -10,6 +10,9 @@ import { useBackgroundTasksCounts } from "@/hooks/useBackgroundTasksCounts";
 import { OpenSessionContext } from "./open-session-context";
 import { OpenExternalLinkContext } from "./OpenExternalLinkContext";
 import { SessionSidebar, type SelectSessionOptions, type SessionSidebarControl } from "./SessionSidebar";
+import { SidebarToast, type SidebarToastData } from "./SidebarToast";
+import { projectNameOf } from "@/lib/session-tree";
+import type { ProjectVisibility } from "@/lib/project-visibility";
 import { sessionRowTitle } from "./SessionTree";
 import { ChatWindow } from "./ChatWindow";
 import { EMPTY_CHAT_TOOLBAR_STATE, type ChatToolbarFeed } from "@/lib/chat-toolbar-feed";
@@ -303,6 +306,37 @@ export function AppShell() {
     setSidebarNewSessionContext(context);
   }, []);
   const newSessionBarFocusRef = useRef<NewSessionContextControl | null>(null);
+  // Settings › Projects: the sidebar's project list and hidden keys.
+  const [projectVisibility, setProjectVisibility] = useState<ProjectVisibility | null>(null);
+  const handleSetProjectsHidden = useCallback(async (projectKeys: readonly string[], hidden: boolean) => {
+    const control = sidebarControlRef.current;
+    return control ? control.setProjectsHidden(projectKeys, hidden) : false;
+  }, []);
+  // The fresh composer's picker sits outside the sidebar (closed on a phone), so
+  // its hide action shows its Undo toast here instead of the sidebar's.
+  const [pickerToast, setPickerToast] = useState<SidebarToastData | null>(null);
+  const pickerToastIdRef = useRef(0);
+  const hideProjectFromPicker = useCallback((project: ProjectChoice) => {
+    const control = sidebarControlRef.current;
+    if (!control) return;
+    void control.setProjectsHidden([project.key], true).then((ok) => {
+      if (!ok) return;
+      pickerToastIdRef.current += 1;
+      const name = project.alias ?? projectNameOf(project.root);
+      setPickerToast({
+        id: pickerToastIdRef.current,
+        message: translate("sidebar.projectHidden", { name }),
+        actions: [{
+          id: "undo",
+          label: translate("sidebar.undo"),
+          onClick: () => {
+            setPickerToast(null);
+            void control.setProjectsHidden([project.key], false);
+          },
+        }],
+      });
+    });
+  }, [translate]);
   const newSessionChoicesRef = useRef<NewSessionChoices | null>(null);
   const [carriedNewSessionChoices, setCarriedNewSessionChoices] = useState<NewSessionChoices | null>(null);
   const handleNewSessionChoicesChange = useCallback((choices: NewSessionChoices) => {
@@ -2186,6 +2220,7 @@ export function AppShell() {
       onOpenFolder={handleOpenFolderForNewSession}
       onRefreshWorktrees={handleRefreshNewSessionWorktrees}
       onCreateWorktree={handleCreateNewSessionWorktree}
+      onHideProject={hideProjectFromPicker}
     />
   ) : null;
   const showChat = selectedSession !== null || effectiveNewSessionCwd !== null;
@@ -2309,6 +2344,7 @@ export function AppShell() {
         onNewSession={handleNewSession}
         controlRef={sidebarControlRef}
         onNewSessionContextChange={handleSidebarNewSessionContext}
+        onProjectVisibilityChange={setProjectVisibility}
         visible={sidebarOpen}
         initialSessionId={initialSessionId}
         initialSessionLinked={initialLinkedSessionId !== null}
@@ -3973,6 +4009,8 @@ export function AppShell() {
         projectTrust={projectTrust}
         onOpenTrustDialog={openProjectTrustDialog}
         onProjectTrustChanged={handleProjectTrustChanged}
+        projectVisibility={projectVisibility}
+        onSetProjectsHidden={handleSetProjectsHidden}
       />
     )}
     {/* After Settings, so it opens above it (z-index 1100 over 1000) when Settings › MCP asks for it. */}
@@ -3988,6 +4026,12 @@ export function AppShell() {
         onStatus={setProjectTrust}
       />
     )}
+    <SidebarToast
+      toast={pickerToast}
+      onDismiss={() => setPickerToast(null)}
+      dismissLabel={translate("sidebar.dismiss")}
+      regionClassName="app-toast-region"
+    />
     </OpenSessionContext.Provider>
   );
 }

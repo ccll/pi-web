@@ -1,12 +1,13 @@
 // The sidebar's own UI state for sessions and projects: which session families
-// are pinned or archived, which projects are pinned, the order of the project
-// groups, the names the user gave projects, and when sessions were last read
-// (each browser's unread markers clear against it). It is pi-web's state,
-// never written into a session's `.jsonl`, so the pi CLI does not see it. The
-// server keeps it in `pi-web-session-state.json` in the agent dir
-// (`lib/session-ui-state.ts`); this module holds the types and the pure rules
-// both sides apply, so the client can apply a change optimistically exactly as
-// the server will. Client-safe: no Node imports.
+// are pinned or archived, which projects are pinned or hidden from the project
+// pickers, the order of the project groups, the names the user gave projects,
+// and when sessions were last read (each browser's unread markers clear
+// against it). It is pi-web's state, never written into a session's `.jsonl`,
+// so the pi CLI does not see it. The server keeps it in
+// `pi-web-session-state.json` in the agent dir (`lib/session-ui-state.ts`);
+// this module holds the types and the pure rules both sides apply, so the
+// client can apply a change optimistically exactly as the server will.
+// Client-safe: no Node imports.
 
 export const SESSION_UI_STATE_VERSION = 1;
 /** The session ids pi writes (UUIDs); same as `lib/session-reader.ts`. */
@@ -23,6 +24,10 @@ export const MAX_PROJECT_ORDER_KEYS = 1000;
  * it can no longer be read or written (pins and archive included).
  */
 export const PROJECT_ORDER_MAX_BYTES = 256 * 1024;
+/** Most projectKeys `hiddenProjects` holds. */
+export const MAX_HIDDEN_PROJECTS = 1000;
+/** Most UTF-8 bytes `hiddenProjects` takes as JSON; same reason as `projectOrder`'s. */
+export const HIDDEN_PROJECTS_MAX_BYTES = 256 * 1024;
 /** Most characters (code points) a project's display name may have. */
 export const MAX_PROJECT_NAME_LENGTH = 80;
 /** Most display names `projectNames` holds. */
@@ -59,6 +64,12 @@ export interface SessionUiState {
    */
   projectNames?: Record<string, string>;
   /**
+   * projectKeys hidden from the project pickers (the project dropdowns). Only
+   * the picker's list changes: the sidebar's groups, sessions and history stay
+   * as they are. Absent while empty.
+   */
+  hiddenProjects?: string[];
+  /**
    * When the session was last seen by someone actually looking at a page
    * (the server's epoch ms, keyed by session id; `lib/unread-markers.ts`).
    * Each browser keeps its own unread markers; a read here clears the ones
@@ -87,6 +98,8 @@ export type SessionUiStateRequest =
   | { action: "move-project"; projectKey: string; anchorKey: string; position: ProjectMovePosition; add: string[] }
   /** A project's display name; null (or an empty name) removes it, and the folder name shows again. */
   | { action: "rename-project"; projectKey: string; name: string | null }
+  /** Adds to or removes from the project pickers' hidden project list. */
+  | { action: "hide-projects"; projectKeys: string[]; hidden: boolean }
   /** Someone looking at a page has seen these sessions: their `readAt` becomes the time of the request. */
   | { action: "read"; ids: string[] };
 
@@ -160,6 +173,36 @@ function orderBytes(order: readonly string[]): number {
 
 function orderFits(count: number, bytes: number): boolean {
   return count <= MAX_PROJECT_ORDER_KEYS && bytes <= PROJECT_ORDER_MAX_BYTES;
+}
+
+/** What one key adds to `hiddenProjects` as JSON: the quoted, escaped key and its comma. */
+function hiddenEntryBytes(key: string): number {
+  return utf8.encode(JSON.stringify(key)).length + 1;
+}
+
+/** `hiddenProjects` as JSON: its brackets and entries, one comma fewer than entries. */
+function hiddenBytes(hidden: readonly string[]): number {
+  let bytes = 1;
+  for (const key of hidden) bytes += hiddenEntryBytes(key);
+  return bytes;
+}
+
+function hiddenFits(count: number, bytes: number): boolean {
+  return count <= MAX_HIDDEN_PROJECTS && bytes <= HIDDEN_PROJECTS_MAX_BYTES;
+}
+
+/** The first of `keys` that fit both hidden-list limits; a key too long for the bytes left is skipped. */
+function fitHiddenProjects(keys: readonly string[]): string[] {
+  const kept: string[] = [];
+  let bytes = 1;
+  for (const key of keys) {
+    if (kept.length >= MAX_HIDDEN_PROJECTS) break;
+    const size = hiddenEntryBytes(key);
+    if (bytes + size > HIDDEN_PROJECTS_MAX_BYTES) continue;
+    kept.push(key);
+    bytes += size;
+  }
+  return kept;
 }
 
 /** The first of `keys` that fit both limits; a key too long for the bytes left is skipped. */
@@ -240,6 +283,17 @@ export function normalizeSessionUiState(value: unknown): SessionUiState | null {
     });
     const order = fitProjectOrder(keys);
     if (order.length > 0) state.projectOrder = order;
+  }
+  // Like the order: anything but an array reads as no hidden keys.
+  if (Array.isArray(value.hiddenProjects)) {
+    const seen = new Set<string>();
+    const keys = value.hiddenProjects.filter((key): key is string => {
+      if (!isProjectString(key) || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    const hidden = fitHiddenProjects(keys);
+    if (hidden.length > 0) state.hiddenProjects = hidden;
   }
   // Like the order: anything but an object reads as no names, and the first
   // ones that fit both limits are kept.
@@ -398,13 +452,19 @@ export function parseSessionUiStateRequest(body: unknown): ParseResult {
       }
       return { ok: true, request: { action: "rename-project", projectKey: body.projectKey, name } };
     }
+    case "hide-projects": {
+      const keys = parseProjectKeys(body.projectKeys, "projectKeys", false);
+      if (!keys.ok) return keys;
+      if (typeof body.hidden !== "boolean") return { ok: false, error: "hidden must be a boolean" };
+      return { ok: true, request: { action: "hide-projects", projectKeys: keys.keys, hidden: body.hidden } };
+    }
     case "read": {
       const ids = parseIds(body.ids);
       if (!ids.ok) return ids;
       return { ok: true, request: { action: "read", ids: ids.ids } };
     }
     default:
-      return { ok: false, error: "action must be \"set\", \"restore\", \"pin-project\", \"add-projects\", \"move-project\", \"rename-project\" or \"read\"" };
+      return { ok: false, error: "action must be \"set\", \"restore\", \"pin-project\", \"add-projects\", \"move-project\", \"rename-project\", \"hide-projects\" or \"read\"" };
   }
 }
 
@@ -461,6 +521,7 @@ function copyState(state: SessionUiState): SessionUiState {
   // Only when present: an explicit undefined would not equal an absent field.
   if (state.projectOrder) copy.projectOrder = [...state.projectOrder];
   if (state.projectNames) copy.projectNames = { ...state.projectNames };
+  if (state.hiddenProjects) copy.hiddenProjects = [...state.hiddenProjects];
   if (state.readAt) copy.readAt = { ...state.readAt };
   return copy;
 }
@@ -474,6 +535,14 @@ function writeProjectOrder(state: SessionUiState, order: string[]): boolean {
   if (sameOrder(state.projectOrder ?? [], order)) return false;
   if (order.length === 0) delete state.projectOrder;
   else state.projectOrder = order;
+  return true;
+}
+
+/** Stores `hidden` (an empty list removes the field) and says whether that changed anything. */
+function writeHiddenProjects(state: SessionUiState, hidden: string[]): boolean {
+  if (sameOrder(state.hiddenProjects ?? [], hidden)) return false;
+  if (hidden.length === 0) delete state.hiddenProjects;
+  else state.hiddenProjects = hidden;
   return true;
 }
 
@@ -650,6 +719,22 @@ export function applySessionUiStateRequest(
       // copy goes through the same rule, so a name the server refuses changes nothing.
       const name = projectDisplayName(request.name);
       if (name !== undefined && writeProjectName(next, request.projectKey, name)) changed = true;
+      break;
+    }
+    case "hide-projects": {
+      const current = next.hiddenProjects ?? [];
+      if (request.hidden) {
+        const present = new Set(current);
+        const added = request.projectKeys.filter((key) => !present.has(key));
+        // All or nothing: a full list leaves it as it was (the route says why).
+        const candidate = [...current, ...added];
+        if (added.length > 0 && hiddenFits(candidate.length, hiddenBytes(candidate))
+          && writeHiddenProjects(next, candidate)) changed = true;
+      } else {
+        const removed = new Set(request.projectKeys);
+        const hidden = current.filter((key) => !removed.has(key));
+        if (hidden.length !== current.length && writeHiddenProjects(next, hidden)) changed = true;
+      }
       break;
     }
     case "read": {

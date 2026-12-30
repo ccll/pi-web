@@ -158,6 +158,13 @@ test("only the files tab removes worktrees, never the main one", () => {
   assert.match(source, /secondary: onRemoveWorktree && !worktree\.isMain \? \{/);
 });
 
+test("project choices hide from the picker's list, and each has a hide action when the owner allows one", () => {
+  assert.match(source, /visibleProjectChoices\(projectChoices\(context\), context\.hiddenProjects\)/);
+  assert.match(source, /secondary: onHideProject \? \{\s*label: t\("sidebar\.hideProjectFromPickers", \{ name \}\),\s*icon: <EyeOffIcon size=\{12\} \/>/);
+  // The current project's name still resolves from the unfiltered list when hidden.
+  assert.match(source, /const projectName = inline && project\s*\? describeProjectChoices\(projectChoices\(context\)\)/);
+});
+
 test("client code stays parseable by Safari 16.2 and its CSS flat", () => {
   assert.doesNotMatch(source, /\(\?<[=!]/, "no RegExp lookbehind");
   const rules = css.slice(css.indexOf("/* The project and worktree picker (ProjectWorktreePicker)"), css.indexOf(".file-viewer-icon-button {"));
